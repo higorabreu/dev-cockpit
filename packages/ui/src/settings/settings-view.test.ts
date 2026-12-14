@@ -382,6 +382,7 @@ describe('settings view pages', () => {
       'language',
       'window.heightRatio',
       'window.panelOnFullHeight',
+      'window.alwaysOnTop',
       'window.restoreTabs',
     ])
     view.close()

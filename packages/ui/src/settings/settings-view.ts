@@ -970,6 +970,12 @@ export function createSettingsView(
             checkbox('window.panelOnFullHeight'),
           ),
           row(
+            'window.alwaysOnTop',
+            t('settings.alwaysOnTop'),
+            checkbox('window.alwaysOnTop'),
+            t('settings.alwaysOnTop.hint'),
+          ),
+          row(
             'window.restoreTabs',
             t('settings.restoreTabs'),
             checkbox('window.restoreTabs'),

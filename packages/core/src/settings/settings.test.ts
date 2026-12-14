@@ -38,7 +38,7 @@ describe('parseSettings', () => {
         cursorBlink: true,
         macOptionAsMeta: 'left',
       },
-      window: { heightRatio: 0.5, panelOnFullHeight: true, restoreTabs: true },
+      window: { heightRatio: 0.5, panelOnFullHeight: true, alwaysOnTop: true, restoreTabs: true },
       shortcuts: { toggleWindow: 'F12', holdTrigger: null, keys: {} },
       projects: { root: null, depth: 2 },
       connections: {},
@@ -91,6 +91,17 @@ describe('parseSettings', () => {
     expect(settings.opacity).toBe(1)
     expect(settings.fontSize).toBe(10)
     expect(settings.window.heightRatio).toBe(0.3)
+  })
+
+  it('should keep the window in front unless the file turns it off when it reads the window', () => {
+    // Arrange
+    const raw = [{ window: { alwaysOnTop: false } }, { window: { alwaysOnTop: 'no' } }, {}]
+
+    // Act
+    const values = raw.map((value) => parseSettings(value).window.alwaysOnTop)
+
+    // Assert
+    expect(values).toEqual([false, true, true])
   })
 
   it('should round whole number fields when they have decimals', () => {
@@ -305,7 +316,12 @@ describe('mergeSettings', () => {
   it('should change only the given field and keep the rest when merging a patch', () => {
     const merged = mergeSettings(defaultSettings, { window: { heightRatio: 0.7 } })
 
-    expect(merged.window).toEqual({ heightRatio: 0.7, panelOnFullHeight: true, restoreTabs: true })
+    expect(merged.window).toEqual({
+      heightRatio: 0.7,
+      panelOnFullHeight: true,
+      alwaysOnTop: true,
+      restoreTabs: true,
+    })
     expect(merged.theme).toBe('dark')
   })
 

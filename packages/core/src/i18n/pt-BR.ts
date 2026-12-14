@@ -385,6 +385,9 @@ export const ptBR = {
   'settings.heightRatio': 'Altura ancorada',
   'settings.heightRatio.hint': 'Parte da altura da tela ocupada pela janela.',
   'settings.panelOnFullHeight': 'Abrir o painel em altura total',
+  'settings.alwaysOnTop': 'Manter na frente das outras janelas',
+  'settings.alwaysOnTop.hint':
+    'Desligado, a janela clicada vem para a frente; o F12 traz o dck de volta.',
   'settings.restoreTabs': 'Reabrir as abas ao iniciar',
   'settings.restoreTabs.hint': 'Cada aba volta na sua pasta, sem os programas em execução.',
   'settings.group.shortcuts': 'Atalhos',

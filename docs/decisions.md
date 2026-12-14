@@ -134,7 +134,7 @@ together.
 
 ## D15. Window
 
-Frameless, transparent, always on top, without a taskbar entry, anchored to the top of the monitor where
+Frameless, transparent, always on top (a setting since D96), without a taskbar entry, anchored to the top of the monitor where
 the mouse is, at half height, with F11 for full height. Tabs sit at the bottom in the anchored window and
 at the top at full height, with an animated transition. Adjustable opacity, a neutral dark theme and a
 light theme, a default font of 16 px, and its own discreet scrollbar. On X11 with 3 monitors, the window
@@ -2195,3 +2195,16 @@ the list follows the rows it holds. The screen still opens on General.
 rows showed both modes' pickers and their links at once.
 **How to revert:** put the rows back on the General page in `ui/src/settings/settings-view.ts`, give
 `theme-section.ts` its `rows()` with both pickers and the links, and drop the new catalog entries.
+
+## D96. Keeping the window in front is a setting
+
+**Decision:** `window.alwaysOnTop` (default on, as D15) chooses whether the cockpit stays above other
+windows. It is a checkbox in General > Window, "Keep in front of other windows", and applies at once with
+no restart. Turned off, a window the user clicks comes in front and the cockpit stays open behind it; F12
+shows and focuses it again, because the toggle only hides a window that is visible and focused. The
+window keeps no taskbar entry, so F12 and the tray are the way back. Hiding when the window loses focus
+was left out: it answers another need and changes more behavior.
+**Reason:** asked by the maintainer on 2026-12-14: with the window always on top, the only way to see the
+window under it was to close the cockpit.
+**How to revert:** drop the field from `core/src/settings/settings.ts`, its row and catalog entries, and
+create the window with `alwaysOnTop: true` again in `shell/src/main.ts`.
