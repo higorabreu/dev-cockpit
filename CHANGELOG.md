@@ -3,6 +3,13 @@
 Newest first. Generated from Conventional Commits by release-please. The 0.1.0 entry at the end was
 written by hand for a private build, before the first public release.
 
+## [0.16.0](https://github.com/higorabreu/dev-cockpit/compare/v0.15.0...v0.16.0) (2026-12-14)
+
+
+### Features
+
+* make keeping the window in front of other windows a setting ([#145](https://github.com/higorabreu/dev-cockpit/issues/145)) ([49f6341](https://github.com/higorabreu/dev-cockpit/commit/49f6341d61f4f06b4a5864fc0e488cd18ffe6423))
+
 ## [0.15.0](https://github.com/higorabreu/dev-cockpit/compare/v0.14.0...v0.15.0) (2026-11-24)
 
 
