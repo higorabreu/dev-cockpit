@@ -220,7 +220,7 @@ app.whenReady().then(async () => {
     ...platform.window.options,
     show: false,
     frame: false,
-    alwaysOnTop: true,
+    alwaysOnTop: loaded.settings.window.alwaysOnTop,
     skipTaskbar: true,
     resizable: false,
     transparent: true,
@@ -575,6 +575,7 @@ app.whenReady().then(async () => {
       dock.refresh()
       syncLayout()
     }
+    if (changed.includes('window.alwaysOnTop')) window.setAlwaysOnTop(settings.window.alwaysOnTop)
     if (changed.includes('extensions.disabled')) {
       catalog = readCatalog()
       configureViews()

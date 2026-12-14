@@ -386,6 +386,8 @@ export const en: Record<MessageKey, string> = {
   'settings.heightRatio': 'Docked height',
   'settings.heightRatio.hint': 'Share of the screen height the window takes.',
   'settings.panelOnFullHeight': 'Open the panel in full height',
+  'settings.alwaysOnTop': 'Keep in front of other windows',
+  'settings.alwaysOnTop.hint': 'Off, the window you click comes in front; F12 brings dck back.',
   'settings.restoreTabs': 'Reopen the tabs on start',
   'settings.restoreTabs.hint': 'Each tab returns in its folder, without running programs.',
   'settings.group.shortcuts': 'Shortcuts',
