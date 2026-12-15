@@ -1,0 +1,8 @@
+#!/bin/sh
+[ -n "/opt/node22/bin/claude" ] || { echo 'claude is not installed' >&2; exit 1; }
+for name in ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_BASE_URL CLAUDE_CONFIG_DIR HTTPS_PROXY https_proxy NO_PROXY no_proxy NODE_EXTRA_CA_CERTS SSL_CERT_FILE; do
+  value="$(printenv "MEDIA_PASS_$name")"
+  [ -n "$value" ] && export "$name=$value"
+done
+export HOME="/home/ana" DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+exec "/opt/node22/bin/claude" --plugin-dir "/home/user/dev-cockpit/integrations/claude-code" --permission-mode acceptEdits "$@"

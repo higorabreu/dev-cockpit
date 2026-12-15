@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Inter; src: url(fonts/inter.woff2) format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: Mono; src: url(fonts/mono.woff2) format('woff2'); font-weight: 100 900; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0b0b0b; }
+  #stage { position: absolute; inset: 0; background:
+    radial-gradient(120% 90% at 50% 38%, #1d1d1d 0%, #121212 45%, #090909 100%); }
+  canvas { position: absolute; inset: 0; }
+  .cap { position: absolute; left: 0; right: 0; text-align: center; color: #f2f2f2;
+    font-family: Inter; letter-spacing: -0.02em; will-change: transform, opacity; }
+  .cap .sub { display: block; font-size: 0.52em; color: #9a9a9a; font-weight: 450; letter-spacing: -0.01em; }
+  #hero { font-weight: 640; }
+  #scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(to bottom, rgba(8,8,8,0), rgba(8,8,8,0.78) 70%, rgba(8,8,8,0.88)); }
+  #kicker { font-weight: 600; }
+  #kicker .box { display: inline-block; background: rgba(12,12,12,0.92); border: 1px solid #2b2b2b; border-radius: 0.5em; padding: 0.42em 0.8em 0.5em; box-shadow: 0 10px 40px rgba(0,0,0,0.45); }
+  #kicker .sub { margin-top: 0.25em; }
+  #title { position: absolute; left: 0; right: 0; text-align: center; color: #f2f2f2; font-family: Inter; }
+  #title .name { font-size: 0.84em; font-weight: 640; letter-spacing: -0.03em; line-height: 1.1; }
+  #title .sub { font-size: 0.38em; font-weight: 450; color: #9a9a9a; letter-spacing: -0.01em; margin-top: 0.5em; }
+  #title .cmd { display: inline-block; font-family: Mono; font-size: 0.36em; color: #e8e6e1; background: rgba(18,23,29,0.9);
+    border: 1px solid #2f3842; border-radius: 0.45em; padding: 0.55em 1.0em; margin-top: 1.3em; }
+  #title .cmd::before { content: '$ '; color: #6f7b88; }
+  #title .url { font-size: 0.3em; font-weight: 450; color: #8a8a8a; margin-top: 1.0em; letter-spacing: 0; }
+  #black { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="scrim"></div>
+<div id="hero" class="cap"></div>
+<div id="kicker" class="cap"></div>
+<div id="title"></div>
+<div id="black"></div>
+<script type="importmap">
+{ "imports": { "three": "./node_modules/three/build/three.module.js",
+               "three/addons/": "./node_modules/three/examples/jsm/" } }
+</script>
+<script type="module" src="scene.js"></script>
+</body>
+</html>
