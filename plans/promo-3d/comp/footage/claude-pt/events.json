@@ -1,0 +1,15 @@
+{
+ "start": 0,
+ "wheel": 1.201,
+ "claude-start": 3.226,
+ "claude-ready": 4.184,
+ "prompt-sent": 7.582,
+ "answered": 12.907,
+ "end": 14.408,
+ "glides": [],
+ "clicks": [],
+ "view": {
+  "w": 1280,
+  "h": 720
+ }
+}
