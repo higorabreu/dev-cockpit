@@ -126,6 +126,9 @@ const api: HostApi = {
     onSignal: (listener) => subscribe<[AgentSignal]>(hostChannels.agentSignal, listener),
     profiles: () => ipcRenderer.invoke(hostChannels.agentProfiles),
   },
+  history: {
+    list: (query) => ipcRenderer.invoke(hostChannels.historyList, query),
+  },
   fileSearch: {
     list: (cwd) => ipcRenderer.invoke(hostChannels.fileSearchList, cwd),
     others: (root) => ipcRenderer.invoke(hostChannels.fileSearchOthers, root),

@@ -23,6 +23,7 @@ import type {
   Scheduler,
   Screen,
   SecretStore,
+  TranscriptFiles,
   UpdateInstaller,
 } from '../ports/index.ts'
 import { silentLogger } from '../ports/logger.ts'
@@ -313,5 +314,28 @@ export class MemoryFileStore implements FileStore {
     return ok(() => {
       listeners.delete(listener)
     })
+  }
+}
+
+// Transcript files in memory by path, with every slice the code read
+export class MemoryTranscriptFiles implements TranscriptFiles {
+  readonly files = new Map<string, { bytes: Uint8Array; mtimeMs: number }>()
+  readonly slices: string[] = []
+
+  put(path: string, content: string, mtimeMs: number) {
+    this.files.set(path, { bytes: new TextEncoder().encode(content), mtimeMs })
+  }
+
+  async list(root: string, levels: number) {
+    const below = (path: string) =>
+      path.startsWith(`${root}/`) && path.slice(root.length + 1).split('/').length === levels + 1
+    return [...this.files]
+      .filter(([path]) => below(path) && path.endsWith('.jsonl'))
+      .map(([path, file]) => ({ path, size: file.bytes.length, mtimeMs: file.mtimeMs }))
+  }
+
+  async slice(path: string, start: number, length: number) {
+    this.slices.push(`${path}@${start}`)
+    return this.files.get(path)?.bytes.slice(start, start + length)
   }
 }

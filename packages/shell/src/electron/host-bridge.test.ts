@@ -1,6 +1,7 @@
 import {
   type ConnectionFields,
   type Connector,
+  type ConversationQuery,
   type DiffRequest,
   defaultSettings,
   errorBody,
@@ -59,6 +60,7 @@ function setup(picked: string | undefined = undefined) {
   const resizes: number[] = []
   const resizeEnds: boolean[] = []
   const touched: string[] = []
+  const histories: ConversationQuery[] = []
   let autostartOn = false
   let settingsFileOpens = 0
   const createdThemes: ThemeFile[] = []
@@ -209,6 +211,12 @@ function setup(picked: string | undefined = undefined) {
       allowedOrigins: () => ['https://gl.test'],
     },
     notifier: { notify: (notification) => void notified.push(notification) },
+    history: {
+      list: async (query) => {
+        histories.push(query)
+        return { items: [], more: false }
+      },
+    },
     projects: {
       list: async () => [{ name: 'alpha', path: '/p/alpha' }],
       touch: async (path: string) => void touched.push(path),
@@ -260,6 +268,7 @@ function setup(picked: string | undefined = undefined) {
     call,
     bridge,
     touched,
+    histories,
     notified,
     connects,
     disableConnectors: () => {
@@ -387,6 +396,32 @@ describe('registerHostBridge clipboard and window', () => {
     call(hostChannels.windowToggleFullHeight)
 
     expect(fullHeights()).toBe(1)
+  })
+
+  it('should pass a valid history query on when the interface lists past conversations', async () => {
+    const { call, histories } = setup()
+
+    const page = await call(hostChannels.historyList, {
+      within: '/home/ana/acme',
+      search: 'login',
+      limit: 20,
+    })
+
+    expect(page).toEqual({ items: [], more: false })
+    expect(histories).toEqual([{ within: '/home/ana/acme', search: 'login', limit: 20 }])
+  })
+
+  it('should refuse a history query when its folder is relative or its limit too large', async () => {
+    const { call, histories } = setup()
+
+    const relative = await call(hostChannels.historyList, { within: 'acme', search: '', limit: 20 })
+    const large = await call(hostChannels.historyList, { search: '', limit: 1_000_000 })
+
+    expect([relative, large]).toEqual([
+      { items: [], more: false },
+      { items: [], more: false },
+    ])
+    expect(histories).toEqual([])
   })
 
   it('should return the catalog projects when the interface lists projects', async () => {
