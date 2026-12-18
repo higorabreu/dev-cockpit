@@ -408,11 +408,9 @@ export const ptBR = {
   'settings.alwaysOnTop.hint':
     'Desligado, a janela clicada vem para a frente; o F12 traz o dck de volta.',
   'settings.restoreTabs': 'Reabrir as abas ao iniciar',
-  'settings.restoreTabs.hint':
-    'Cada aba volta na sua pasta; dos programas, só a conversa do agente volta (abaixo).',
+  'settings.restoreTabs.hint': 'Cada aba volta na sua pasta e com o seu nome.',
   'settings.resumeAgents': 'Retomar as conversas dos agentes',
-  'settings.resumeAgents.hint':
-    'A aba que tinha o Claude Code aberto volta na mesma conversa. Uma conversa que você encerrou não volta.',
+  'settings.resumeAgents.hint': 'A aba volta na conversa do agente, se você não a encerrou.',
   'settings.group.shortcuts': 'Atalhos',
   'settings.toggleWindow': 'Abrir e fechar a janela',
   'settings.toggleWindow.hint': 'Funciona em qualquer programa.',
@@ -512,8 +510,7 @@ export const ptBR = {
   'settings.notifyAfter': 'Avisar comando longo após',
   'settings.notifyAfter.unit': 'segundos',
   'settings.agentConnect': 'Conectar agentes automaticamente',
-  'settings.agentConnect.hint':
-    'O Claude Code aberto numa aba mostra o que está fazendo, sem instalar nada. Vale para abas novas.',
+  'settings.agentConnect.hint': 'A aba mostra o que o agente está fazendo. Vale para abas novas.',
   'settings.ref.opacityUp': 'Aumentar a opacidade',
   'settings.ref.opacityDown': 'Diminuir a opacidade',
   'settings.ref.fontBigger': 'Fonte maior',
