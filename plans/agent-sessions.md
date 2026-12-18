@@ -71,10 +71,16 @@ Acceptance criteria:
   (cwd, branch, first prompt) and the tail (title, last prompt) of each transcript, cached by path, mtime and
   size, in the daemon and only when the list opens. Codex is a second adapter reading `session_meta`.
 - Evaluate the Agent SDK's `listSessions()` first; take it only if its weight fits the memory budget.
-- The list opens from the hold menu's "Resume" (today it types `claude --resume`) and a shortcut. Scoped to
-  the active tab's folder, widened to all folders with one key. Virtualized (the 1000-item budget).
-- Each row: title, first prompt, branch, relative time, the agent. Enter opens a new tab in the
-  conversation's folder running its resume command; a second action copies the id.
+- Where: a "Past conversations" entry at the foot of the sidebar's sessions section, closed by default. Opening
+  it loads only the most recent conversations (a page of about 20, then "Show more") and a search box; the hold
+  menu's "Resume" (today it types `claude --resume`) and a shortcut open the same list. Virtualized (the
+  1000-item budget).
+- Light by design: a row needs only its title, folder, branch and age, read from the head and tail of each
+  file. Nothing is read while the entry is closed; the transcript itself is read only when a conversation is
+  opened, by the agent.
+- Search runs over the cached titles and first prompts, not inside transcripts.
+- Each row: title, folder, branch, relative time, the agent. A click opens a new tab in the conversation's
+  folder running its resume command; a second action copies the id.
 
 Acceptance criteria:
 - [ ] The list of 1000 conversations scrolls at 60 fps and opens without reading whole transcripts.
@@ -94,7 +100,7 @@ Acceptance criteria:
 ## Open questions for the user
 
 1. On reopen: resume at once, or show the tab with a "Resume conversation" action first? **Answered: at once.**
-2. Past conversations: a picker (like file search) or a section of its own in the sidebar?
+2. Past conversations: a picker (like file search) or a section of its own in the sidebar? **Answered: an entry in the sidebar that loads recent conversations on demand, with search; the shortcut opens the same list.**
 3. Codex: offer to install its hooks in `~/.codex/hooks.json`, with approval, as the Claude Code plugin does?
 4. Which phase first?
 
