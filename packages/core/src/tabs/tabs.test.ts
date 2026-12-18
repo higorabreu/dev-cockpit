@@ -8,6 +8,7 @@ import {
   emptyTabs,
   MAX_TAB_NAME,
   openTab,
+  projectTabLabel,
   renameTab,
   reorderTabs,
   stepTab,
@@ -200,5 +201,31 @@ describe('duplicateLabel', () => {
     const labels = ['dev-cockpit', 'dev-cockpit(2)']
 
     expect(duplicateLabel(labels, 'dev-cockpit(2)')).toBe('dev-cockpit(3)')
+  })
+})
+
+describe('projectTabLabel', () => {
+  it('should keep the project name when the project has no tab yet', () => {
+    const labels = ['notes']
+
+    const label = projectTabLabel(labels, 'acme-api', false)
+
+    expect(label).toBe('acme-api')
+  })
+
+  it('should number the new tab when the project is already open', () => {
+    const labels = ['acme-api', 'notes']
+
+    const label = projectTabLabel(labels, 'acme-api', true)
+
+    expect(label).toBe('acme-api(2)')
+  })
+
+  it('should take the next free number when the project is open in several tabs', () => {
+    const labels = ['acme-api', 'acme-api(2)']
+
+    const label = projectTabLabel(labels, 'acme-api', true)
+
+    expect(label).toBe('acme-api(3)')
   })
 })
