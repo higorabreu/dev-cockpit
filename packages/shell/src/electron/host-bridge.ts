@@ -35,6 +35,7 @@ import {
   VIEW_ID_MAX,
 } from '@dck/core'
 import { z } from 'zod'
+import type { ProgramResume } from '../agents/program-resume.ts'
 import type { ViewsGateway } from '../daemon/views-gateway.ts'
 import { savedTabsSchema } from '../tabs/saved-tabs-file.ts'
 import { createTerminalPaths, type TerminalFiles } from './terminal-paths.ts'
@@ -201,6 +202,8 @@ export interface BridgeOptions {
   }
   // What a new terminal adds to its environment so agents report to their tab (D99), read at each spawn
   agentEnvironment(): Record<string, string>
+  // Each terminal's token for the programs that report how to bring them back (OSC 7577)
+  readonly programResume: ProgramResume
   readonly shell: Pick<PtyOptions, 'file' | 'args'>
   readonly home: string
   readonly logger: Logger
@@ -232,13 +235,18 @@ export function registerHostBridge(options: BridgeOptions) {
       args: options.shell.args,
       cwd,
       // Anything running in this terminal, like an agent's hooks, knows which tab it belongs to
-      env: { ...options.agentEnvironment(), DCK_PTY_ID: String(id) },
+      env: {
+        ...options.agentEnvironment(),
+        ...options.programResume.issue(id),
+        DCK_PTY_ID: String(id),
+      },
       cols: create.cols,
       rows: create.rows,
     })
     session.onData((data) => send(hostChannels.ptyData, id, data))
     session.onExit((exit) => {
       sessions.delete(id)
+      options.programResume.forget(id)
       send(hostChannels.ptyExit, id, exit)
     })
     sessions.set(id, session)
@@ -254,7 +262,13 @@ export function registerHostBridge(options: BridgeOptions) {
   ipcMain.on(hostChannels.ptyKill, (_event, id: number) => {
     sessions.get(id)?.kill()
     sessions.delete(id)
+    options.programResume.forget(id)
   })
+  ipcMain.handle(hostChannels.ptyResume, (_event, id: unknown, report: unknown) =>
+    typeof id === 'number' && typeof report === 'string'
+      ? options.programResume.read(id, report)
+      : undefined,
+  )
   ipcMain.handle(hostChannels.clipboardRead, () => clipboard.readText())
   ipcMain.handle(hostChannels.clipboardWrite, (_event, text: string) => clipboard.writeText(text))
   ipcMain.on(hostChannels.notificationsShow, (_event, payload: unknown) => {

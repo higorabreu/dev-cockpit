@@ -44,7 +44,8 @@ changed, and your pull requests, merge requests and tasks. The clips show exampl
   another tab; a click on the notification brings the cockpit forward on that tab. Claude Code connects
   with its plugin in two commands, Codex (0.163 or newer) needs nothing because it reports its state to
   the terminal, and any agent that runs a command on its own events can send the same signals
-  ([docs/agents.md](docs/agents.md)).
+  ([docs/agents.md](docs/agents.md)). When the cockpit reopens, a tab that had Claude Code or Codex (0.176
+  or newer) goes back to the same conversation.
 - **Review.** What changed in the tab's repository, beside or below its terminal, with comments that go
   back to the agent (below).
 - **Connectors.** Your GitHub pull requests, GitLab merge requests and Jira tasks in one screen (below).

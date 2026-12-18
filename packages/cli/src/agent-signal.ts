@@ -66,8 +66,13 @@ export async function signalAgent(args: readonly string[], deps: SignalDeps): Pr
   const facts = hookFacts(await deps.readInput?.())
   const closed = parsed.data.state === 'ended' && USER_ENDED.has(facts.reason ?? '')
   const known = { ...parsed.data, ...(closed ? { closed } : {}) }
-  // An id that is not a UUID is dropped, not the state
-  const withSession = agentSignalSchema.safeParse({ ...known, session: facts.session })
+  // An id that is not a UUID, or an agent the cockpit does not know, is dropped, not the state. The agent
+  // comes in the environment, not as an argument, so an older `dck` on PATH still takes the state
+  const withSession = agentSignalSchema.safeParse({
+    ...known,
+    session: facts.session,
+    ...(deps.env.DCK_AGENT ? { agent: deps.env.DCK_AGENT } : {}),
+  })
   const signal = withSession.success ? withSession.data : known
   await deliver('agent.signal', signal, deps)
 }

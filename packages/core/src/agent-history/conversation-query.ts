@@ -1,7 +1,8 @@
-import type {
-  ConversationAgent,
-  ConversationQuery,
-  PastConversation,
+import {
+  type ConversationAgent,
+  type ConversationQuery,
+  conversationAgents,
+  type PastConversation,
 } from '../ports/agent-history.ts'
 import { UUID } from './transcript-text.ts'
 
@@ -50,9 +51,16 @@ export const AGENT_COMMANDS: Readonly<Record<ConversationAgent, string>> = {
   codex: 'codex',
 }
 
-const RESUME: Readonly<Record<ConversationAgent, (id: string) => string>> = {
-  'claude-code': (id) => `${AGENT_COMMANDS['claude-code']} --resume ${id}`,
-  codex: (id) => `${AGENT_COMMANDS.codex} resume ${id}`,
+// The words between the program and the conversation id in each agent's resume command
+const RESUME_WORD: Readonly<Record<ConversationAgent, string>> = {
+  'claude-code': '--resume',
+  codex: 'resume',
+}
+
+// Flags an agent adds after the id when it reports its own resume command, which change only how it runs
+const REPORTED_FLAGS: Readonly<Record<ConversationAgent, readonly string[]>> = {
+  'claude-code': [],
+  codex: ['--no-daemon'],
 }
 
 // The agent to start when the user does not name one: the one of their latest conversation in the folder,
@@ -68,5 +76,18 @@ export function preferredAgent(
 export function resumeCommand(
   conversation: Pick<PastConversation, 'agent' | 'id'>,
 ): string | undefined {
-  return UUID.test(conversation.id) ? RESUME[conversation.agent](conversation.id) : undefined
+  const { agent, id } = conversation
+  return UUID.test(id) ? `${AGENT_COMMANDS[agent]} ${RESUME_WORD[agent]} ${id}` : undefined
+}
+
+// The conversation behind a resume command an agent reported for itself (`codex resume <id>`), by the
+// program's name whatever folder it runs from; any other command is not an agent conversation
+export function reportedConversation(
+  argv: readonly string[],
+): { readonly agent: ConversationAgent; readonly id: string } | undefined {
+  const [program = '', word, id = '', ...flags] = argv
+  const name = folderName(program).replace(/\.exe$/i, '')
+  const agent = conversationAgents.find((known) => AGENT_COMMANDS[known] === name)
+  if (agent === undefined || word !== RESUME_WORD[agent] || !UUID.test(id)) return undefined
+  return flags.every((flag) => REPORTED_FLAGS[agent].includes(flag)) ? { agent, id } : undefined
 }

@@ -1,7 +1,6 @@
 import {
   AGENT_COMMANDS,
   type AgentEvent,
-  type AgentSignal,
   absolutePath,
   activateTab,
   activateTabAt,
@@ -50,6 +49,7 @@ import {
   stepOpacity,
   stepTab,
   storedAccount,
+  type TabResume,
   type TabsState,
   tabsToSave,
   wornHelmets,
@@ -657,21 +657,27 @@ export async function startApp(
     if (await subagents.open(tabId, key)) focusActive()
   }
 
-  // The agent conversation each tab has open, from its hooks; only Claude Code's plugin sends hook events today
-  const conversations = new Map<string, string>()
+  // The agent conversation each tab has open, from an agent's hooks or from its own report to the terminal
+  const conversations = new Map<string, SavedConversation>()
 
-  function keepConversation(tabId: string, signal: AgentSignal) {
-    const next = conversationAfter(conversations.get(tabId), signal)
-    if (next === conversations.get(tabId)) return
+  function keepConversation(tabId: string, next: SavedConversation | undefined) {
+    const current = conversations.get(tabId)
+    if (next?.agent === current?.agent && next?.id === current?.id) return
     if (next) conversations.set(tabId, next)
     else conversations.delete(tabId)
     saveTabsSoon()
   }
 
+  // The report comes back from the host after the tab may have closed
+  function applyProgramResume(tabId: string, resume: TabResume) {
+    if (!sessions.has(tabId)) return
+    keepConversation(tabId, resume.kind === 'conversation' ? resume.conversation : undefined)
+  }
+
   api.agent.onSignal((signal) => {
     const tabId = tabOfPty(signal.ptyId)
     if (!tabId) return
-    keepConversation(tabId, signal)
+    keepConversation(tabId, conversationAfter(conversations.get(tabId), signal))
     applyAgentStatus(tabId, signal.state)
   })
 
@@ -902,9 +908,7 @@ export async function startApp(
         : undefined
       return {
         ...(cwd ? { cwd } : {}),
-        ...(conversation
-          ? { conversation: { agent: 'claude-code' as const, id: conversation } }
-          : {}),
+        ...(conversation ? { conversation } : {}),
         ...(project ? { project } : {}),
         ...(file ? { file } : {}),
         recent,
@@ -1054,6 +1058,7 @@ export async function startApp(
         watchQuiet()
       },
       onProgramStatus: (status) => applyAgentStatus(id, status),
+      onProgramResume: (resume) => applyProgramResume(id, resume),
       onProgramChild: (child) => subagents.apply(id, { kind: 'report', child, at: Date.now() }),
     })
     sessions.set(id, session)

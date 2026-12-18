@@ -2322,3 +2322,31 @@ the agent's own files keeps idle cost at zero.
 **How to revert:** drop the two hooks, `signalSubagent` and the `agent.subagent` method, the `subagent`
 topic, the `agentSubagent` and `subagents*` host channels, `subagent-feed.ts`, `transcript-follow.ts`,
 `ui/src/subagents/` and the chevron in `sessions-section.ts`; `readProgramChild` can stay unused.
+
+## D103. Codex reopens on its conversation through the terminal's program resume report
+
+**Decision:** every cockpit terminal gets its own random token in `OSC7577_TOKEN` (32 bytes, base64url) and
+reads the draft [Program Resume Protocol](https://www.superlogical.com/rex/docs/build/program-resume) (OSC
+7577), which Codex's TUI writes since 0.176.0 (`codex-rs/tui/src/app/terminal_resume.rs`): the command that
+brings the conversation back (`<codex> resume <id>`, base64 words), its folder, the process id and the time,
+signed with SHA-256 over the body and the token; `clear=1` when the user quits Codex or switches to a
+conversation not yet saved. The window hands each report to the main process, the only holder of the tokens,
+which checks the signature, a 60 s window and a time not older than the same process's last report, and
+answers with the conversation (`reportedConversation` in `core/src/agent-history`) or "none". The cockpit
+never runs the reported command: only a known agent's resume with a UUID passes, and the tab types its own
+`codex resume <id>` as for Claude Code (D100). A report from another program changes nothing. The token is
+issued only while `window.resumeAgents` is on, and a token the cockpit itself inherited is dropped at start.
+Claude Code's signal now names its agent (`DCK_AGENT=claude-code` from the plugin's script, in the environment
+so an older `dck` on PATH still takes the state); a signal without it, from an older plugin, still counts as
+Claude Code. This replaces D100's "Codex is left out" and the plan's hooks in `~/.codex/hooks.json`: the
+cockpit still writes nothing to `~/.codex`.
+**Reason:** asked by the maintainer ("retomada do Codex ao reabrir o dck"). The protocol needs no setup and no
+write to the user's Codex configuration, the lightest of the options (D99's rule), and it comes from the tab's
+own terminal, so it is right also with Codex's shared background server, where hooks run with the environment
+of the first tab (D59). Codex's hooks give `session_id` too, but would need the user's approval to edit
+`~/.codex/hooks.json` and still could not tell the tabs apart. The protocol also says what the user ended:
+Codex clears the record when the user quits it (`/exit`) and leaves it when the terminal hangs up. The process
+id is not looked up (the protocol allows skipping it): the signature already limits reports to programs
+started in that terminal, and the most such a program could do is name another Codex conversation.
+**How to revert:** drop `program-resume.ts` in `core/src/attention`, `shell/src/agents` and `ui/src/terminal`,
+the `pty:resume` channel and the token in the PTY spawn; Codex tabs then reopen as plain shells, as before.

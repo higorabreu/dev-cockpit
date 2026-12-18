@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { createHash, randomBytes } from 'node:crypto'
 import { mkdirSync, openSync, readFileSync, watch, writeFileSync } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -59,6 +60,7 @@ import {
 import { registerSubagentFeed } from './agent-history/subagent-feed.ts'
 import { transcriptSources } from './agent-history/transcript-sources.ts'
 import { agentEnvironment, cockpitCli } from './agents/agent-environment.ts'
+import { createProgramResume, dropInheritedTokens } from './agents/program-resume.ts'
 import { createConnectorConnections } from './connections/connector-connections.ts'
 import { launchDaemon } from './daemon/daemon-launcher.ts'
 import { type DaemonLink, startDaemonLink } from './daemon/daemon-link.ts'
@@ -115,6 +117,7 @@ const UPDATE_START_MS = 5000
 const RELEASES_REPOSITORY = 'higorabreu/dev-cockpit'
 
 const logger = createJsonLogger((line) => process.stderr.write(line))
+dropInheritedTokens(process.env)
 const endpoint = process.env.DCK_ENDPOINT ?? defaultEndpoint()
 const profile = checkProfile(process.env.DCK_PROFILE, logger)
 
@@ -430,6 +433,13 @@ app.whenReady().then(async () => {
         inherited: process.env.CLAUDE_CODE_PLUGIN_DIRS,
         delimiter,
       }),
+    programResume: createProgramResume({
+      enabled: () => settingsStore.get().settings.window.resumeAgents,
+      // 32 random bytes in base64url: 43 characters, inside the protocol's 22 to 64
+      token: () => randomBytes(32).toString('base64url'),
+      sha256Hex: (text) => createHash('sha256').update(text).digest('hex'),
+      now: () => Math.floor(Date.now() / 1000),
+    }),
 
     environment: createEnvironmentInspector({
       processes: platform.processes,

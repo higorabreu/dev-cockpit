@@ -2,7 +2,7 @@
 
 ## Status
 
-Phases 1 (Claude Code, D100), 2 (D97) and 3 (D102) done; Codex's hooks open. Research done on 2026-12-18
+Phases 1 (Claude Code D100, Codex D103), 2 (D97) and 3 (D102) done. Research done on 2026-12-18
 (sources below).
 
 ## Goal
@@ -40,6 +40,24 @@ the user's conventions (no rule on how they start an agent), portable (paths thr
   Program Status Protocol (OSC 7501) carries child records under an `id` path; our parser drops them today.
   A subagent can only be talked to from inside its parent session, so a click gives a read-only view.
 
+- Codex 0.176.0 and newer (0.179.0 read and run on 2026-12-18) write the Program Resume Protocol (OSC 7577) to
+  their terminal when it hands them a token in `OSC7577_TOKEN`: `pid`, `time`, `argv` (base64 words
+  `<codex binary>`, `resume`, `<thread id>`, plus `--no-daemon` when started so), `cwd` and
+  `mac` = SHA-256 of `body:token`; `clear=1` on a quit the user asked for (`/exit`) and before a new
+  conversation is saved; nothing on a hangup, so a closed terminal keeps it. Codex strips the token from
+  its own environment before it starts anything. It does not report when a plain `codex resume <id>` would
+  not rebuild the session (`-c` overrides, another `CODEX_HOME`, `--add-dir`, sandbox or approval flags,
+  `--oss`, a profile), inside tmux or screen, over SSH, or when its own binary is writable by its sandbox.
+  The thread id is a UUID (v7). Sources: `codex-rs/tui/src/app/terminal_resume.rs` and its tests,
+  `codex-rs/arg0/src/lib.rs` (`OSC7577_TOKEN`, the older `PROGRAM_RESUME_TOKEN`),
+  `codex-rs/tui/src/terminal_capabilities.rs` (`can_report_program_resume`),
+  `codex-rs/tui/src/startup_orchestration.rs` (which launches skip it), `codex-rs/tui/src/app/startup.rs`
+  (clear on `ExitReason::UserRequested`, none on hangup); first in tag `rust-v0.176.0`, absent in
+  `rust-v0.175.0`. The protocol: superlogical.com/rex/docs/build/program-resume.
+- Codex's hooks (`~/.codex/hooks.json`) also carry `session_id`, but run in Codex's shared background server
+  with the first tab's environment (D59), so they could not tell two tabs apart, and installing them means
+  writing the user's Codex configuration. No environment variable loads hooks or `notify` for one process.
+
 Sources: code.claude.com/docs/en/hooks, /sessions, /cli-reference, /sub-agents; learn.chatgpt.com codex hooks;
 github.com/stablyai/orca docs (session-restore, session-history, agents); github.com/asheshgoplani/agent-deck
 docs/session-id-lifecycle.md; github.com/openai/codex codex-rs/rollout/src/list.rs;
@@ -55,8 +73,11 @@ superlogical.com/rex/docs/build/program-status.
 - On restore, a tab with a saved agent opens its shell in the saved folder and at once runs the agent's resume command
   from a per-agent table in the agent profiles (`claude --resume <id>`). If the conversation is gone, the
   agent's own message shows and the shell stays.
-- Codex joins through its hooks in `~/.codex/hooks.json`, installed only with the user's approval. Not done
-  yet: the cockpit writes nothing to `~/.codex` until the user approves it.
+- Codex joins through the terminal's program resume report (OSC 7577, D103) instead of its hooks: each
+  terminal gets its own token, the main process checks each signed report, and the tab keeps
+  `{ agent: 'codex', id }`; `clear=1` forgets it. Nothing is written to `~/.codex`, so no approval is needed.
+- Claude Code's signal names its agent (`DCK_AGENT=claude-code` from the plugin's script); a signal without
+  it, from an older plugin, counts as Claude Code.
 - Done as: `SavedTab.conversation` (`{ agent, id }`), `conversationAfter` in `core/src/attention`, the stdin
   read in `cli/src/hook-input.ts` and the setting `window.resumeAgents`. The id is saved again only once
   the resumed agent reports it, so a conversation it no longer finds is tried once.
@@ -64,8 +85,9 @@ superlogical.com/rex/docs/build/program-status.
 
 Acceptance criteria:
 - [x] A tab running Claude Code, closed with the cockpit, reopens on the same conversation.
-- [x] Two tabs in the same folder reopen their own conversations.
-- [x] A conversation ended with `/exit` does not come back.
+- [x] A tab running Codex 0.176 or newer, closed with the cockpit, reopens on the same conversation (D103).
+- [x] Two tabs in the same folder reopen their own conversations (Claude Code and Codex).
+- [x] A conversation ended with `/exit` does not come back (Claude Code and Codex).
 - [x] With the setting off, tabs restore exactly as today.
 - [x] Nothing new is read or written while the cockpit is idle.
 
@@ -113,7 +135,8 @@ Acceptance criteria:
 1. On reopen: resume at once, or show the tab with a "Resume conversation" action first? **Answered: at once.**
 2. Past conversations: a picker (like file search) or a section of its own in the sidebar? **Answered: an entry in the sidebar that loads recent conversations on demand, with search; the shortcut opens the same list.**
 3. Codex: offer to install its hooks in `~/.codex/hooks.json`, with approval, as the Claude Code plugin does?
-   **Answered: yes, Codex comes in now (its history in phase 2, its hooks in phase 1).**
+   **Answered: yes, Codex comes in now (its history in phase 2, its hooks in phase 1).** Done without hooks:
+   Codex's own resume report needs no install (D103).
 4. Which phase first? **Answered: past conversations (phase 2).**
 
 ## Decisions to record

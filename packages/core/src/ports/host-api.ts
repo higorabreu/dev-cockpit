@@ -1,5 +1,6 @@
 import type { AboutLink } from '../about/about.ts'
 import type { AgentSignal, SubagentSignal } from '../attention/agent-signal.ts'
+import type { TabResume } from '../attention/program-resume.ts'
 import type { Connector } from '../connectors/connector.ts'
 import type { DiffFile } from '../diff/diff.ts'
 import type { EditorConfigFile } from '../files/editorconfig.ts'
@@ -46,6 +47,8 @@ export interface HostApi {
     write(id: number, data: string): void
     resize(id: number, cols: number, rows: number): void
     kill(id: number): void
+    // A program's report of the command that brings it back (OSC 7577), checked where its token is
+    resume(id: number, report: string): Promise<TabResume | undefined>
     // Only the output and the exit of the terminal with this id
     onData(id: number, listener: (data: string) => void): Unsubscribe
     onExit(id: number, listener: (exit: PtyExit) => void): Unsubscribe
@@ -257,6 +260,7 @@ export const hostChannels = {
   ptyWrite: 'pty:write',
   ptyResize: 'pty:resize',
   ptyKill: 'pty:kill',
+  ptyResume: 'pty:resume',
   ptyData: 'pty:data',
   ptyExit: 'pty:exit',
   clipboardRead: 'clipboard:read',

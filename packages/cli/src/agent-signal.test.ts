@@ -88,6 +88,33 @@ describe('dck agent signal', () => {
     expect(received).toEqual([{ ptyId: 2, state: 'your-turn', session: SESSION }])
   })
 
+  it('should name the agent with the conversation id when the hook names it', async () => {
+    const endpoint = await bootDaemon()
+    const received = await subscriber(endpoint)
+
+    await signal(
+      ['working'],
+      endpoint,
+      { DCK_PTY_ID: '2', DCK_AGENT: 'claude-code' },
+      {
+        session_id: SESSION,
+      },
+    )
+    await signal(
+      ['working'],
+      endpoint,
+      { DCK_PTY_ID: '2', DCK_AGENT: 'other' },
+      {
+        session_id: SESSION,
+      },
+    )
+
+    expect(received).toEqual([
+      { ptyId: 2, state: 'working', session: SESSION, agent: 'claude-code' },
+      { ptyId: 2, state: 'working' },
+    ])
+  })
+
   it('should mark the conversation closed when the user ended it', async () => {
     const endpoint = await bootDaemon()
     const received = await subscriber(endpoint)
