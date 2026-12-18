@@ -1,17 +1,22 @@
 import { createHash } from 'node:crypto'
 import {
+  type ComposeRequest,
+  type ComposeStatus,
   type ConnectionFields,
   type Connector,
   type ConversationQuery,
   type DiffRequest,
   defaultSettings,
+  type ErrorBody,
   errorBody,
+  errorCodeOf,
   fail,
   GITLAB_CONNECTOR,
   hostChannels,
   type LogContext,
   noBranchInfo,
   ok,
+  type Result,
   reviewDiff,
   type SavedTabs,
   type SettingsFileLocation,
@@ -68,6 +73,10 @@ function setup(picked: string | undefined = undefined) {
   const resizeEnds: boolean[] = []
   const touched: string[] = []
   const histories: ConversationQuery[] = []
+  const acts: { pid: number; request: ComposeRequest }[] = []
+  const actResult: { current: Result<ComposeStatus, ErrorBody> } = {
+    current: ok({ kind: 'ok', project: 'acme', containers: [] }),
+  }
   let autostartOn = false
   let settingsFileOpens = 0
   const createdThemes: ThemeFile[] = []
@@ -116,6 +125,10 @@ function setup(picked: string | undefined = undefined) {
     }),
     environment: {
       status: async (pid: number) => ({ kind: 'ok' as const, project: `p${pid}`, containers: [] }),
+      act: async (pid: number, request: ComposeRequest) => {
+        acts.push({ pid, request })
+        return actResult.current
+      },
     },
     files: {
       stat: async (path) => {
@@ -284,6 +297,8 @@ function setup(picked: string | undefined = undefined) {
     bridge,
     touched,
     histories,
+    acts,
+    actResult,
     notified,
     connects,
     disableConnectors: () => {
@@ -568,6 +583,67 @@ describe('registerHostBridge clipboard and window', () => {
     const { call } = setup()
 
     expect(await call(hostChannels.environmentInspect, 99)).toEqual({ kind: 'none' })
+  })
+
+  it('should run a compose action for the session when the request is valid', async () => {
+    const { call, ptyHost, acts } = setup()
+    const id = await call(hostChannels.ptyCreate, { cols: 80, rows: 24 })
+    const request = { project: 'acme', action: { kind: 'restart', service: 'api' } }
+
+    const result = await call(hostChannels.environmentAct, id, request)
+
+    expect(result).toEqual({ ok: true, value: { kind: 'ok', project: 'acme', containers: [] } })
+    expect(acts).toEqual([{ pid: ptyHost.sessions[0]?.pid, request }])
+  })
+
+  it.each([
+    [
+      'a service that reads as a flag',
+      { project: 'acme', action: { kind: 'stop', service: '-v' } },
+    ],
+    ['an unknown action', { project: 'acme', action: { kind: 'rm', service: 'api' } }],
+    ['a container action without a service', { project: 'acme', action: { kind: 'start' } }],
+    ['no project', { action: { kind: 'up' } }],
+    ['a text', 'down -v'],
+  ])('should refuse the compose action when the request has %s', async (_name, request) => {
+    const { call, acts, warnings } = setup()
+    const id = await call(hostChannels.ptyCreate, { cols: 80, rows: 24 })
+
+    const result = (await call(hostChannels.environmentAct, id, request)) as Result<
+      unknown,
+      ErrorBody
+    >
+
+    expect(!result.ok && errorCodeOf(result.error)).toBe('DCK-IPC-003')
+    expect(acts).toEqual([])
+    expect(warnings.map((warning) => warning.message)).toEqual(['compose action refused'])
+  })
+
+  it('should refuse the compose action when the session does not exist', async () => {
+    const { call, acts } = setup()
+
+    const result = (await call(hostChannels.environmentAct, 99, {
+      project: 'acme',
+      action: { kind: 'up' },
+    })) as Result<unknown, ErrorBody>
+
+    expect(!result.ok && errorCodeOf(result.error)).toBe('DCK-IPC-003')
+    expect(acts).toEqual([])
+  })
+
+  it('should keep the stderr in the log and send the window only the code when docker fails', async () => {
+    const { call, actResult, warnings } = setup()
+    actResult.current = fail(errorBody('DCK-DKR-001', 'down exit 1: Error response from daemon'))
+    const id = await call(hostChannels.ptyCreate, { cols: 80, rows: 24 })
+
+    const result = (await call(hostChannels.environmentAct, id, {
+      project: 'acme',
+      action: { kind: 'down' },
+    })) as Result<unknown, ErrorBody>
+
+    expect(!result.ok && errorCodeOf(result.error)).toBe('DCK-DKR-001')
+    expect(!result.ok && result.error.message).not.toContain('daemon')
+    expect(warnings[0]?.context?.error).toContain('Error response from daemon')
   })
 
   it('should give every terminal its own id in the environment when it is created', async () => {

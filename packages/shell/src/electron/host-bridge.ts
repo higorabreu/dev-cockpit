@@ -3,12 +3,15 @@ import {
   type AgentHistory,
   type Autostart,
   type Clipboard,
+  type ComposeRequest,
   type ComposeStatus,
   type ConnectionStatus,
   type Connections,
   connectorOfView,
   type DiffSource,
+  type ErrorBody,
   errorBody,
+  errorCodeOf,
   fail,
   hostChannels,
   isBaseRef,
@@ -20,6 +23,7 @@ import {
   type PtyHost,
   type PtyOptions,
   type PtySession,
+  type Result,
   type ReviewNotes,
   type SavedTabs,
   type SessionActivityInfo,
@@ -151,6 +155,20 @@ const historyQuerySchema = z.object({
 // The picker's answer becomes `projects.root`, so it must fit the setting and be an absolute folder
 const chosenRootSchema = pathText(LIMITS.projectsRoot.max).refine((text) => isAbsolute(text))
 
+// A service name becomes a docker argument: never one that reads as a flag (the list check is the adapter's)
+const serviceSchema = z
+  .string()
+  .min(1)
+  .max(255)
+  .refine((name) => !name.startsWith('-'))
+const composeRequestSchema = z.object({
+  project: z.string().min(1).max(255),
+  action: z.union([
+    z.object({ kind: z.enum(['restart', 'stop', 'start']), service: serviceSchema }),
+    z.object({ kind: z.enum(['up', 'down']) }),
+  ]),
+})
+
 // The window opens this path in a tab, so it leaves here only as two absolute paths
 const settingsLocationSchema = z.object({
   path: absolutePathSchema,
@@ -192,7 +210,10 @@ export interface BridgeOptions {
   readonly views: ViewsGateway
   // Opens in the system browser; `allowedOrigins` are the addresses of the connected accounts and only limit `open`
   readonly external: { open(url: string): void; allowedOrigins(): readonly string[] }
-  readonly environment: { status(pid: number): Promise<ComposeStatus> }
+  readonly environment: {
+    status(pid: number): Promise<ComposeStatus>
+    act(pid: number, request: ComposeRequest): Promise<Result<ComposeStatus, ErrorBody>>
+  }
   readonly files: TerminalFiles
   readonly review: DiffSource
   readonly reviewNotes: ReviewNotes
@@ -430,6 +451,26 @@ export function registerHostBridge(options: BridgeOptions) {
       return session ? options.environment.status(session.pid) : { kind: 'none' }
     },
   )
+  // The panel's only write: docker's stderr stays in the log, the window gets the code alone
+  ipcMain.handle(hostChannels.environmentAct, async (_event, id: unknown, payload: unknown) => {
+    const parsed = composeRequestSchema.safeParse(payload)
+    const session = typeof id === 'number' ? sessions.get(id) : undefined
+    if (!parsed.success || !session) {
+      logger.warn('compose action refused', { id: String(id) })
+      return fail(errorBody('DCK-IPC-003', 'compose action'))
+    }
+    const { project, action } = parsed.data
+    const service = 'service' in action ? action.service : undefined
+    logger.info('compose action', { project, action: action.kind, service })
+    const result = await options.environment.act(session.pid, parsed.data)
+    if (result.ok) return result
+    logger.warn('compose action failed', {
+      project,
+      action: action.kind,
+      error: result.error.message,
+    })
+    return fail(errorBody(errorCodeOf(result.error), action.kind))
+  })
 
   ipcMain.handle(hostChannels.sessionActivity, (_event, id: number) => {
     const session = sessions.get(id)

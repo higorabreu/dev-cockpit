@@ -2359,3 +2359,32 @@ id is not looked up (the protocol allows skipping it): the signature already lim
 started in that terminal, and the most such a program could do is name another Codex conversation.
 **How to revert:** drop `program-resume.ts` in `core/src/attention`, `shell/src/agents` and `ui/src/terminal`,
 the `pty:resume` channel and the token in the PTY spawn; Codex tabs then reopen as plain shells, as before.
+
+## D104. The Docker section restarts, stops and starts containers and runs Compose Up and Down
+
+**Decision:** the side panel's Docker section stops being read-only (this changes D21 for this section only).
+Each container row offers what its state allows: Restart and Stop while running or starting, Start while
+stopped, nothing while paused (`docker compose start` refuses a paused container and `unpause` is left out).
+The project's row offers Compose Up while a container is stopped or none exists, and Compose Down while one
+exists; Down first asks inline under the row ("Compose Down stops and removes the containers of {project}.
+Volumes are kept.", Esc cancels). The commands are exactly `docker compose -f <file> restart|stop|start
+<service>`, `up -d` and `down`, never `-v`, `--volumes` or `--rmi`, run with `execFile` in the compose
+file's folder, 10 min for Up (it may pull images) and 2 min for the others. The icons show at the right of
+the row on hover or keyboard focus over the state text, as the Sessions section's subagent toggle; a right
+click, the Menu key or Shift+F10 open the same actions in the app's context menu. While an action runs its
+row says so with the activity glyph and its buttons are disabled; Up and Down lock the whole project. The
+state is read again at once past the 1.5 s cache. A failure shows its catalog message under the name for
+6 s; docker's stderr goes only to the log. The port is `ComposeControl` in `core/src/ports/environment.ts`,
+implemented in `@dck/adapter-docker-cli`; the `environment:act` channel validates the request with zod, the
+adapter accepts only a service that the project's `ps` lists (never a name starting with `-`) and only the
+project the window showed, and runs one action per service and Up or Down alone per project. Errors
+`DCK-DKR-001` to `005`. "Compose Up" and "Compose Down" stay in English in both languages, as VS Code's
+Docker extension names them.
+**Reason:** asked by the maintainer ("a sessão lateral poderia ter mais ações, começando pelo docker"), who
+chose hover plus right click for the access and Restart, Stop and Start plus Up and Down for the first
+version. Nothing runs until the user clicks, so the idle cost stays zero. Docker is local and every action
+can be undone by another (Start after Stop, Up after Down, which keeps the volumes); each one is written to
+the log with its project and service.
+**How to revert:** drop `ComposeControl`, `compose-actions.ts` in `core/src/environment`,
+`compose-control.ts` in the adapter, the `environment:act` channel and the `DCK-DKR-*` codes, and draw the
+rows of `environment-section.ts` without buttons or menu; the section is read-only again, as D21 had it.

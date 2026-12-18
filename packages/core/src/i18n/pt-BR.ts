@@ -91,6 +91,24 @@ export const ptBR = {
   'env.up.w': '{value} sem',
   'env.up.mo.one': '{value} mês',
   'env.up.mo.other': '{value} meses',
+  'env.action.restart': 'Reiniciar',
+  'env.action.stop': 'Parar',
+  'env.action.start': 'Iniciar',
+  'env.action.up': 'Compose Up',
+  'env.action.down': 'Compose Down',
+  'env.action.restart.named': 'Reiniciar {service}',
+  'env.action.stop.named': 'Parar {service}',
+  'env.action.start.named': 'Iniciar {service}',
+  'env.action.up.named': 'Compose Up, projeto {project}',
+  'env.action.down.named': 'Compose Down, projeto {project}',
+  'env.busy.restart': 'Reiniciando',
+  'env.busy.stop': 'Parando',
+  'env.busy.start': 'Iniciando',
+  'env.busy.up': 'Iniciando o projeto',
+  'env.busy.down': 'Parando o projeto',
+  'env.down.confirm':
+    'O Compose Down para e remove os containers de {project}. Os volumes são mantidos.',
+  'env.down.cancel': 'Cancelar',
 
   'tabs.default': 'shell {n}',
   'tabs.new': 'Nova aba',
@@ -903,6 +921,11 @@ export const ptBR = {
   'error.DCK-FIL-002': 'Não foi possível ler o arquivo',
   'error.DCK-FIL-003': 'Não foi possível salvar o arquivo',
   'error.DCK-FIL-004': 'Não é possível acompanhar as mudanças do arquivo no disco',
+  'error.DCK-DKR-001': 'O comando do Docker falhou',
+  'error.DCK-DKR-002': 'O Docker não terminou a tempo',
+  'error.DCK-DKR-003': 'O projeto compose não foi encontrado na pasta da aba',
+  'error.DCK-DKR-004': 'O serviço não faz parte do projeto compose',
+  'error.DCK-DKR-005': 'Outra ação do Docker está em andamento neste projeto',
 } as const
 
 export type MessageKey = keyof typeof ptBR

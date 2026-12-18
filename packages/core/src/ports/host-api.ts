@@ -16,7 +16,7 @@ import type { UpdateState } from '../updates/updater.ts'
 import type { ConversationPage, ConversationQuery, TranscriptUpdate } from './agent-history.ts'
 import type { ConnectionFields, ConnectionStatus, DisabledConnector } from './connections.ts'
 import type { DiffOutcome, DiffRequest } from './diff-source.ts'
-import type { ComposeStatus } from './environment.ts'
+import type { ComposeRequest, ComposeStatus } from './environment.ts'
 import type { FileChange, FileStamp, FileWrite } from './file-store.ts'
 import type { TabNotification } from './notifier.ts'
 import type { FileListing, GitOthers, WalkResult } from './project-files.ts'
@@ -94,6 +94,8 @@ export interface HostApi {
   }
   readonly environment: {
     inspect(ptyId: number): Promise<ComposeStatus>
+    // Restart, Stop or Start a service, or Compose Up or Down, in the compose project of the tab's folder
+    act(ptyId: number, request: ComposeRequest): Promise<Result<ComposeStatus, ErrorBody>>
   }
   readonly settings: {
     get(): Promise<SettingsView>
@@ -278,6 +280,7 @@ export const hostChannels = {
   notificationsShow: 'notifications:show',
   notificationsClick: 'notifications:click',
   environmentInspect: 'environment:inspect',
+  environmentAct: 'environment:act',
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',
   settingsChanged: 'settings:changed',
