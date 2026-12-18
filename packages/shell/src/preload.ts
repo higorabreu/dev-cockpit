@@ -41,6 +41,7 @@ const api: HostApi = {
     write: (id, data) => ipcRenderer.send(hostChannels.ptyWrite, id, data),
     resize: (id, cols, rows) => ipcRenderer.send(hostChannels.ptyResize, id, cols, rows),
     kill: (id) => ipcRenderer.send(hostChannels.ptyKill, id),
+    resume: (id, report) => ipcRenderer.invoke(hostChannels.ptyResume, id, report),
     onData: ptyData,
     onExit: ptyExit,
   },

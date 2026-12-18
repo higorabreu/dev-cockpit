@@ -59,13 +59,14 @@ quiet for 5 s goes back to "your turn": while Claude Code works it redraws its s
 second, and when it waits it writes nothing. This is silent, with no mark and no notification, because the
 user who pressed Esc is looking and a quiet agent may still be working.
 
-**Resume on reopen (D100).** The signal script passes the hook's JSON on stdin to `dck agent signal`, which
-reads at most 256 KB for 300 ms and keeps two fields: `session_id` (only a UUID) and the `SessionEnd`
-`reason`. The window keeps the latest id per tab and saves it with the tab. A conversation the user ended
-(`prompt_input_exit`, `clear`, `logout`) is forgotten; any other end, such as the cockpit quitting
-(`other`), keeps it. When the tabs reopen, a tab with a saved conversation types `claude --resume <id>` at
-its first prompt. The tab saves it again only once Claude Code reports it, so a conversation it no longer
-finds is not tried on every start. **Resume agent conversations** in Settings, General turns it off.
+**Resume on reopen (D100).** The signal script passes the hook's JSON on stdin to `dck agent signal`, with
+`DCK_AGENT=claude-code` in its environment, and the CLI reads at most 256 KB for 300 ms and keeps two fields:
+`session_id` (only a UUID) and the `SessionEnd` `reason`. The window keeps the latest id per tab and saves it
+with the tab. A conversation the user ended (`prompt_input_exit`, `clear`, `logout`) is forgotten; any other
+end, such as the cockpit quitting (`other`), keeps it. When the tabs reopen, a tab with a saved conversation
+types `claude --resume <id>` at its first prompt. The tab saves it again only once Claude Code reports it, so
+a conversation it no longer finds is not tried on every start. **Resume agent conversations** in Settings,
+General turns it off.
 
 ## Codex
 
@@ -85,6 +86,33 @@ sessions in its shared background server. Nothing is written to `~/.codex`.
 
 Verified with Codex 0.169.0 against a local stand-in for the model API: a prompt, an approval, an answer,
 Esc and `/exit`, with the shared server on and off. Sessions shows `codex` in the foreground as Codex.
+
+**Resume on reopen (D103).** Codex 0.176 or newer also tells its terminal how to bring its conversation
+back, through the draft [Program Resume Protocol](https://www.superlogical.com/rex/docs/build/program-resume)
+(OSC 7577, written by `codex-rs/tui/src/app/terminal_resume.rs`). Each cockpit terminal starts with its own
+random token in `OSC7577_TOKEN`; Codex keeps it, removes it from what it runs, and signs each report with it:
+
+| OSC 7577 report from Codex | The tab |
+| --- | --- |
+| `pid`, `time`, `argv` = `<codex>`, `resume`, `<id>` (and `--no-daemon` when started so), `cwd`, `mac` | keeps the conversation `<id>` |
+| `clear=1`, written when the user quits Codex (`/exit`) or before a new conversation is saved | forgets it |
+| nothing, when the terminal hangs up (the tab or the cockpit closed) | keeps it |
+
+The main process holds the tokens and checks each report: the SHA-256 of the body and the token, a time
+within 60 s of the clock and not older than the same process's last report. The cockpit never runs the
+reported command: it takes only the id (a UUID) of a known agent's resume and, when the tabs reopen, types
+`codex resume <id>` at the tab's first prompt, as it does for Claude Code. A report from another program
+changes nothing. Nothing is written to `~/.codex`. With **Resume agent conversations** off, new terminals
+get no token, so Codex does not report.
+
+Codex reports only what a plain `codex resume <id>` can bring back: started with `-c` overrides, another
+`CODEX_HOME`, `--add-dir`, a sandbox or approval flag, `--oss` or a profile, it reports nothing. It also
+reports nothing inside tmux or screen, over SSH, or when the Codex program sits in a folder its sandbox may
+write to. The `--no-daemon` flag is not typed back; the resumed Codex uses its shared server.
+
+Verified with Codex 0.179.0 against a local stand-in for the model API, its shared server on: a tab's
+conversation saved, the cockpit quit and reopened on `codex resume <id>`, the resumed Codex reporting the
+same id, `/exit` forgetting it, and two tabs in one folder reopening their own conversations.
 
 What the cockpit cannot know:
 
@@ -127,3 +155,7 @@ the Claude Code plugin does:
 ```sh
 [ -n "$DCK_PTY_ID" ] && command -v dck >/dev/null 2>&1 && dck agent signal your-turn || true
 ```
+
+The tab reopens on a conversation only for an agent whose resume command the cockpit knows (Claude Code,
+Codex): its hook passes its event's JSON (with `session_id`) on stdin and names itself in `DCK_AGENT`
+(`claude-code`, `codex`), as the Claude Code plugin does.

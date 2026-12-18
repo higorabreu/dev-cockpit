@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import {
   type ConnectionFields,
   type Connector,
@@ -20,7 +21,11 @@ import {
 } from '@dck/core'
 import { FakePtyHost, MemoryClipboard } from '@dck/core/testing'
 import { describe, expect, it } from 'vitest'
+import { createProgramResume } from '../agents/program-resume.ts'
 import { type IpcMainApi, registerHostBridge } from './host-bridge.ts'
+
+const RESUME_TOKEN = 'pane-token-0123456789abcdef'
+const RESUME_NOW = 1_800_000_000
 
 interface DiskEntry {
   readonly kind: 'file' | 'dir'
@@ -49,6 +54,7 @@ const disk = new Map<string, DiskEntry>([
 
 function setup(picked: string | undefined = undefined) {
   const agentEnv: { current: Record<string, string> } = { current: {} }
+  const resumeOn = { current: false }
   const handlers = new Map<string, (...args: never[]) => unknown>()
   const ipcMain: IpcMainApi = {
     handle: (channel, listener) => void handlers.set(channel, listener),
@@ -102,6 +108,12 @@ function setup(picked: string | undefined = undefined) {
       }),
     },
     agentEnvironment: () => agentEnv.current,
+    programResume: createProgramResume({
+      enabled: () => resumeOn.current,
+      token: () => RESUME_TOKEN,
+      sha256Hex: (text) => createHash('sha256').update(text).digest('hex'),
+      now: () => RESUME_NOW,
+    }),
     environment: {
       status: async (pid: number) => ({ kind: 'ok' as const, project: `p${pid}`, containers: [] }),
     },
@@ -260,6 +272,7 @@ function setup(picked: string | undefined = undefined) {
   return {
     ptyHost,
     agentEnv,
+    resumeOn,
     clipboard,
     sent,
     settingsFileOpens: () => settingsFileOpens,
@@ -581,6 +594,40 @@ describe('registerHostBridge clipboard and window', () => {
     expect(ptyHost.sessions[0]?.env.CLAUDE_CODE_PLUGIN_DIRS).toBe('/opt/dck/claude-code')
     expect(ptyHost.sessions[0]?.env.DCK_PTY_ID).not.toBe('999')
     expect(ptyHost.sessions[1]?.env).toEqual({ DCK_PTY_ID: String(second) })
+  })
+
+  it('should give the terminal a token and read a report signed with it when resuming is on', async () => {
+    // Arrange: Codex's report of its conversation, signed as it signs it
+    const { call, ptyHost, resumeOn } = setup()
+    resumeOn.current = true
+    const id = await call(hostChannels.ptyCreate, { cols: 80, rows: 24 })
+    const conversation = '019b2a3c-4d5e-7f60-8a1b-2c3d4e5f6a7b'
+    const argv = ['/opt/codex/bin/codex', 'resume', conversation]
+      .map((word) => Buffer.from(word).toString('base64'))
+      .join(',')
+    const body = `pid=4242:time=${RESUME_NOW}:argv=${argv}`
+    const mac = createHash('sha256').update(`${body}:${RESUME_TOKEN}`).digest('hex')
+
+    // Act
+    const read = await call(hostChannels.ptyResume, id, `${body}:mac=${mac}`)
+    const forged = await call(hostChannels.ptyResume, id, `${body}:mac=${'0'.repeat(64)}`)
+    const wrong = await call(hostChannels.ptyResume, String(id), `${body}:mac=${mac}`)
+
+    // Assert
+    expect(ptyHost.sessions[0]?.env.OSC7577_TOKEN).toBe(RESUME_TOKEN)
+    expect(read).toEqual({
+      kind: 'conversation',
+      conversation: { agent: 'codex', id: conversation },
+    })
+    expect([forged, wrong]).toEqual([undefined, undefined])
+  })
+
+  it('should give the terminal no token when resuming is off', async () => {
+    const { call, ptyHost } = setup()
+
+    await call(hostChannels.ptyCreate, { cols: 80, rows: 24 })
+
+    expect(ptyHost.sessions[0]?.env.OSC7577_TOKEN).toBeUndefined()
   })
 
   it('should return the new favorite state when the interface toggles a project', async () => {

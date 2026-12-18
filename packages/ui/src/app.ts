@@ -49,6 +49,7 @@ import {
   stepOpacity,
   stepTab,
   storedAccount,
+  type TabResume,
   type TabsState,
   tabsToSave,
   wornHelmets,
@@ -608,7 +609,7 @@ export async function startApp(
     showAttention()
   }
 
-  // The agent conversation each tab has open, from an agent's hooks
+  // The agent conversation each tab has open, from an agent's hooks or from its own report to the terminal
   const conversations = new Map<string, SavedConversation>()
 
   function keepConversation(tabId: string, next: SavedConversation | undefined) {
@@ -617,6 +618,12 @@ export async function startApp(
     if (next) conversations.set(tabId, next)
     else conversations.delete(tabId)
     saveTabsSoon()
+  }
+
+  // The report comes back from the host after the tab may have closed
+  function applyProgramResume(tabId: string, resume: TabResume) {
+    if (!sessions.has(tabId)) return
+    keepConversation(tabId, resume.kind === 'conversation' ? resume.conversation : undefined)
   }
 
   api.agent.onSignal((signal) => {
@@ -991,6 +998,7 @@ export async function startApp(
         watchQuiet()
       },
       onProgramStatus: (status) => applyAgentStatus(id, status),
+      onProgramResume: (resume) => applyProgramResume(id, resume),
     })
     sessions.set(id, session)
     view.setTerminal({

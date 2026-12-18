@@ -1,4 +1,11 @@
-import type { CursorStyle, HostApi, MacOptionAsMeta, PaneGrid, ProgramStatus } from '@dck/core'
+import type {
+  CursorStyle,
+  HostApi,
+  MacOptionAsMeta,
+  PaneGrid,
+  ProgramStatus,
+  TabResume,
+} from '@dck/core'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import type { Keymap } from '../platform/keymap.ts'
@@ -7,6 +14,7 @@ import { attachClipboard } from './clipboard-behavior.ts'
 import { attachCursorBlink } from './cursor-blink.ts'
 import { attachLineEditing } from './line-editing.ts'
 import { attachOptionKeys } from './option-key.ts'
+import { attachProgramResume } from './program-resume.ts'
 import { attachProgramStatus } from './program-status.ts'
 import { attachDrop } from './terminal-drop.ts'
 import { attachLinks, keepLinkClicks, type LinkOptions } from './terminal-links.ts'
@@ -76,6 +84,8 @@ export interface SessionOptions {
   onInput?(): void
   // What the program in the terminal reports about itself (OSC 7501)
   onProgramStatus?(status: ProgramStatus): void
+  // The agent conversation a program in the terminal reported, once the host checked its signature (OSC 7577)
+  onProgramResume?(resume: TabResume): void
 }
 
 export async function createTerminalSession(options: SessionOptions): Promise<TerminalSession> {
@@ -161,6 +171,11 @@ export async function createTerminalSession(options: SessionOptions): Promise<Te
   const programStatus = attachProgramStatus(terminal.parser, {
     reply: (data) => api.pty.write(id, data),
     report: (status) => options.onProgramStatus?.(status),
+  })
+  const programResume = attachProgramResume(terminal.parser, (report) => {
+    void api.pty.resume(id, report).then((resume) => {
+      if (resume) options.onProgramResume?.(resume)
+    })
   })
   terminal.onKey(() => options.onInput?.())
   terminal.onResize(({ cols, rows }) => api.pty.resize(id, cols, rows))
@@ -263,6 +278,7 @@ export async function createTerminalSession(options: SessionOptions): Promise<Te
       clipboard.dispose()
       drop.dispose()
       programStatus.dispose()
+      programResume.dispose()
       blink?.dispose()
       api.pty.kill(id)
       terminal.dispose()
