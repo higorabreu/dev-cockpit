@@ -17,7 +17,9 @@ import {
   folderName,
   type HelmetColor,
   type HostApi,
+  helmetColors,
   holdsMiddleButton,
+  isHelmetColor,
   JIRA_CONNECTOR,
   jiraTicketLink,
   localeFor,
@@ -29,6 +31,7 @@ import {
   type PastConversation,
   type ProgramStatus,
   type Project,
+  paintTab,
   preferredAgent,
   recentEntries,
   relativePath,
@@ -50,6 +53,7 @@ import {
   tabsToSave,
   wornHelmets,
 } from '@dck/core'
+import { tokens } from '@dck/design'
 import { CONNECT_ITEM, createAgentConnect } from './agents/agent-connect.ts'
 import { createFileRanker, startRankWorker } from './file-search/file-ranker.ts'
 import { createFileSearch } from './file-search/file-search.ts'
@@ -84,7 +88,7 @@ import { createNotice } from './tabs/notice.ts'
 import { createSessionWatcher } from './tabs/sessions-watcher.ts'
 import { createTabBar } from './tabs/tab-bar.ts'
 import { createTabList } from './tabs/tab-list.ts'
-import { createTabMenu } from './tabs/tab-menu.ts'
+import { createTabMenu, type MenuSwatches } from './tabs/tab-menu.ts'
 import { type FilePlace, filePathHint, folderPathHint, pathRoute } from './terminal/path-open.ts'
 import { createTerminalSession, type TerminalSession } from './terminal/terminal-session.ts'
 import { activeTheme } from './themes/theme-catalog.ts'
@@ -699,6 +703,23 @@ export async function startApp(
     session.write(`${AGENT_COMMANDS[agent]}\r`)
   }
 
+  // The tab's helmet color, picked from its menu and kept with the saved tabs
+  function helmetSwatches(id: string): MenuSwatches {
+    const worn = state.tabs.find((tab) => tab.id === id)?.helmet ?? helmetColors[0]
+    return {
+      label: i18n.t('tabs.helmet'),
+      colors: helmetColors.map((color) => ({
+        id: color,
+        name: i18n.t(`helmet.${color}`),
+        color: tokens.mascot.helmet[color],
+      })),
+      selected: worn,
+      pick: (color) => {
+        if (isHelmetColor(color)) update(paintTab(state, id, color))
+      },
+    }
+  }
+
   function openHistory() {
     panel.reveal('history')
     history.focusSearch()
@@ -1202,6 +1223,7 @@ export async function startApp(
           !document.body.classList.contains('full'),
           // Closed with Esc or a click elsewhere, the keys go back to the terminal
           () => focusActive(),
+          { swatches: helmetSwatches(id) },
         )
       },
     },

@@ -367,3 +367,80 @@ describe('createTabMenu in a short window', () => {
     expect(item?.querySelector('.menu-detail')?.textContent).toBe('acme/api')
   })
 })
+
+describe('createTabMenu, swatches', () => {
+  function withSwatches() {
+    const base = setup()
+    const picked: string[] = []
+    base.menu.open(
+      [{ label: 'Rename', enabled: true, run: () => void base.ran.push('rename') }],
+      100,
+      100,
+      false,
+      () => base.terminal.focus(),
+      {
+        swatches: {
+          label: 'Helmet color',
+          colors: [
+            { id: 'white', name: 'White', color: '#e8e6e1' },
+            { id: 'coral', name: 'Coral', color: '#e0897f' },
+            { id: 'teal', name: 'Teal', color: '#79c2b1' },
+          ],
+          selected: 'coral',
+          pick: (id) => void picked.push(id),
+        },
+      },
+    )
+    const name = () => document.activeElement?.getAttribute('aria-label')
+    return { ...base, picked, name }
+  }
+
+  it('should reach the row once, on the chosen color, when the arrows move down', () => {
+    const { press, name, focused } = withSwatches()
+
+    press('ArrowDown')
+    const reached = name()
+    press('ArrowDown')
+
+    expect(reached).toBe('Coral')
+    expect(focused()).toBe('Rename')
+  })
+
+  it('should move along the colors and pick one when Left, Right and a click are used', () => {
+    // Arrange
+    const { press, name, picked, element } = withSwatches()
+    press('ArrowDown')
+
+    // Act
+    press('ArrowRight')
+    const right = name()
+    press('ArrowRight')
+    const wrapped = name()
+    ;(document.activeElement as HTMLButtonElement).click()
+
+    // Assert
+    expect(right).toBe('Teal')
+    expect(wrapped).toBe('White')
+    expect(picked).toEqual(['white'])
+    expect(element.hidden).toBe(true)
+  })
+
+  it('should tell the chosen color by its state and name each color when drawn', () => {
+    const { element } = withSwatches()
+
+    const radios = [...element.querySelectorAll('[role="radio"]')].map((radio) => [
+      radio.getAttribute('aria-label'),
+      radio.getAttribute('aria-checked'),
+      radio.getAttribute('data-tip'),
+    ])
+
+    expect(element.querySelector('[role="radiogroup"]')?.getAttribute('aria-label')).toBe(
+      'Helmet color',
+    )
+    expect(radios).toEqual([
+      ['White', 'false', 'White'],
+      ['Coral', 'true', 'Coral'],
+      ['Teal', 'false', 'Teal'],
+    ])
+  })
+})
