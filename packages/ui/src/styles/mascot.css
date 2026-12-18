@@ -5,23 +5,17 @@
   height: 31px;
   flex: none;
   overflow: visible;
-}
-
-.mascot .mhelmet {
-  stroke: light-dark(transparent, var(--control-line));
-  stroke-width: 1.6;
-}
-
-.mascot .mhead,
-.mascot .meyes {
-  transform-box: fill-box;
-}
-
-.mascot .mhead {
+  /* The whole figure moves, so the compositor can run it off the main thread */
   transform-origin: 50% 100%;
 }
 
+.mascot .mhelmet {
+  stroke: light-dark(var(--control-line), transparent);
+  stroke-width: 1.6;
+}
+
 .mascot .meyes {
+  transform-box: fill-box;
   transform-origin: 50% 50%;
 }
 
@@ -31,7 +25,7 @@
   }
 
   /* While it works: a slow bob, and a glance toward the terminal with a blink */
-  .mascot.working .mhead {
+  .mascot.working {
     animation: mascot-bob var(--motion-mascot-bob) ease-in-out infinite;
   }
 
@@ -42,25 +36,22 @@
     animation-composition: replace, add;
   }
 
-  .mascot.your-turn .meyes {
-    animation: mascot-blink var(--motion-mascot-blink) linear infinite;
-  }
-
   /* A gesture once, when the state changes; it wins over the bob while it plays */
-  .mascot.mascot-nod .mhead {
+  .mascot.mascot-nod {
     animation: mascot-nod var(--motion-mascot-gesture) var(--motion-easing);
   }
 
-  .mascot.mascot-hop .mhead {
+  .mascot.mascot-hop {
     animation: mascot-hop var(--motion-mascot-gesture) var(--motion-easing);
   }
 
-  .mascot.mascot-shake .mhead {
+  .mascot.mascot-shake {
     animation: mascot-shake var(--motion-mascot-gesture) ease-in-out;
   }
 }
 
 /* Nothing moves while the panel is closed */
+#dock[data-open="false"] .mascot,
 #dock[data-open="false"] .mascot * {
   animation: none;
 }

@@ -140,12 +140,11 @@ export interface Tokens {
     readonly normal: string
     readonly easing: string
     // The session mascot: its glass sliding, a gesture on a new state, and its slow motion while it works
-    // (a bob, a glance with a blink) or waits (a blink)
+    // (a bob, a glance with a blink)
     readonly mascotVisor: string
     readonly mascotGesture: string
     readonly mascotBob: string
     readonly mascotLook: string
-    readonly mascotBlink: string
   }
 }
 
