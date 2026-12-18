@@ -230,6 +230,13 @@ export function createHistorySection(source: HistorySource, i18n: Translator) {
     const conversation = items()[Number(element?.dataset.index)]
     if (!conversation) return
     source.resume(conversation)
+    // The search did its job: the next visit starts from the whole list
+    if (search !== '') {
+      input.value = ''
+      search = ''
+      clearTimeout(searchTimer)
+      restart()
+    }
     if (event.detail > 0) source.afterPointer()
   })
   folderButton.addEventListener('click', () => {
