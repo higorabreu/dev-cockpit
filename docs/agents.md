@@ -52,6 +52,7 @@ terminal's `DCK_NODE` and `DCK_CLI`, or `dck` on PATH when they are missing, and
 | `UserPromptSubmit`, `PostToolUse` | working |
 | `PermissionRequest`, `Notification` (`permission_prompt`, `elicitation_dialog`) | needs-you |
 | `Stop`, `Notification` (`idle_prompt`) | your-turn |
+| `SubagentStart`, `SubagentStop` | none: they list the tab's subagents (below) |
 | `SessionEnd` | ended |
 
 **Esc fires no hook.** An interrupted turn would stay "working", so a working tab whose terminal has been
@@ -92,8 +93,8 @@ What the cockpit cannot know:
 - Inside tmux or screen the multiplexer drops the report.
 - Only the thread on screen reports: not another thread in Codex's agents view, `codex exec`, the desktop
   app or an IDE.
-- A report with an `id` (a child record such as a subagent) is ignored; only the terminal's own record
-  counts.
+- A report with an `id` is a child record, such as a subagent: it lists under the tab (see Subagents) and
+  never changes the tab's own state. Codex 0.169 was not seen writing one.
 - Started by Node older than 22.15, Codex runs under a `node` process, so Sessions shows `node`; the marks
   still work.
 
@@ -106,8 +107,34 @@ tab, and `notify` also fires when Codex's title generator finishes, before the r
 Any program can mark its tab the way Codex does, with no `dck` in its path, by writing an OSC 7501 report
 to its terminal: `ESC ] 7501 ; state=<state> ESC \` (or ending in BEL), with `idle`, `working`,
 `blocked`, `done`, `error` or `clear` mapped as in the table above. Other keys (`app`, `kind`, `msg`,
-`progress`) are read and ignored; a report with an `id` is ignored. A program that asks with
+`progress`) are read and ignored. A report with an `id` (a path such as `review/lint`) is a child record:
+while its `state` is `working` or `blocked` it lists under the tab with its `title` as the type and its
+`msg` as the task (both base64 UTF-8), any other state removes it, and `clear` also removes the records
+beneath it. A program that asks with
 `ESC ] 7501 ; ? ESC \` gets the same `?` back.
+
+## Subagents
+
+A session row in the side panel's Sessions with running subagents gets a chevron with their count, folded
+by default. Unfolded, each child shows its type, what it was asked (when known), its state and how long it
+has run. A child appears when it starts and leaves when it stops; all of them leave when the agent ends or
+the tab's shell returns to idle. Right and Left on the row or the chevron unfold and fold it.
+
+From Claude Code, `SubagentStart` and `SubagentStop` run `bin/signal subagent`, which calls `dck agent
+signal subagent`. It keeps `agent_id` and `agent_type` (events with an empty type are Claude Code's own
+helpers and are skipped) and, on start, reads the `description` from the `agent-<id>.meta.json` Claude Code
+writes beside the subagent's transcript, `<session>/subagents/agent-<id>.jsonl` next to the parent's
+transcript. A subagent often outlives its parent's turn (it runs in the background), so `Stop` does not
+clear the list. Esc fires no hook: a subagent interrupted with Esc stays listed until the agent ends.
+
+A click on a child with a transcript opens a read-only live view over the tab: the request, each tool with
+its command or path, a short tool result and the subagent's text. The window asks the shell's main process
+to follow the file, which accepts only an `agent-<id>.jsonl` under a `subagents` folder of a conversation
+in Claude Code's projects folder. It reads the last 256 KB once (older steps are marked as omitted), then
+only the bytes appended after it, on a file watch, and stops when the view closes; at most four files are
+followed at once. The text stays on the machine and goes to no log. Esc or the back button returns to the
+parent tab, and switching tabs closes the view. A child from an OSC 7501 record has no transcript and does
+not open.
 
 ## Another agent
 
