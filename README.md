@@ -37,8 +37,8 @@ changed, and your pull requests, merge requests and tasks. The clips show exampl
 - **Projects.** `Ctrl+Shift+P` finds any repository under your projects folder and opens it in a tab
   named after it; pinned and recent projects come first.
 - **Side panel.** Each tab's session, the repository's branch, staged and unstaged changes, the commits to
-  pull and push and the submodules, and the containers of the project's Compose file. A changed file's
-  row opens the review on it.
+  pull and push and the submodules, and the containers of the project's Compose file with the ports they
+  publish, which open in the browser. A changed file's row opens the review on it.
 - **Coding agents.** A tab running an agent is marked when the agent needs you, the panel's Sessions
   button shows a dot, and a notification comes when the tab is out of sight, so you can keep working in
   another tab; a click on the notification brings the cockpit forward on that tab. Claude Code connects

@@ -230,6 +230,11 @@ the milestone 2 connectors.
 "Claude running" depends on the process being named `claude`; containers and ports weigh more than git,
 so they are only read with the panel open. Pinning favorites is an action, so the "read-only" rule needs
 an exception for it.
+**Since then:** a running container shows its ports published to the host after its name, read from the
+same `docker compose ps` output (its `Publishers`, or the older `Ports` text), so nothing new runs. The
+IPv4 and IPv6 bindings of a port count once; past three the row shows two and a count. A click on a port
+opens a menu to open `http://localhost:<port>` in the browser or copy the address (only copy for UDP); a
+port bound to one address uses that address instead of `localhost`.
 
 ## D22. Design system tooltip and technical vocabulary in the panel
 

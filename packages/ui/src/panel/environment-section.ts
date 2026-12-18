@@ -1,5 +1,6 @@
 import { type ComposeContainer, type ComposeStatus, type Translator, uptimeParts } from '@dck/core'
 import { h, icon } from './dom.ts'
+import { type PortActions, portList } from './environment-ports.ts'
 import { activityGlyph } from './glyphs.ts'
 import type { PanelSection } from './panel.ts'
 
@@ -20,7 +21,7 @@ function uptimeText(i18n: Translator, status: string): string | undefined {
     : i18n.t(`env.up.${parts.unit}`, { value: parts.value })
 }
 
-function containerRow(i18n: Translator, container: ComposeContainer) {
+function containerRow(i18n: Translator, container: ComposeContainer, ports: PortActions) {
   const details = [
     container.state === 'running' ? uptimeText(i18n, container.status) : undefined,
     container.health ? i18n.t(`env.${container.health}`) : undefined,
@@ -34,7 +35,12 @@ function containerRow(i18n: Translator, container: ComposeContainer) {
     h(
       'span',
       { class: 'etext' },
-      h('span', { class: 'ename' }, container.service),
+      h(
+        'span',
+        { class: 'eline' },
+        h('span', { class: 'ename' }, container.service),
+        portList(i18n, container, ports),
+      ),
       showName && h('span', { class: 'esub' }, container.name),
     ),
     h(
@@ -49,6 +55,7 @@ function containerRow(i18n: Translator, container: ComposeContainer) {
 export function createEnvironmentSection(
   source: EnvironmentSource,
   i18n: Translator,
+  ports: PortActions,
 ): PanelSection {
   return {
     id: 'env',
@@ -77,7 +84,7 @@ export function createEnvironmentSection(
           icon(FOLDER_ICON, 14, 'ehead-icon'),
           h('span', {}, status.project),
         ),
-        h('div', { class: 'elist' }, ...status.containers.map((c) => containerRow(i18n, c))),
+        h('div', { class: 'elist' }, ...status.containers.map((c) => containerRow(i18n, c, ports))),
       )
     },
   }
