@@ -1,49 +1,70 @@
-/* A session row with subagents: the row and its chevron side by side, the children unfolded below */
+/* A session row with subagents: the row and its toggle together, the children unfolded below */
 .sitem {
-  position: relative;
   display: flex;
   flex-direction: column;
 }
 
-.sitem > .srow {
-  padding-right: 44px;
+.shost {
+  position: relative;
+  display: flex;
 }
 
-/* The count and the chevron in one quiet control at the row's right edge, over the row's own padding */
-.schev {
-  position: absolute;
-  top: 7px;
-  right: -4px;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  height: 22px;
-  padding: 0 5px 0 6px;
-  border: var(--size-hairline) solid var(--control-line);
-  border-radius: var(--radius-small);
-  background: none;
-  color: var(--muted);
+/* Folded, a bare count before the folder, which keeps the column every row shares */
+.subcount {
+  flex: none;
+  color: var(--fg);
   font: 11px var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
-.schev:hover {
-  background: var(--hover);
+/* The toggle sits in the folder's slot and shows on hover, on keyboard focus or while open, as Orca's
+   disclosure does in its time slot: no row moves and the folders stay one column */
+.subtoggle {
+  position: absolute;
+  inset-block: 0;
+  right: -5px;
+  margin-block: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--muted);
+  opacity: 0;
+}
+
+.shost:hover .subtoggle,
+.shost:has(:focus-visible) .subtoggle,
+.subtoggle[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.shost:hover .srow > :is(.subcount, .smeta, .new),
+.shost:has(:focus-visible) .srow > :is(.subcount, .smeta, .new),
+.shost:has(.subtoggle[aria-expanded="true"]) .srow > :is(.smeta, .new) {
+  visibility: hidden;
+}
+
+.subtoggle:hover {
   color: var(--fg);
 }
 
-.schev:focus-visible,
+.subtoggle:focus-visible,
 .sub:focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: -2px;
 }
 
 /* Open, it turns down and takes the text color: the shape says it, not the color alone */
-.schev[aria-expanded="true"] {
+.subtoggle[aria-expanded="true"] {
   color: var(--fg);
 }
 
-.schev[aria-expanded="true"] .schev-icon {
+.subtoggle[aria-expanded="true"] .subtoggle-icon {
   transform: rotate(90deg);
 }
 
@@ -305,7 +326,7 @@ button.sub:hover {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .schev-icon {
+  .subtoggle-icon {
     transition: transform var(--motion-fast) var(--motion-easing);
   }
 

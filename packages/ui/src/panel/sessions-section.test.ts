@@ -218,22 +218,40 @@ describe('sessions section, subagents', () => {
     startedAt: 5000,
   }
 
-  it('should give a row no chevron when its tab runs no subagent', () => {
+  it('should give a row no toggle and no count when its tab runs no subagent', () => {
     const { body } = draw()
 
-    expect(body.querySelector('.schev')).toBeNull()
+    expect(body.querySelector('.subtoggle')).toBeNull()
+    expect(body.querySelector('.subcount')).toBeNull()
   })
 
-  it('should give the row a folded chevron with the count when its agent runs subagents', () => {
+  it('should give the row a folded toggle and the count before its folder when its agent runs subagents', () => {
     // Act
     const { body } = draw('pt-BR', 0, {}, { 'tab-1': [explore, tests] })
 
     // Assert
-    const chevron = body.querySelector('.schev')
-    expect(chevron?.getAttribute('aria-expanded')).toBe('false')
-    expect(chevron?.getAttribute('aria-label')).toBe('Mostrar subagentes, 2 subagentes')
-    expect(chevron?.textContent).toBe('2')
+    const toggle = body.querySelector('.subtoggle')
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false')
+    expect(toggle?.getAttribute('aria-label')).toBe('Mostrar subagentes, 2 subagentes')
+    expect(toggle?.textContent).toBe('')
+    const count = body.querySelector('.subcount')
+    expect(count?.textContent).toBe('+2')
+    expect(count?.getAttribute('data-tip')).toBe('2 subagentes')
+    expect(count?.nextElementSibling?.className).toBe('smeta')
     expect(body.querySelector('.sub')).toBeNull()
+  })
+
+  it('should drop the count when the row unfolds', () => {
+    // Arrange
+    const { body, section } = draw('en', 0, {}, { 'tab-1': [explore, tests] })
+
+    // Act
+    body.querySelector<HTMLElement>('.subtoggle')?.click()
+    const open = section.body()
+
+    // Assert
+    expect(open.querySelector('.subcount')).toBeNull()
+    expect(open.querySelector('.subtoggle')?.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('should show each subagent with its type, task, state and time when the row unfolds', () => {
@@ -241,7 +259,7 @@ describe('sessions section, subagents', () => {
     const { body, calls, section } = draw('en', 0, {}, { 'tab-1': [explore, tests] })
 
     // Act
-    body.querySelector<HTMLElement>('.schev')?.click()
+    body.querySelector<HTMLElement>('.subtoggle')?.click()
     const open = section.body()
     document.body.replaceChildren(open)
     section.mount?.(open)
@@ -259,13 +277,13 @@ describe('sessions section, subagents', () => {
       ['BUTTON', 'Working', 'Explore', 'List notes file', '1 min 4 s'],
       ['DIV', 'Needs you', 'Tests', '', '1 min'],
     ])
-    expect(open.querySelector('.schev')?.getAttribute('aria-expanded')).toBe('true')
+    expect(open.querySelector('.subtoggle')?.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('should open the subagent when its row is clicked', () => {
     // Arrange
     const { body, section, calls } = draw('en', 0, {}, { 'tab-1': [explore] })
-    body.querySelector<HTMLElement>('.schev')?.click()
+    body.querySelector<HTMLElement>('.subtoggle')?.click()
     const open = section.body()
 
     // Act
