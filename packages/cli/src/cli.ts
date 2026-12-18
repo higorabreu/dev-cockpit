@@ -22,6 +22,8 @@ export interface CliDeps {
   readonly env?: Readonly<Record<string, string | undefined>>
   // Where `agent signal` reads the hook's event
   readInput?(): Promise<string | undefined>
+  // Where `agent signal subagent` reads what the subagent was asked to do
+  readFile?(path: string): Promise<string | undefined>
   // Present when the `ext` command is available
   readonly ext?: ExtDeps
 }

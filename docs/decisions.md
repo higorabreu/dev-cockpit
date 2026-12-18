@@ -2298,6 +2298,27 @@ Ctrl+click, so the cockpit and the agent each opened it.
 **How to revert:** drop `keepLinkClicks` from `ui/src/terminal/terminal-links.ts` and the presence passed
 to `attachLinks` and `attachPaths`.
 
+## D102. A session row lists its subagents and opens a read-only live view of one
+
+**Decision:** Claude Code's `SubagentStart` and `SubagentStop` hooks run `dck agent signal subagent`, which
+sends the subagent's id, type, the description from its `agent-<id>.meta.json` and its transcript path
+over the daemon's new `subagent` topic (protocol 6). OSC 7501 child records (a report with an `id`) are
+kept as children of the tab instead of dropped. The window keeps the running children per tab
+(`subagentsAfter` in `core/src/attention`); a session row with children gets a chevron, folded by default,
+and the children leave on stop, when the agent ends or when the shell returns to idle, not on the parent's
+`Stop` (subagents run in the background). A click on a child with a transcript opens a read-only view over
+the tab, served by the shell's main process through the `TranscriptFollower` port: it accepts only a
+subagent transcript under Claude Code's projects folder, reads the last 256 KB once and then only appended
+bytes on a file watch, follows at most four files and stops when the view closes. Esc or back returns to
+the parent; a tab switch closes the view.
+**Reason:** phase 3 of `plans/agent-sessions.md`, asked by the maintainer ("a linha da sessão abriria e
+mostraria os subagentes em execução. Um clique abriria a vista ao vivo de um deles, só para leitura"). A
+subagent can only be talked to from inside its parent session, so the view does not take input; reading
+the agent's own files keeps idle cost at zero.
+**How to revert:** drop the two hooks, `signalSubagent` and the `agent.subagent` method, the `subagent`
+topic, the `agentSubagent` and `subagents*` host channels, `subagent-feed.ts`, `transcript-follow.ts`,
+`ui/src/subagents/` and the chevron in `sessions-section.ts`; `readProgramChild` can stay unused.
+
 ## D103. Codex reopens on its conversation through the terminal's program resume report
 
 **Decision:** every cockpit terminal gets its own random token in `OSC7577_TOKEN` (32 bytes, base64url) and

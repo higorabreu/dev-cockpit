@@ -11,6 +11,8 @@ import {
   type Logger,
   type Result,
   type Scheduler,
+  type SubagentSignal,
+  subagentSignalSchema,
   type Transport,
 } from '@dck/core'
 import { z } from 'zod'
@@ -26,6 +28,8 @@ export interface DaemonLinkOptions {
   onReady?(): void
   // What a coding agent in a cockpit terminal said it is doing
   onAgentSignal?(signal: AgentSignal): void
+  // One of that agent's subagents started or stopped
+  onSubagentSignal?(signal: SubagentSignal): void
   // Called when the found daemon is older than this shell version; the caller
   // shuts it down (by `shutdown`, or by force if it does not know the method) and starts a new one
   replaceDaemon?(shutdown: () => Promise<boolean>): Promise<void>
@@ -108,6 +112,11 @@ export function startDaemonLink(options: DaemonLinkOptions): DaemonLink {
       const signal = agentSignalSchema.safeParse(data)
       if (signal.success) guard('agent', () => options.onAgentSignal?.(signal.data))
       else logger.warn('invalid agent signal ignored')
+    })
+    await client.subscribe('subagent', (data) => {
+      const signal = subagentSignalSchema.safeParse(data)
+      if (signal.success) guard('subagent', () => options.onSubagentSignal?.(signal.data))
+      else logger.warn('invalid subagent signal ignored')
     })
     await client.subscribe('views', (data) => guard('views', () => options.onViews?.(data)))
     ready = client

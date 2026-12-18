@@ -28,6 +28,7 @@ import {
   createDockController,
   createFileFinder,
   createJsonLogger,
+  createTranscriptFollower,
   createTranslator,
   createUpdater,
   errorBody,
@@ -56,6 +57,7 @@ import {
   session,
   Tray,
 } from 'electron'
+import { registerSubagentFeed } from './agent-history/subagent-feed.ts'
 import { transcriptSources } from './agent-history/transcript-sources.ts'
 import { agentEnvironment, cockpitCli } from './agents/agent-environment.ts'
 import { createProgramResume, dropInheritedTokens } from './agents/program-resume.ts'
@@ -357,6 +359,8 @@ app.whenReady().then(async () => {
     git: createGitInspector(),
     agents: agentProfiles,
   })
+  const transcriptFiles = createNodeTranscriptFiles()
+  const sources = transcriptSources(process.env, homedir())
   const savedTabs = createSavedTabsFile(join(app.getPath('userData'), 'open-tabs.json'), logger)
   const agentCli = cockpitCli({
     packaged: app.isPackaged,
@@ -398,10 +402,7 @@ app.whenReady().then(async () => {
       },
     },
     autostart: platform.autostart,
-    history: createAgentHistory(
-      createNodeTranscriptFiles(),
-      transcriptSources(process.env, homedir()),
-    ),
+    history: createAgentHistory(transcriptFiles, sources),
     projects: createProjectCatalog(
       () => {
         const { projects } = settingsStore.get().settings
@@ -493,6 +494,15 @@ app.whenReady().then(async () => {
       if (ratio === undefined) syncLayout()
       else void settingsStore.update({ window: { heightRatio: ratio } }).then(syncLayout)
     },
+  })
+
+  // Only Claude Code reports subagents with a transcript of their own
+  const subagentFeed = registerSubagentFeed({
+    ipcMain: ipc,
+    follower: createTranscriptFollower(transcriptFiles),
+    roots: sources.flatMap((source) => (source.agent === 'claude-code' ? [source.root] : [])),
+    logger,
+    send,
   })
 
   const fileStore = createNodeFileStore({ logger })
@@ -677,6 +687,7 @@ app.whenReady().then(async () => {
   const link = startDaemonLink({
     onReady: configureViews,
     onAgentSignal: (signal) => send(hostChannels.agentSignal, signal),
+    onSubagentSignal: (signal) => send(hostChannels.agentSubagent, signal),
     onViews: (data) => {
       const snapshot = views.parse(data)
       if (snapshot) send(hostChannels.viewsChanged, snapshot)
@@ -801,6 +812,7 @@ app.whenReady().then(async () => {
     link.stop()
     bridge.killAll()
     files.closeAll()
+    subagentFeed.closeAll()
     toggleKey.release()
   })
 })

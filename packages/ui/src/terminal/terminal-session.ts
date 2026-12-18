@@ -3,6 +3,7 @@ import type {
   HostApi,
   MacOptionAsMeta,
   PaneGrid,
+  ProgramChild,
   ProgramStatus,
   TabResume,
 } from '@dck/core'
@@ -86,6 +87,8 @@ export interface SessionOptions {
   onProgramStatus?(status: ProgramStatus): void
   // The agent conversation a program in the terminal reported, once the host checked its signature (OSC 7577)
   onProgramResume?(resume: TabResume): void
+  // One of its child records (a subagent, a task), reported the same way
+  onProgramChild?(child: ProgramChild): void
 }
 
 export async function createTerminalSession(options: SessionOptions): Promise<TerminalSession> {
@@ -171,6 +174,7 @@ export async function createTerminalSession(options: SessionOptions): Promise<Te
   const programStatus = attachProgramStatus(terminal.parser, {
     reply: (data) => api.pty.write(id, data),
     report: (status) => options.onProgramStatus?.(status),
+    child: (child) => options.onProgramChild?.(child),
   })
   const programResume = attachProgramResume(terminal.parser, (report) => {
     void api.pty.resume(id, report).then((resume) => {

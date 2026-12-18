@@ -71,6 +71,9 @@ describe('Claude Code plugin', () => {
       },
       { event: 'Notification', matcher: 'idle_prompt', state: 'your-turn' },
       { event: 'Stop', matcher: '*', state: 'your-turn' },
+      // A subagent changes nothing of the agent's own state: the CLI reads which event it was
+      { event: 'SubagentStart', matcher: '*', state: 'subagent' },
+      { event: 'SubagentStop', matcher: '*', state: 'subagent' },
       { event: 'SessionEnd', matcher: '*', state: 'ended' },
     ])
   })

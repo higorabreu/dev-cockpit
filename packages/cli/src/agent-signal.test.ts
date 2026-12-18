@@ -27,13 +27,13 @@ async function bootDaemon() {
   return endpoint
 }
 
-async function subscriber(endpoint: string) {
+async function subscriber(endpoint: string, topic = 'agent') {
   const connected = await connectTo(endpoint, silentLogger)
   if (!connected.ok) throw new Error(connected.error.message)
   const client = createClient(connected.value)
   cleanups.push(async () => client.close())
   const received: unknown[] = []
-  await client.subscribe('agent', (data) => received.push(data))
+  await client.subscribe(topic, (data) => received.push(data))
   return received
 }
 
@@ -42,6 +42,7 @@ async function signal(
   endpoint: string,
   env: Record<string, string>,
   input?: object | string,
+  files: Record<string, string> = {},
 ) {
   const out: string[] = []
   const err: string[] = []
@@ -53,6 +54,7 @@ async function signal(
       : {
           readInput: async () => (typeof input === 'string' ? input : JSON.stringify(input)),
         }),
+    readFile: async (path) => files[path],
     connect: (target) => connectTo(target, silentLogger),
     out: (text) => out.push(text),
     err: (text) => err.push(text),
@@ -217,5 +219,112 @@ describe('dck agent signal', () => {
 
     expect(code).toBe(EXIT.usage)
     expect(err.join('')).toContain('dck agent signal')
+  })
+
+  describe('subagent', () => {
+    // The shapes Claude Code 2.1.352 sends, seen in a real run with a recording CLI
+    const project = '/home/ana/.claude/projects/-home-ana-backend'
+    const common = {
+      session_id: SESSION,
+      transcript_path: `${project}/${SESSION}.jsonl`,
+      cwd: '/home/ana/backend',
+      agent_id: 'a8965ee0a718ae967',
+      agent_type: 'Explore',
+    }
+    const base = `${project}/${SESSION}/subagents/agent-a8965ee0a718ae967`
+
+    it('should relay the subagent with its task and transcript when it starts', async () => {
+      const endpoint = await bootDaemon()
+      const received = await subscriber(endpoint, 'subagent')
+      const meta = JSON.stringify({ agentType: 'Explore', description: 'List notes file' })
+
+      await signal(
+        ['subagent'],
+        endpoint,
+        { DCK_PTY_ID: '2' },
+        { ...common, hook_event_name: 'SubagentStart' },
+        { [`${base}.meta.json`]: meta },
+      )
+
+      expect(received).toEqual([
+        {
+          ptyId: 2,
+          id: 'a8965ee0a718ae967',
+          running: true,
+          type: 'Explore',
+          task: 'List notes file',
+          transcript: `${base}.jsonl`,
+        },
+      ])
+    })
+
+    it('should relay that the subagent stopped when it stops', async () => {
+      const endpoint = await bootDaemon()
+      const received = await subscriber(endpoint, 'subagent')
+
+      await signal(
+        ['subagent'],
+        endpoint,
+        { DCK_PTY_ID: '2' },
+        {
+          ...common,
+          hook_event_name: 'SubagentStop',
+          agent_transcript_path: `${base}.jsonl`,
+          last_assistant_message: 'Done',
+        },
+      )
+
+      expect(received).toEqual([
+        { ptyId: 2, id: 'a8965ee0a718ae967', running: false, type: 'Explore' },
+      ])
+    })
+
+    it("should send nothing when the event is the agent's own helper or not a subagent's", async () => {
+      const endpoint = await bootDaemon()
+      const received = await subscriber(endpoint, 'subagent')
+      const agents = await subscriber(endpoint)
+
+      await signal(
+        ['subagent'],
+        endpoint,
+        { DCK_PTY_ID: '2' },
+        {
+          ...common,
+          agent_type: '',
+          hook_event_name: 'SubagentStop',
+        },
+      )
+      await signal(
+        ['subagent'],
+        endpoint,
+        { DCK_PTY_ID: '2' },
+        { ...common, hook_event_name: 'Stop' },
+      )
+      await signal(['subagent'], endpoint, { DCK_PTY_ID: '2' }, 'not json')
+      await signal(['subagent'], endpoint, {}, { ...common, hook_event_name: 'SubagentStart' })
+
+      expect(received).toEqual([])
+      expect(agents).toEqual([])
+    })
+
+    it('should leave the transcript out when the session id is not a UUID', async () => {
+      const endpoint = await bootDaemon()
+      const received = await subscriber(endpoint, 'subagent')
+
+      await signal(
+        ['subagent'],
+        endpoint,
+        { DCK_PTY_ID: '2' },
+        {
+          ...common,
+          session_id: '../../etc',
+          hook_event_name: 'SubagentStart',
+        },
+      )
+
+      expect(received).toEqual([
+        { ptyId: 2, id: 'a8965ee0a718ae967', running: true, type: 'Explore' },
+      ])
+    })
   })
 })

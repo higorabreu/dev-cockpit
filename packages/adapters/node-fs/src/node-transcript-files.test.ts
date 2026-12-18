@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -58,5 +58,64 @@ describe('createNodeTranscriptFiles', () => {
 
     // Assert
     expect(bytes).toBeUndefined()
+  })
+})
+
+const until = async (check: () => boolean) => {
+  for (let n = 0; n < 100 && !check(); n++) await new Promise((resolve) => setTimeout(resolve, 20))
+}
+
+describe('createNodeTranscriptFiles, following one file', () => {
+  it('should give the size of a file and nothing for a missing one', async () => {
+    // Arrange
+    const path = join(folder, 'one.jsonl')
+    await writeFile(path, '{}\n')
+    const files = createNodeTranscriptFiles()
+
+    // Act
+    const sizes = [await files.size(path), await files.size(join(folder, 'gone.jsonl'))]
+
+    // Assert
+    expect(sizes).toEqual([3, undefined])
+  })
+
+  it('should call back when the file is written and stop once unwatched', async () => {
+    // Arrange
+    const path = join(folder, 'agent-a1.jsonl')
+    await writeFile(path, '')
+    let changes = 0
+    const stop = createNodeTranscriptFiles().watch(path, () => {
+      changes++
+    })
+
+    // Act
+    await appendFile(path, '{}\n')
+    await until(() => changes > 0)
+    stop()
+    const seen = changes
+    await appendFile(path, '{}\n')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+
+    // Assert
+    expect(seen).toBeGreaterThan(0)
+    expect(changes).toBe(seen)
+  })
+
+  it('should notice the file once it appears when its folder does not exist yet', async () => {
+    // Arrange
+    const path = join(folder, 'session', 'subagents', 'agent-a1.jsonl')
+    let changes = 0
+    const stop = createNodeTranscriptFiles({ pollMs: 20 }).watch(path, () => {
+      changes++
+    })
+
+    // Act
+    await mkdir(join(folder, 'session', 'subagents'), { recursive: true })
+    await writeFile(path, '{}\n')
+    await until(() => changes > 0)
+    stop()
+
+    // Assert
+    expect(changes).toBeGreaterThan(0)
   })
 })

@@ -2,7 +2,9 @@ import {
   PROGRAM_STATUS_OSC,
   PROGRAM_STATUS_QUERY,
   PROGRAM_STATUS_REPLY,
+  type ProgramChild,
   type ProgramStatus,
+  readProgramChild,
   readProgramStatus,
 } from '@dck/core'
 
@@ -15,6 +17,8 @@ export interface ProgramStatusOptions {
   // Written back to the program, as the terminal's answer
   reply(data: string): void
   report(status: ProgramStatus): void
+  // A record below the program's own, such as one of its subagents
+  child?(child: ProgramChild): void
 }
 
 // What a program in this terminal reports about itself (OSC 7501), whichever program it is
@@ -25,6 +29,8 @@ export function attachProgramStatus(parser: OscParser, options: ProgramStatusOpt
     } else {
       const status = readProgramStatus(data)
       if (status) options.report(status)
+      const child = status ? undefined : readProgramChild(data)
+      if (child) options.child?.(child)
     }
     // Handled even when ignored, so xterm prints nothing
     return true

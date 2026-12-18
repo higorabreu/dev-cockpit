@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PROGRAM_STATUS_REPLY, readProgramStatus } from './program-status.ts'
+import { PROGRAM_STATUS_REPLY, readProgramChild, readProgramStatus } from './program-status.ts'
 
 // The bodies Codex 0.169.0 writes (codex-rs/tui/src/terminal_program_status.rs), seen in a real run
 const codex = {
@@ -60,5 +60,54 @@ describe('readProgramStatus', () => {
 
   it('should answer a query with the same mark terminated by ST when asked for support', () => {
     expect(PROGRAM_STATUS_REPLY).toBe('\x1b]7501;?\x1b\\')
+  })
+})
+
+const base64 = (text: string) => Buffer.from(text, 'utf8').toString('base64')
+
+describe('readProgramChild', () => {
+  it('should read a child record with its title and message when the report carries an id', () => {
+    // Arrange
+    const payload = `id=review/tests:state=working:title=${base64('Tests')}:msg=${base64('Running the suite')}`
+
+    // Act
+    const child = readProgramChild(payload)
+
+    // Assert
+    expect(child).toEqual({
+      id: 'review/tests',
+      status: 'working',
+      title: 'Tests',
+      msg: 'Running the suite',
+    })
+  })
+
+  it('should read a blocked child as needing the user and a cleared one as ended', () => {
+    const children = ['id=a:state=blocked:kind=permission', 'id=a:state=clear'].map(
+      readProgramChild,
+    )
+
+    expect(children.map((child) => child?.status)).toEqual(['needs-you', 'ended'])
+  })
+
+  it("should ignore the report when it is the terminal's own record", () => {
+    expect(readProgramChild(codex.working)).toBeUndefined()
+  })
+
+  it('should ignore the report when its id breaks the grammar', () => {
+    const ids = ['a b', 'a//b', `${'x'.repeat(33)}`, 'a/b/c/d/e/f/g/h/i', 'café', '/a']
+
+    expect(ids.map((id) => readProgramChild(`id=${id}:state=working`))).toEqual(
+      ids.map(() => undefined),
+    )
+  })
+
+  it('should discard the whole report when its text holds a control character or is not base64', () => {
+    const payloads = [
+      `id=a:state=working:msg=${base64('two\nlines')}`,
+      'id=a:state=working:msg=%%%',
+    ]
+
+    expect(payloads.map(readProgramChild)).toEqual([undefined, undefined])
   })
 })
