@@ -11,6 +11,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import type { Keymap } from '../platform/keymap.ts'
 import type { TerminalColors } from '../platform/theme.ts'
+import { createFindBar, type FindTexts, HIGHLIGHT_LIMIT } from '../terminal-search/find-bar.ts'
 import { attachClipboard } from './clipboard-behavior.ts'
 import { attachCursorBlink } from './cursor-blink.ts'
 import { attachLineEditing } from './line-editing.ts'
@@ -55,6 +56,8 @@ export interface TerminalSession {
   copySelection(): void
   pasteClipboard(): void
   selectAll(): void
+  // The find bar over the pane; open already, its field takes the keys again
+  find(): void
   dispose(): void
 }
 
@@ -71,6 +74,7 @@ export interface SessionOptions {
   readonly macOptionAsMeta: MacOptionAsMeta
   readonly cwd?: string
   readonly exitedText: string
+  findTexts(): FindTexts
   // How a file or folder path printed in the terminal opens; the host checks it on disk
   readonly paths: Omit<PathLinkOptions, 'resolve'>
   // How a link printed in the terminal opens and shows its tooltip
@@ -113,6 +117,8 @@ export async function createTerminalSession(options: SessionOptions): Promise<Te
     // xterm selects the word under a Mac's right click; here selecting copies, so it would replace the
     // clipboard before Paste
     rightClickSelectsWord: false,
+    // The find bar's match outlines are decorations, still a proposed API in xterm 6
+    allowProposedApi: true,
     theme: options.theme,
   })
   const fit = new FitAddon()
@@ -154,6 +160,19 @@ export async function createTerminalSession(options: SessionOptions): Promise<Te
   if (optionKeys) keyHandlers.unshift(optionKeys.onKey)
   if (mac) keyHandlers.push(attachLineEditing(terminal, () => options.onInput?.()))
   terminal.attachCustomKeyEventHandler((event) => keyHandlers.every((handler) => handler(event)))
+  const findBar = createFindBar({
+    host: element,
+    texts: options.findTexts,
+    selection: () => (terminal.hasSelection() ? terminal.getSelection() : ''),
+    focusTerminal: () => terminal.focus(),
+    async load() {
+      const { SearchAddon } = await import('@xterm/addon-search')
+      const addon = new SearchAddon({ highlightLimit: HIGHLIGHT_LIMIT })
+      terminal.loadAddon(addon)
+      return addon
+    },
+    onShownChange: (shown) => clipboard.holdCopy(shown),
+  })
   const drop = attachDrop(element, {
     pathOf: (file) => api.files.pathOf(file),
     paste: (text) => terminal.paste(text),
@@ -275,7 +294,9 @@ export async function createTerminalSession(options: SessionOptions): Promise<Te
     copySelection: clipboard.copySelection,
     pasteClipboard: () => void clipboard.paste(),
     selectAll: () => terminal.selectAll(),
+    find: findBar.open,
     dispose() {
+      findBar.dispose()
       stopData()
       stopExit()
       observer.disconnect()

@@ -198,6 +198,10 @@ export const en: Record<MessageKey, string> = {
   'terminal.copy': 'Copy',
   'terminal.paste': 'Paste',
   'terminal.selectAll': 'Select all',
+  'terminal.find': 'Find',
+  'terminal.find.results.one': '{count} result',
+  'terminal.find.results.other': '{count} results',
+  'terminal.find.many': '{total}+ results',
 
   'projects.search': 'Search project',
   'projects.none': 'No project found',

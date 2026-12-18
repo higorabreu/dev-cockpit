@@ -240,4 +240,42 @@ describe('attachClipboard', () => {
 
     expect(copied).toEqual([])
   })
+
+  it('should not copy what the find bar selects when the copy is held', async () => {
+    // Arrange
+    let changed: () => void = () => undefined
+    const terminal = {
+      hasSelection: () => true,
+      getSelection: () => 'needle',
+      paste: () => undefined,
+      onSelectionChange: (listener: () => void) => {
+        changed = listener
+        return { dispose() {} }
+      },
+      modes: { mouseTrackingMode: 'none' },
+      focus: () => undefined,
+    } as unknown as Terminal
+    const copied: string[] = []
+    const behavior = attachClipboard(
+      terminal,
+      document.createElement('div'),
+      { readText: async () => '', writeText: async (text: string) => void copied.push(text) },
+      () => {},
+      { nativeMiddlePaste: true, keymap: createKeymap('pc'), openMenu: () => undefined },
+    )
+
+    // Act
+    behavior.holdCopy(true)
+    changed()
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    const whileHeld = [...copied]
+    behavior.holdCopy(false)
+    changed()
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    behavior.dispose()
+
+    // Assert
+    expect(whileHeld).toEqual([])
+    expect(copied).toEqual(['needle'])
+  })
 })

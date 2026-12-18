@@ -7,7 +7,7 @@ let unbind: () => void = () => undefined
 
 afterEach(() => unbind())
 
-function bind(keyboard: Keyboard, custom: CustomKeys = {}) {
+function bind(keyboard: Keyboard, custom: CustomKeys = {}, terminalInFront = true) {
   const ran: string[] = []
   const record =
     (name: string) =>
@@ -34,6 +34,10 @@ function bind(keyboard: Keyboard, custom: CustomKeys = {}) {
     changeOpacity: record('changeOpacity'),
     changeFontSize: record('changeFontSize'),
     clearTerminal: record('clearTerminal'),
+    findInTerminal: () => {
+      ran.push('findInTerminal')
+      return terminalInFront
+    },
     toggleFile: record('toggleFile'),
     togglePreview: record('togglePreview'),
   }
@@ -255,5 +259,50 @@ describe('bindShortcuts', () => {
 
     // Assert
     expect(ran).toEqual(['searchFiles'])
+  })
+
+  it('should open the terminal find with Ctrl+Shift+F and leave Ctrl+F to the shell when the keyboard is a PC one', () => {
+    // Arrange
+    const ran = bind('pc')
+
+    // Act
+    const event = press({ key: 'F', code: 'KeyF', ctrlKey: true, shiftKey: true })
+    const plain = press({ key: 'f', code: 'KeyF', ctrlKey: true })
+
+    // Assert
+    expect(ran).toEqual(['findInTerminal'])
+    expect(event.defaultPrevented).toBe(true)
+    expect(plain.defaultPrevented).toBe(false)
+  })
+
+  it('should open the terminal find with Cmd+F when the keyboard is a Mac one', () => {
+    // Arrange
+    const ran = bind('mac')
+
+    // Act
+    const event = press({ key: 'f', code: 'KeyF', metaKey: true })
+
+    // Assert
+    expect(ran).toEqual(['findInTerminal'])
+    expect(event.defaultPrevented).toBe(true)
+  })
+
+  it('should let the key reach the editor when no terminal is in front to find in', () => {
+    // Arrange
+    const ran = bind('mac', {}, false)
+    let reached = false
+    const listener = () => {
+      reached = true
+    }
+    document.body.addEventListener('keydown', listener)
+
+    // Act
+    const event = press({ key: 'f', code: 'KeyF', metaKey: true })
+    document.body.removeEventListener('keydown', listener)
+
+    // Assert
+    expect(ran).toEqual(['findInTerminal'])
+    expect(event.defaultPrevented).toBe(false)
+    expect(reached).toBe(true)
   })
 })

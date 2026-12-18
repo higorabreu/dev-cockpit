@@ -167,6 +167,25 @@ describe('contrastChecks', () => {
     }
   })
 
+  it('should check the terminal find outlines as graphics on the window and the selection when checking each theme', () => {
+    for (const theme of themeNames) {
+      // Arrange
+      const checks = contrastChecks(tokens, theme)
+
+      // Act
+      const outlines = checks.filter((check) => /match outline in the terminal/.test(check.name))
+
+      // Assert
+      expect(outlines.map((check) => check.name)).toEqual([
+        'search match outline in the terminal',
+        'current match outline in the terminal',
+        'current match outline in the terminal on the selection',
+        'current match outline in the terminal on the selection without focus',
+      ])
+      expect(outlines.every((check) => check.minimum === 3 && check.passes)).toBe(true)
+    }
+  })
+
   it('should report the current search match when its tint is too strong for the comments', () => {
     const light = tokens.themes.light
     const strong = {

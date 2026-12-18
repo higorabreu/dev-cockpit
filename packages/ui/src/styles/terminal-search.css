@@ -1,0 +1,35 @@
+/* The terminal's find bar (terminal-search/find-bar.ts): the editor's find widget in one row, hanging from
+   the top of the pane at its right, beside the 14px strip the fit leaves for xterm's scrollbar
+   (terminal-session.ts), over the text without resizing the grid. Its field, toggle, count and buttons are
+   the editor's (editor.css); the match outlines are xterm decorations colored by the theme's variables */
+.terminal-search {
+  position: absolute;
+  top: 0;
+  right: 14px;
+  z-index: 9;
+  box-sizing: border-box;
+  width: 360px;
+  max-width: calc(100% - 28px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 24px 24px 24px;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: var(--size-hairline) solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-medium) var(--radius-medium);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 12px;
+}
+
+.terminal-search[hidden] {
+  display: none;
+}
+
+/* The drawer slides down only while it opens (`slideIn` sets `data-opening`); it closes at once */
+@media (prefers-reduced-motion: no-preference) {
+  .terminal-search[data-opening] {
+    animation: fv-drawer-in var(--motion-fast) var(--motion-easing);
+  }
+}

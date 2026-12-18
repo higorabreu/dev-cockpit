@@ -26,5 +26,6 @@
 @import "./file-tab.css";
 @import "./file-view.css";
 @import "./editor.css";
+@import "./terminal-search.css";
 @import "./viewers.css";
 @import "./markdown.css";

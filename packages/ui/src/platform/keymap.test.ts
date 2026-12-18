@@ -1,4 +1,4 @@
-import type { KeyInput } from '@dck/core'
+import { type KeyInput, SHORTCUT_IDS } from '@dck/core'
 import { describe, expect, it } from 'vitest'
 import { createKeymap, keyboardFor } from './keymap.ts'
 
@@ -29,6 +29,7 @@ describe('createKeymap labels', () => {
     ['fullHeight', 'F11', '⌃⌘F'],
     ['opacityUp', 'Ctrl+Shift+↑', '⇧⌘↑'],
     ['clearTerminal', 'Ctrl+Shift+K', '⌘K'],
+    ['findInTerminal', 'Ctrl+Shift+F', '⌘F'],
     ['toggleFile', 'Ctrl+Shift+Space', '⇧⌘Space'],
     ['filePreview', 'Ctrl+Shift+J', '⇧⌘J'],
   ] as const)('should label %s as %s on a PC and %s on a Mac', (id, onPc, onMac) => {
@@ -89,6 +90,20 @@ describe('createKeymap labels', () => {
 describe('createKeymap matches', () => {
   const pc = createKeymap('pc')
   const mac = createKeymap('mac')
+
+  it.each(['pc', 'mac'] as const)(
+    'should give every action its own default chords when the keyboard is %s',
+    (keyboard) => {
+      // Arrange
+      const keymap = createKeymap(keyboard)
+
+      // Act
+      const texts = SHORTCUT_IDS.flatMap((id) => keymap.defaults(id).map(keymap.chordText))
+
+      // Assert
+      expect(new Set(texts).size).toBe(texts.length)
+    },
+  )
 
   it('should open a tab with Ctrl+Shift+T when the keyboard is a PC one', () => {
     expect(pc.matches(key('T', { ctrlKey: true, shiftKey: true }), 'newTab')).toBe(true)

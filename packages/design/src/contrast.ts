@@ -100,6 +100,22 @@ export function contrastChecks(tokens: Tokens, theme: ThemeName): readonly Contr
       terminalSelected(tokens.mix.terminalSelectionInactive),
       TEXT,
     ],
+    // The terminal's find outlines its matches and leaves their text on the window; the current one is also
+    // the selection, which loses the focus to the find field
+    ['search match outline in the terminal', c('controlLine'), bg, GRAPHIC],
+    ['current match outline in the terminal', warning, bg, GRAPHIC],
+    [
+      'current match outline in the terminal on the selection',
+      warning,
+      terminalSelected(tokens.mix.terminalSelection),
+      GRAPHIC,
+    ],
+    [
+      'current match outline in the terminal on the selection without focus',
+      warning,
+      terminalSelected(tokens.mix.terminalSelectionInactive),
+      GRAPHIC,
+    ],
     // A file's state is a letter (M, A, D...) in the ink of its counts, on the index (the window) and on
     // a file's header (the surface); a selected row turns it to primary text, renamed is secondary text
     ['modified file letter on the window', warning, bg, TEXT],

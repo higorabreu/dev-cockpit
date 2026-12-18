@@ -186,6 +186,7 @@ Mac, `pnpm package:mac` builds the `.app` and the `.dmg` in `release/`.
 | `Ctrl+Tab`, `Ctrl+Shift+Tab` | Next / previous tab (also `Ctrl+PgDn`, `Ctrl+PgUp`) |
 | `Alt+1` to `8`, `Alt+9` | Go to tab; `Alt+9` goes to the last one |
 | `Ctrl+Shift+K` | Clear the terminal and its scrollback (`Ctrl+K` stays with the shell) |
+| `Ctrl+Shift+F` | Find in the terminal's scrollback, in a bar at the pane's top right (`Enter` next match, `Shift+Enter` previous, `Esc` closes); also Find in the tab's right-click menu |
 | `Ctrl+Shift+C` / `V` | Copy / paste in the terminal |
 | Hold the right `Ctrl` (configurable) | Action wheel: tabs, projects, agent, system. Releasing runs the item |
 | `Ctrl+Shift+P` | Project search (`Ctrl+D` pins or unpins a favorite) |
@@ -206,7 +207,7 @@ Mac, `pnpm package:mac` builds the `.app` and the `.dmg` in `release/`.
 
 On a Mac the cockpit's keys use `⌘` where the Mac does and leave Ctrl to the shell: `⌘T`, `⌘W`, `⌘1` to
 `⌘8` and `⌘9` for the last tab, `⇧⌘]` and `⇧⌘[` (or `Ctrl+Tab`) for the next and previous tab, `⌘K`
-clears, `⌘,` opens Settings, `⌃⌘F` switches the full height (`F11` shows the desktop there) and the
+clears, `⌘F` finds in the terminal, `⌘,` opens Settings, `⌃⌘F` switches the full height (`F11` shows the desktop there) and the
 cockpit's own keys are `⇧⌘` and the same letter (`⇧⌘D` the review). Hold the right `⌘` for the action
 wheel. At the prompt `⌘←` and `⌘→` go to the ends of the line, `⌘⌫` deletes to its start, `⌥←` and `⌥→`
 move by word and `⌥⌦` deletes the next word; a full-screen program gets the raw key. In a file `⌘F`

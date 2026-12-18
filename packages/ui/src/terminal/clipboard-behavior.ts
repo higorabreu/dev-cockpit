@@ -35,6 +35,8 @@ export function attachClipboard(
   const paste = async () => terminal.paste(await clipboard.readText())
 
   let pressed = false
+  // While the find bar shows, the matches it selects are not the user's selection
+  let held = false
   let timer: ReturnType<typeof setTimeout> | undefined
   // The window outlives the tab: its listener must go with the terminal, or it keeps the closed tab alive
   const detach = new AbortController()
@@ -77,7 +79,7 @@ export function attachClipboard(
     { signal: detach.signal },
   )
   terminal.onSelectionChange(() => {
-    if (pressed) return
+    if (pressed || held) return
     clearTimeout(timer)
     timer = setTimeout(copySelection, COPY_DELAY_MS)
   })
@@ -109,10 +111,15 @@ export function attachClipboard(
     return true
   }
 
+  function holdCopy(hold: boolean) {
+    held = hold
+    clearTimeout(timer)
+  }
+
   function dispose() {
     detach.abort()
     clearTimeout(timer)
   }
 
-  return { copySelection, paste, onKey, dispose }
+  return { copySelection, paste, onKey, holdCopy, dispose }
 }
