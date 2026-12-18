@@ -6,6 +6,7 @@ import {
   MAX_RECENT_FILES,
   MAX_TAB_NAME,
   type SavedTabs,
+  UUID,
 } from '@dck/core'
 import { z } from 'zod'
 
@@ -29,6 +30,11 @@ export const savedTabsSchema = z.object({
           .optional(),
         // A color this version does not know is dropped, not the tab: the next one is given instead
         helmet: z.enum(helmetColors).optional().catch(undefined),
+        // Typed into a shell when the tab reopens, so only a UUID of a known agent is kept, else dropped
+        conversation: z
+          .object({ agent: z.enum(['claude-code', 'codex']), id: z.string().regex(UUID) })
+          .optional()
+          .catch(undefined),
       }),
     )
     .max(200),

@@ -1,12 +1,14 @@
 import {
   AGENT_COMMANDS,
   type AgentEvent,
+  type AgentSignal,
   absolutePath,
   activateTab,
   activateTabAt,
   type ComposeStatus,
   closeOtherTabs,
   closeTab,
+  conversationAfter,
   createAttentionTracker,
   createLiveTranslator,
   defaultSettings,
@@ -38,6 +40,7 @@ import {
   resumeCommand,
   reviewBaseFor,
   reviewBasePatch,
+  type SavedConversation,
   type SavedTabs,
   type SessionSnapshot,
   type SystemFontsInfo,
@@ -606,9 +609,22 @@ export async function startApp(
     showAttention()
   }
 
+  // The agent conversation each tab has open, from its hooks; only Claude Code's plugin sends hook events today
+  const conversations = new Map<string, string>()
+
+  function keepConversation(tabId: string, signal: AgentSignal) {
+    const next = conversationAfter(conversations.get(tabId), signal)
+    if (next === conversations.get(tabId)) return
+    if (next) conversations.set(tabId, next)
+    else conversations.delete(tabId)
+    saveTabsSoon()
+  }
+
   api.agent.onSignal((signal) => {
     const tabId = tabOfPty(signal.ptyId)
-    if (tabId) applyAgentStatus(tabId, signal.state)
+    if (!tabId) return
+    keepConversation(tabId, signal)
+    applyAgentStatus(tabId, signal.state)
   })
 
   function markActiveSeen() {
@@ -824,8 +840,14 @@ export async function startApp(
       const cwd = watcher.get(id)?.cwd
       const project = projectOf(id)
       const { file, recent } = fileTabs.saved(id)
+      const conversation = settings.current().window.resumeAgents
+        ? conversations.get(id)
+        : undefined
       return {
         ...(cwd ? { cwd } : {}),
+        ...(conversation
+          ? { conversation: { agent: 'claude-code' as const, id: conversation } }
+          : {}),
         ...(project ? { project } : {}),
         ...(file ? { file } : {}),
         recent,
@@ -861,10 +883,21 @@ export async function startApp(
       })
       if (tab.name) state = renameTab(state, id, tab.name)
       void fileTabs.restore(id, tab.file, tab.recent ?? [])
+      resumeAgent(id, tab.conversation)
     }
     restoring = false
     lastSaved = saved
     update(activateTabAt(state, Math.min(saved.active, state.tabs.length - 1)))
+  }
+
+  // The agent goes back to its conversation as soon as the shell is ready. The tab keeps it again only once
+  // the agent reports it, so a conversation the agent no longer finds is not tried on every start
+  function resumeAgent(id: string, conversation: SavedConversation | undefined) {
+    const command =
+      conversation && settings.current().window.resumeAgents
+        ? resumeCommand(conversation)
+        : undefined
+    if (command) sessions.get(id)?.writeAtPrompt(`${command}\r`)
   }
 
   function update(next: TabsState) {
@@ -885,6 +918,7 @@ export async function startApp(
     attention.forget(id)
     for (const [path, tabId] of projectTabs) if (tabId === id) projectTabs.delete(path)
     namedTabs.delete(id)
+    conversations.delete(id)
     fileTabs.forget(id)
   }
 
@@ -1121,6 +1155,8 @@ export async function startApp(
     // The folder and depth are only read when listing: reload for the menu and the search
     if (changed.some((key) => key.startsWith('projects.'))) void refreshProjects()
     if (changed.includes('opacity')) applyOpacity(next.opacity)
+    // Turned off, the saved tabs lose their conversations at once; turned on, they get them back
+    if (changed.includes('window.resumeAgents')) saveTabsSoon()
     // The keymap reads the keys by itself; what drew a key's label draws it again
     if (changed.some((key) => key.startsWith('shortcuts.keys'))) reviews.keysChanged()
     // A connector was enabled or disabled: its tabs and the Work dot follow

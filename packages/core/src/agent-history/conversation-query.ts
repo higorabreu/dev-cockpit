@@ -65,6 +65,8 @@ export function preferredAgent(
 }
 
 // What to type in a new terminal to go back to the conversation; only an id that is a UUID is ever typed
-export function resumeCommand(conversation: PastConversation): string | undefined {
+export function resumeCommand(
+  conversation: Pick<PastConversation, 'agent' | 'id'>,
+): string | undefined {
   return UUID.test(conversation.id) ? RESUME[conversation.agent](conversation.id) : undefined
 }

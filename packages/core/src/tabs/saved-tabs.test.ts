@@ -64,6 +64,18 @@ describe('tabsToSave', () => {
     })
   })
 
+  it('should keep the agent conversation a tab had open when it has one', () => {
+    const conversation = {
+      agent: 'claude-code',
+      id: '3f2a9c1e-7b4d-4e8a-9c2f-1a2b3c4d5e6f',
+    } as const
+    const saved = tabsToSave(state(), (id) =>
+      id === 'a' ? { ...facts(id), conversation } : facts(id),
+    )
+
+    expect(saved.tabs.map((tab) => tab.conversation)).toEqual([conversation, undefined, undefined])
+  })
+
   it('should leave the folder out when the watcher has not read the tab yet', () => {
     const saved = tabsToSave(openTab(emptyTabs, { id: 'x', label: 'shell 1' }), () => ({
       named: false,

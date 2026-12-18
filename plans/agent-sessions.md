@@ -2,8 +2,8 @@
 
 ## Status
 
-Proposed, not started. Research done on 2026-12-18 (sources below). Waiting for the user's answers to the open
-questions before phase 1.
+Phases 1 (Claude Code, D100) and 2 (D97) done; Codex's hooks and phase 3 open. Research done on 2026-12-18
+(sources below).
 
 ## Goal
 
@@ -45,7 +45,7 @@ github.com/stablyai/orca docs (session-restore, session-history, agents); github
 docs/session-id-lifecycle.md; github.com/openai/codex codex-rs/rollout/src/list.rs;
 superlogical.com/rex/docs/build/program-status.
 
-## Phase 1: resume on reopen
+## Phase 1: resume on reopen (done for Claude Code, D100)
 
 - `dck agent signal` also reads the hook's JSON from stdin (bounded, validated with zod) and sends
   `sessionId` with the state. The plugin's hooks stay the same commands. Old plugin versions send no id and
@@ -55,15 +55,19 @@ superlogical.com/rex/docs/build/program-status.
 - On restore, a tab with a saved agent opens its shell in the saved folder and at once runs the agent's resume command
   from a per-agent table in the agent profiles (`claude --resume <id>`). If the conversation is gone, the
   agent's own message shows and the shell stays.
-- Codex joins through its hooks in `~/.codex/hooks.json`, installed only with the user's approval.
+- Codex joins through its hooks in `~/.codex/hooks.json`, installed only with the user's approval. Not done
+  yet: the cockpit writes nothing to `~/.codex` until the user approves it.
+- Done as: `SavedTab.conversation` (`{ agent, id }`), `conversationAfter` in `core/src/attention`, the stdin
+  read in `cli/src/hook-input.ts` and the setting `window.resumeAgents`. The id is saved again only once
+  the resumed agent reports it, so a conversation it no longer finds is tried once.
 - Not kept: the flags the agent was started with (MCP, `--add-dir`); the user's own command line is not known.
 
 Acceptance criteria:
-- [ ] A tab running Claude Code, closed with the cockpit, reopens on the same conversation.
-- [ ] Two tabs in the same folder reopen their own conversations.
-- [ ] A conversation ended with `/exit` does not come back.
-- [ ] With the setting off, tabs restore exactly as today.
-- [ ] Nothing new is read or written while the cockpit is idle.
+- [x] A tab running Claude Code, closed with the cockpit, reopens on the same conversation.
+- [x] Two tabs in the same folder reopen their own conversations.
+- [x] A conversation ended with `/exit` does not come back.
+- [x] With the setting off, tabs restore exactly as today.
+- [x] Nothing new is read or written while the cockpit is idle.
 
 ## Phase 2: past conversations (done, D97)
 

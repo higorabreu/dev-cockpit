@@ -59,6 +59,14 @@ quiet for 5 s goes back to "your turn": while Claude Code works it redraws its s
 second, and when it waits it writes nothing. This is silent, with no mark and no notification, because the
 user who pressed Esc is looking and a quiet agent may still be working.
 
+**Resume on reopen (D100).** The signal script passes the hook's JSON on stdin to `dck agent signal`, which
+reads at most 256 KB for 300 ms and keeps two fields: `session_id` (only a UUID) and the `SessionEnd`
+`reason`. The window keeps the latest id per tab and saves it with the tab. A conversation the user ended
+(`prompt_input_exit`, `clear`, `logout`) is forgotten; any other end, such as the cockpit quitting
+(`other`), keeps it. When the tabs reopen, a tab with a saved conversation types `claude --resume <id>` at
+its first prompt. The tab saves it again only once Claude Code reports it, so a conversation it no longer
+finds is not tried on every start. **Resume agent conversations** in Settings, General turns it off.
+
 ## Codex
 
 Codex 0.163 or newer needs nothing installed. Its interactive TUI writes its state to its own terminal as

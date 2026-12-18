@@ -408,7 +408,11 @@ export const en: Record<MessageKey, string> = {
   'settings.alwaysOnTop': 'Keep in front of other windows',
   'settings.alwaysOnTop.hint': 'Off, the window you click comes in front; F12 brings dck back.',
   'settings.restoreTabs': 'Reopen the tabs on start',
-  'settings.restoreTabs.hint': 'Each tab returns in its folder, without running programs.',
+  'settings.restoreTabs.hint':
+    'Each tab returns in its folder; of its programs, only an agent conversation comes back (below).',
+  'settings.resumeAgents': 'Resume agent conversations',
+  'settings.resumeAgents.hint':
+    'A tab that had Claude Code open returns on the same conversation. A conversation you ended does not come back.',
   'settings.group.shortcuts': 'Shortcuts',
   'settings.toggleWindow': 'Show and hide the window',
   'settings.toggleWindow.hint': 'Works in any program.',

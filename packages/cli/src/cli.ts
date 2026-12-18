@@ -20,6 +20,8 @@ export interface CliDeps {
   readonly t?: Translate
   // Where `agent signal` finds DCK_PTY_ID
   readonly env?: Readonly<Record<string, string | undefined>>
+  // Where `agent signal` reads the hook's event
+  readInput?(): Promise<string | undefined>
   // Present when the `ext` command is available
   readonly ext?: ExtDeps
 }
