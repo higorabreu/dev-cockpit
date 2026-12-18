@@ -9,6 +9,14 @@
   transform-origin: 50% 100%;
 }
 
+/* A narrow panel gives the text the room: the prototype's smaller size */
+@container sessions (max-width: 240px) {
+  .mascot {
+    width: 28px;
+    height: 23px;
+  }
+}
+
 .mascot .mhelmet {
   stroke: light-dark(var(--control-line), transparent);
   stroke-width: 1.6;
