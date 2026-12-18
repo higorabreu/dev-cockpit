@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentSignalSchema, conversationAfter } from './agent-signal.ts'
+import { agentSignalSchema, conversationAfter, subagentSignalSchema } from './agent-signal.ts'
 
 const FIRST = '3f2a9c1e-7b4d-4e8a-9c2f-1a2b3c4d5e6f'
 const SECOND = '9b8c7d6e-5f4a-4b3c-8d2e-1f0a9b8c7d6e'
@@ -58,5 +58,26 @@ describe('conversationAfter', () => {
     })
 
     expect(after).toBe(SECOND)
+  })
+})
+
+describe('subagentSignalSchema', () => {
+  it('should accept a subagent with its type, task and transcript when it starts', () => {
+    const parsed = subagentSignalSchema.safeParse({
+      ptyId: 1,
+      id: 'a8965ee0a718ae967',
+      running: true,
+      type: 'Explore',
+      task: 'List notes file',
+      transcript: '/home/ana/.claude/projects/-home-ana/s/subagents/agent-a8965ee0a718ae967.jsonl',
+    })
+
+    expect(parsed.success).toBe(true)
+  })
+
+  it('should refuse an id that could reach outside its file name', () => {
+    const parsed = subagentSignalSchema.safeParse({ ptyId: 1, id: '../../etc', running: false })
+
+    expect(parsed.success).toBe(false)
   })
 })

@@ -7,6 +7,7 @@ import {
   fail,
   ok,
   type Result,
+  type SubagentSignal,
   silentLogger,
   type Transport,
 } from '@dck/core'
@@ -26,6 +27,7 @@ function start(
   const scheduler = new FakeScheduler()
   const toggles: number[] = []
   const signals: AgentSignal[] = []
+  const subagents: SubagentSignal[] = []
   const queue = [...attempts]
   let calls = 0
   const link = startDaemonLink({
@@ -39,10 +41,11 @@ function start(
     logger: silentLogger,
     onToggle: () => toggles.push(1),
     onAgentSignal: onAgentSignal ?? ((signal) => void signals.push(signal)),
+    onSubagentSignal: (signal) => void subagents.push(signal),
     replaceDaemon,
     retryMs: 2000,
   })
-  return { scheduler, toggles, signals, link, calls: () => calls }
+  return { scheduler, toggles, signals, subagents, link, calls: () => calls }
 }
 
 describe('startDaemonLink', () => {
@@ -154,6 +157,19 @@ describe('startDaemonLink', () => {
     await tick()
 
     expect(signals).toEqual([{ ptyId: 2, state: 'needs-you' }])
+    link.stop()
+  })
+
+  it('should pass a subagent signal to the handler when the daemon publishes a valid one', async () => {
+    const hub = createHub({}, silentLogger)
+    const { subagents, link } = start([() => ok(connectLoopback(hub))])
+    await tick()
+
+    hub.publish('subagent', { ptyId: 2, id: 'a1', running: false })
+    hub.publish('subagent', { ptyId: 2, id: '../a1', running: true })
+    await tick()
+
+    expect(subagents).toEqual([{ ptyId: 2, id: 'a1', running: false }])
     link.stop()
   })
 

@@ -7,11 +7,13 @@ import {
   mascotState,
   nextHelmet,
   type SessionActivityInfo,
+  type Subagent,
   type Translator,
   UNKNOWN_FOREGROUND,
 } from '@dck/core'
 import { createMascot, setMascotHelmet, setMascotState } from '../mascot/mascot.ts'
-import { h } from './dom.ts'
+import { h, icon } from './dom.ts'
+import { activityGlyph } from './glyphs.ts'
 import type { PanelSection } from './panel.ts'
 
 export interface SessionsSource {
@@ -26,6 +28,13 @@ export interface SessionsSource {
   needsYou(id: string): boolean
   finishedCount(): number
   select(id: string): void
+  // The subagents the tab's agent runs now, in the order they started
+  subagents(id: string): readonly Subagent[]
+  // Opens a subagent's live view over its tab
+  openSubagent(tabId: string, key: string): void
+  now(): number
+  // Draws the list again, after a row folded or unfolded
+  render(): void
 }
 
 const RANK = { agent: 0, busy: 1, idle: 2 } as const
@@ -79,9 +88,107 @@ function describeFinished(i18n: Translator, done: FinishedCommand) {
     : i18n.t('sessions.finished', { process: done.process, duration })
 }
 
-export function createSessionsSection(source: SessionsSource, i18n: Translator): PanelSection {
+const CHEVRON = '<path d="M9 6l6 6-6 6"/>'
+
+// Elapsed time is written after each redraw and on each refresh, so the ticking clock never counts as a
+// change that rebuilds the list (and drops the tooltip under the mouse)
+function writeTimes(root: ParentNode, now: number) {
+  for (const time of root.querySelectorAll<HTMLElement>('.subtime[data-since]'))
+    time.textContent = formatDuration(now - Number(time.dataset.since))
+}
+
+export function createSessionsSection(
+  source: SessionsSource,
+  i18n: Translator,
+): PanelSection & { tick(): void } {
   // One figure per tab, kept across redraws so a new state plays its gesture on the same element
   const mascots = new Map<string, SVGSVGElement>()
+  // Tabs whose subagents the user unfolded, and the one that just did, which fades in once
+  const unfolded = new Set<string>()
+  let entering: string | undefined
+
+  function toggle(tabId: string, open = !unfolded.has(tabId)) {
+    if (open === unfolded.has(tabId)) return
+    if (open) unfolded.add(tabId)
+    else unfolded.delete(tabId)
+    entering = open ? tabId : undefined
+    source.render()
+  }
+
+  function chevron(tabId: string, count: number) {
+    const open = unfolded.has(tabId)
+    const action = i18n.t(open ? 'sessions.subagents.hide' : 'sessions.subagents.show')
+    const button = h(
+      'button',
+      {
+        type: 'button',
+        class: 'schev',
+        'data-focus': `schev-${tabId}`,
+        'aria-expanded': String(open),
+        'aria-controls': `subs-${tabId}`,
+        'aria-label': `${action}, ${i18n.plural('sessions.subagents.count', count)}`,
+        'data-tip': action,
+      },
+      h('span', { class: 'schev-count' }, String(count)),
+      icon(CHEVRON, 10, 'schev-icon'),
+    )
+    button.addEventListener('click', () => toggle(tabId))
+    button.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+      event.preventDefault()
+      toggle(tabId, event.key === 'ArrowRight')
+    })
+    return button
+  }
+
+  function subagentRow(tabId: string, subagent: Subagent) {
+    const state = i18n.t(subagent.state === 'needs-you' ? 'subagent.needsYou' : 'subagent.working')
+    const glyph = h(
+      'span',
+      { class: 'subglyph', role: 'img', 'aria-label': state, 'data-tip': state },
+      activityGlyph(subagent.state === 'needs-you' ? 'needs-you' : 'busy'),
+    )
+    const parts: (HTMLElement | false)[] = [
+      glyph,
+      h('span', { class: 'subtype' }, subagent.type ?? i18n.t('subagent.untitled')),
+      subagent.task ? h('span', { class: 'subtask' }, subagent.task) : false,
+      h('span', { class: 'subtime', 'data-since': String(subagent.startedAt) }),
+    ]
+    // A program's child record has no transcript: it shows, but there is nothing to open
+    if (!subagent.transcript)
+      return h(
+        'div',
+        { class: 'sub', role: 'listitem', 'data-tip': i18n.t('subagent.noTranscript') },
+        ...parts,
+      )
+    const row = h(
+      'button',
+      {
+        type: 'button',
+        class: 'sub',
+        role: 'listitem',
+        'data-focus': `sub-${tabId}-${subagent.key}`,
+        'data-tip': i18n.t('subagent.open'),
+      },
+      ...parts,
+    )
+    row.addEventListener('click', () => source.openSubagent(tabId, subagent.key))
+    return row
+  }
+
+  function subagentList(tabId: string, label: string, subagents: readonly Subagent[]) {
+    return h(
+      'div',
+      {
+        class: 'subs',
+        id: `subs-${tabId}`,
+        role: 'list',
+        'aria-label': i18n.t('sessions.subagents.list', { tab: label }),
+        'data-state': entering === tabId ? 'enter' : undefined,
+      },
+      ...subagents.map((subagent) => subagentRow(tabId, subagent)),
+    )
+  }
 
   function placeMascots(body: HTMLElement) {
     const open = new Set(source.tabs().map((tab) => tab.id))
@@ -130,11 +237,13 @@ export function createSessionsSection(source: SessionsSource, i18n: Translator):
             a.order - b.order,
         )
         .map(({ tab, info, done, asks }) => {
+          const subagents = source.subagents(tab.id)
           const row = h(
             'button',
             {
               type: 'button',
               class: 'srow',
+              'data-focus': `srow-${tab.id}`,
               'aria-current': tab.id === source.activeId() ? 'true' : undefined,
             },
             // The figure goes in by mount(): this placeholder keeps the redraw's comparison stable
@@ -163,10 +272,34 @@ export function createSessionsSection(source: SessionsSource, i18n: Translator):
               : info && h('span', { class: 'smeta' }, folder(info.cwd)),
           )
           row.addEventListener('click', () => source.select(tab.id))
-          return row
+          if (subagents.length === 0) return row
+          // Arrows on the row fold and unfold its subagents, as in a tree
+          row.addEventListener('keydown', (event) => {
+            if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+            event.preventDefault()
+            toggle(tab.id, event.key === 'ArrowRight')
+          })
+          const open = unfolded.has(tab.id)
+          return h(
+            'div',
+            { class: 'sitem' },
+            row,
+            chevron(tab.id, subagents.length),
+            open && subagentList(tab.id, tab.label, subagents),
+          )
         })
       return h('div', { class: 'slist' }, ...rows)
     },
-    mount: placeMascots,
+    mount(body) {
+      placeMascots(body)
+      writeTimes(body, source.now())
+      const opening = body.querySelector('.subs[data-state="enter"]')
+      entering = undefined
+      if (opening)
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => opening.removeAttribute('data-state')),
+        )
+    },
+    tick: () => writeTimes(document, source.now()),
   }
 }

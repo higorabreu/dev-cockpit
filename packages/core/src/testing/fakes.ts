@@ -338,4 +338,38 @@ export class MemoryTranscriptFiles implements TranscriptFiles {
     this.slices.push(`${path}@${start}`)
     return this.files.get(path)?.bytes.slice(start, start + length)
   }
+
+  async size(path: string) {
+    return this.files.get(path)?.bytes.length
+  }
+
+  // Appends to a file and tells its watchers, as the agent writing a line would
+  append(path: string, content: string) {
+    const added = new TextEncoder().encode(content)
+    const before = this.files.get(path)?.bytes ?? new Uint8Array()
+    const bytes = new Uint8Array(before.length + added.length)
+    bytes.set(before)
+    bytes.set(added, before.length)
+    this.files.set(path, { bytes, mtimeMs: this.files.get(path)?.mtimeMs ?? 0 })
+    this.changed(path)
+  }
+
+  changed(path: string) {
+    for (const listener of this.watchers.get(path) ?? []) listener()
+  }
+
+  watching(path: string): number {
+    return this.watchers.get(path)?.size ?? 0
+  }
+
+  watch(path: string, onChange: () => void) {
+    const listeners = this.watchers.get(path) ?? new Set()
+    listeners.add(onChange)
+    this.watchers.set(path, listeners)
+    return () => {
+      listeners.delete(onChange)
+    }
+  }
+
+  private readonly watchers = new Map<string, Set<() => void>>()
 }

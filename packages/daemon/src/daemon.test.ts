@@ -91,6 +91,21 @@ describe('startDaemon', () => {
     expect(received).toEqual([{ ptyId: 3, state: 'needs-you' }])
   })
 
+  it('should relay a subagent signal to a subscriber when the cli signals one', async () => {
+    const { newClient } = await boot()
+    const window = await newClient()
+    const received: unknown[] = []
+    await window.subscribe('subagent', (data) => received.push(data))
+    const cli = await newClient()
+
+    const signal = { ptyId: 3, id: 'a1', running: true, type: 'Explore' }
+    const result = await cli.request('agent.subagent', signal)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(result).toEqual({ ok: true, value: { delivered: 1 } })
+    expect(received).toEqual([signal])
+  })
+
   it('should reject an agent signal when the state is unknown', async () => {
     const { newClient } = await boot()
     const cli = await newClient()

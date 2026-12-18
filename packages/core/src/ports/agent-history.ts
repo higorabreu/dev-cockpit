@@ -1,3 +1,5 @@
+import type { Unsubscribe } from './pty.ts'
+
 // The coding agents whose past conversations the cockpit lists, by the id of their agent profile
 export type ConversationAgent = 'claude-code' | 'codex'
 
@@ -14,6 +16,34 @@ export interface TranscriptFiles {
   list(root: string, levels: number): Promise<readonly TranscriptFile[]>
   // At most `length` bytes from `start`; undefined when the file can no longer be read
   slice(path: string, start: number, length: number): Promise<Uint8Array | undefined>
+  // The file's size now; undefined while it does not exist
+  size(path: string): Promise<number | undefined>
+  // Calls `onChange` when the file may have changed, also once it appears, until the returned function runs
+  watch(path: string, onChange: () => void): Unsubscribe
+}
+
+// One step of a subagent's transcript as its live view shows it: the request, the agent's text, a tool
+// it ran and what came back. Text only, kept on the machine and never logged
+export interface TranscriptEntry {
+  readonly kind: 'request' | 'text' | 'tool' | 'result'
+  readonly text: string
+  // A tool's name, its input summed up in `text`
+  readonly tool?: string
+  // A result the tool marked as a failure
+  readonly error?: boolean
+}
+
+export interface TranscriptUpdate {
+  readonly entries: readonly TranscriptEntry[]
+  // The file shrank or was replaced: what the view holds no longer applies
+  readonly reset: boolean
+  // The view starts partway: the earlier part of a long transcript is left out
+  readonly cut: boolean
+}
+
+// Follows one transcript, reading only what is appended after a first look at its end
+export interface TranscriptFollower {
+  follow(path: string, listener: (update: TranscriptUpdate) => void): Unsubscribe
 }
 
 // What one row shows; the transcript itself is read by the agent when the conversation is resumed

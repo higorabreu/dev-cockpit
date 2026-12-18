@@ -24,7 +24,36 @@ export type AgentSignal = z.infer<typeof agentSignalSchema>
 export const agentHookEventSchema = z.object({
   session_id: z.optional(z.string()),
   reason: z.optional(z.string()),
+  hook_event_name: z.optional(z.string()),
+  transcript_path: z.optional(z.string()),
+  // A subagent's events: who it is and, when it stops, where its own transcript is
+  agent_id: z.optional(z.string()),
+  agent_type: z.optional(z.string()),
+  agent_transcript_path: z.optional(z.string()),
 })
+
+// Claude Code names a subagent with a short hex id; the id also names its transcript file
+export const SUBAGENT_ID = /^[A-Za-z0-9_-]{1,64}$/
+export const SUBAGENT_TYPE_LENGTH = 64
+export const SUBAGENT_TASK_LENGTH = 200
+export const TRANSCRIPT_PATH_LENGTH = 4096
+
+// A subagent of the agent in a tab started or stopped; sent apart from the states, since a subagent that
+// stops does not change what the agent itself is doing
+export const subagentSignalSchema = z.object({
+  ptyId: z.int().check(z.nonnegative()),
+  id: z.string().check(z.regex(SUBAGENT_ID)),
+  running: z.boolean(),
+  type: z.optional(z.string().check(z.minLength(1), z.maxLength(SUBAGENT_TYPE_LENGTH))),
+  // What it was asked to do, in a few words
+  task: z.optional(z.string().check(z.minLength(1), z.maxLength(SUBAGENT_TASK_LENGTH))),
+  transcript: z.optional(z.string().check(z.minLength(1), z.maxLength(TRANSCRIPT_PATH_LENGTH))),
+})
+
+export type SubagentSignal = z.infer<typeof subagentSignalSchema>
+
+// Claude Code writes what it asked a subagent to do beside its transcript (`agent-<id>.meta.json`)
+export const subagentMetaSchema = z.object({ description: z.optional(z.string()) })
 
 // The conversation a tab keeps after a signal: the latest id wins (it changes on clear, fork and compaction),
 // and one the user ended is forgotten, unless a newer one already took its place

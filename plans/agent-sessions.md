@@ -2,7 +2,7 @@
 
 ## Status
 
-Phases 1 (Claude Code, D100) and 2 (D97) done; Codex's hooks and phase 3 open. Research done on 2026-12-18
+Phases 1 (Claude Code, D100), 2 (D97) and 3 (D102) done; Codex's hooks open. Research done on 2026-12-18
 (sources below).
 
 ## Goal
@@ -92,15 +92,21 @@ Acceptance criteria:
 - [x] A conversation whose folder no longer exists still opens (the agent finds it by id).
 - [x] Transcript text never leaves the machine and never goes to a log.
 
-## Phase 3: subagents
+## Phase 3: subagents (done, D102)
 
-- Keep OSC 7501 child records as children of the tab; add `SubagentStart` and `SubagentStop` to the plugin.
-- A session row with subagents gets a chevron; children show type, what they do, state and elapsed time.
-- A click opens a read-only, live view of the subagent's transcript over the tab; the parent row goes back.
+- [x] Keep OSC 7501 child records as children of the tab; add `SubagentStart` and `SubagentStop` to the plugin.
+- [x] A session row with subagents gets a chevron; children show type, what they do, state and elapsed time.
+- [x] A click opens a read-only, live view of the subagent's transcript over the tab; the parent row goes back.
+- Done as: `subagentSignal` in `cli/src/hook-input.ts` (the task from Claude Code's `agent-<id>.meta.json`),
+  `subagentsAfter` and `readProgramChild` in `core/src/attention`, the `TranscriptFollower` port with
+  `createTranscriptFollower` in `core/src/agent-history`, `subagent-feed.ts` in the shell and
+  `ui/src/subagents/` in the window.
+- Not done: a subagent interrupted with Esc fires no `SubagentStop`, so it stays listed until the agent
+  ends or the shell returns to idle. A child from an OSC 7501 record has no transcript to open.
 
 Acceptance criteria:
-- [ ] A subagent appears under its session while it runs and leaves when it stops.
-- [ ] The live view follows the transcript by reading only appended bytes.
+- [x] A subagent appears under its session while it runs and leaves when it stops.
+- [x] The live view follows the transcript by reading only appended bytes.
 
 ## Open questions for the user
 
