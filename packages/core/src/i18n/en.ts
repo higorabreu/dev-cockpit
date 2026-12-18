@@ -20,7 +20,7 @@ export const en: Record<MessageKey, string> = {
   'sessions.needsYou': 'The agent needs you',
   'sessions.new': 'new',
 
-  'history.label': 'Past conversations',
+  'history.label': 'History',
   'history.search': 'Search conversations',
   'history.searchIn': 'Search in {folder}',
   'history.searchAll': 'Search every folder',
@@ -56,7 +56,7 @@ export const en: Record<MessageKey, string> = {
   'git.pushTip': 'Local commits not pushed to {upstream} yet',
   'git.ticketTip': 'Open {key} in Jira',
 
-  'env.label': 'Environment',
+  'env.label': 'Docker',
   'env.summary.one': '{count} container',
   'env.summary.other': '{count} containers',
   'env.none': 'No compose file found',
