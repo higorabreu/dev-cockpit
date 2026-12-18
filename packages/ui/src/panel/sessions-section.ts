@@ -72,6 +72,12 @@ function describe(
   return i18n.t('sessions.idle')
 }
 
+// Named like the agent's other rows when the tab runs a known agent
+function describeAsk(i18n: Translator, info: SessionActivityInfo | undefined) {
+  if (info?.activity !== 'agent') return i18n.t('sessions.needsYou')
+  return i18n.t('sessions.agentNeedsYou', { agent: info.agent?.name ?? info.process })
+}
+
 function describeFinished(i18n: Translator, done: FinishedCommand) {
   const duration = formatDuration(done.durationMs)
   return done.process === UNKNOWN_FOREGROUND
@@ -181,7 +187,7 @@ export function createSessionsSection(source: SessionsSource, i18n: Translator):
                 'span',
                 { class: 'sstate' },
                 asks
-                  ? i18n.t('sessions.needsYou')
+                  ? describeAsk(i18n, info)
                   : done
                     ? describeFinished(i18n, done)
                     : describe(i18n, info, source.agent(tab.id)),

@@ -12,6 +12,7 @@ export const en: Record<MessageKey, string> = {
   'sessions.agent': '{agent} running',
   'sessions.agentWorking': '{agent} working',
   'sessions.agentTurn': '{agent} waiting for you',
+  'sessions.agentNeedsYou': '{agent} needs you',
   'sessions.busy': 'Running {process}',
   'sessions.busyUnknown': 'Running a command',
   'sessions.finished': 'Finished, {process} in {duration}',

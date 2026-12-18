@@ -139,6 +139,7 @@ function stateText(
   info: SessionActivityInfo,
   locale: 'en' | 'pt-BR',
   finished?: FinishedCommand,
+  asks = false,
 ): string | null | undefined {
   const source: SessionsSource = {
     tabs: () => [{ id: 'tab-1', label: 'backend' }],
@@ -146,7 +147,7 @@ function stateText(
     info: () => info,
     agent: () => undefined,
     finished: () => finished,
-    needsYou: () => false,
+    needsYou: () => asks,
     finishedCount: () => (finished ? 1 : 0),
     select: () => undefined,
     connectHint: () => undefined,
@@ -247,5 +248,18 @@ describe('sessions section, agent text', () => {
     const { body } = draw(undefined, 'en')
 
     expect(body.querySelector('.sstate')?.textContent).toBe('Acme Agent running')
+  })
+
+  it.each([
+    { locale: 'en' as const, expected: 'Acme Agent needs you' },
+    { locale: 'pt-BR' as const, expected: 'Acme Agent precisa de você' },
+  ])('should name the agent in $locale when it needs the user', ({ locale, expected }) => {
+    expect(stateText(running, locale, undefined, true)).toBe(expected)
+  })
+
+  it('should say an agent needs the user when the tab runs no known agent', () => {
+    const shell: SessionActivityInfo = { cwd: '/home/ana/acme', process: 'bash', activity: 'idle' }
+
+    expect(stateText(shell, 'en', undefined, true)).toBe('The agent needs you')
   })
 })
