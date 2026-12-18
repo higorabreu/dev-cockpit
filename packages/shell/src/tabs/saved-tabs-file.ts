@@ -1,6 +1,12 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { type Logger, MAX_RECENT_FILES, MAX_TAB_NAME, type SavedTabs } from '@dck/core'
+import {
+  helmetColors,
+  type Logger,
+  MAX_RECENT_FILES,
+  MAX_TAB_NAME,
+  type SavedTabs,
+} from '@dck/core'
 import { z } from 'zod'
 
 // A path or a name the window could send, bounded: the file is read back on every start
@@ -21,6 +27,8 @@ export const savedTabsSchema = z.object({
           .max(50)
           .transform((paths) => paths.slice(0, MAX_RECENT_FILES))
           .optional(),
+        // A color this version does not know is dropped, not the tab: the next one is given instead
+        helmet: z.enum(helmetColors).optional().catch(undefined),
       }),
     )
     .max(200),

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import {
   type AgentProfile,
+  type AgentState,
   createTranslator,
   type FinishedCommand,
   type SessionActivityInfo,
@@ -26,6 +27,7 @@ function draw(
   hinted: string | readonly string[] | undefined,
   locale: 'en' | 'pt-BR' = 'en',
   waiting = 0,
+  agents: Record<string, AgentState> = {},
 ) {
   const asking = new Set(typeof hinted === 'string' ? [hinted] : (hinted ?? []))
   const calls: string[] = []
@@ -36,6 +38,7 @@ function draw(
     ],
     activeId: () => 'tab-1',
     info: (id) => (id === 'tab-1' ? running : undefined),
+    agent: (id) => agents[id],
     finished: () => undefined,
     needsYou: () => false,
     finishedCount: () => waiting,
@@ -136,13 +139,15 @@ function stateText(
   info: SessionActivityInfo,
   locale: 'en' | 'pt-BR',
   finished?: FinishedCommand,
+  asks = false,
 ): string | null | undefined {
   const source: SessionsSource = {
     tabs: () => [{ id: 'tab-1', label: 'backend' }],
     activeId: () => 'tab-1',
     info: () => info,
+    agent: () => undefined,
     finished: () => finished,
-    needsYou: () => false,
+    needsYou: () => asks,
     finishedCount: () => (finished ? 1 : 0),
     select: () => undefined,
     connectHint: () => undefined,
@@ -185,4 +190,76 @@ describe('sessions section, unknown command', () => {
       expect(stateText(unknown, locale, finished)).toBe(expected)
     },
   )
+})
+
+describe('sessions section, mascot', () => {
+  const mount = (agents: Record<string, AgentState>, holder?: ReturnType<typeof draw>) => {
+    const drawn = holder ?? draw(undefined, 'en', 0, agents)
+    const body = drawn.section.body()
+    document.body.replaceChildren(body)
+    drawn.section.mount?.(body)
+    return { drawn, body }
+  }
+
+  it("should show each row's mascot in its state when the section is mounted", () => {
+    const { body } = mount({ 'tab-1': 'working' })
+
+    const states = [...body.querySelectorAll('.srow .mascot')].map((svg) =>
+      svg.getAttribute('data-state'),
+    )
+
+    expect(states).toEqual(['working', 'shell'])
+  })
+
+  it('should keep the redraw comparison stable when nothing changed', () => {
+    const { section } = draw(undefined, 'en', 0, { 'tab-1': 'working' })
+
+    expect(section.body().innerHTML).toBe(section.body().innerHTML)
+  })
+
+  it('should move the same figure and play its gesture when the state changes', () => {
+    // Arrange
+    const agents: Record<string, AgentState> = { 'tab-1': 'working' }
+    const drawn = draw(undefined, 'en', 0, agents)
+    const first = mount(agents, drawn).body.querySelector('.mascot')
+
+    // Act
+    agents['tab-1'] = 'your-turn'
+    const next = mount(agents, drawn).body.querySelector('.mascot')
+
+    // Assert
+    expect(next).toBe(first)
+    expect(next?.getAttribute('data-state')).toBe('your-turn')
+    expect(next?.classList.contains('mascot-nod')).toBe(true)
+  })
+})
+
+describe('sessions section, agent text', () => {
+  it.each([
+    { state: 'working' as const, expected: 'Acme Agent working' },
+    { state: 'your-turn' as const, expected: 'Acme Agent waiting for you' },
+  ])('should say what the face shows when the agent signals $state', ({ state, expected }) => {
+    const { body } = draw(undefined, 'en', 0, { 'tab-1': state })
+
+    expect(body.querySelector('.sstate')?.textContent).toBe(expected)
+  })
+
+  it('should say the agent runs when it sends no signal', () => {
+    const { body } = draw(undefined, 'en')
+
+    expect(body.querySelector('.sstate')?.textContent).toBe('Acme Agent running')
+  })
+
+  it.each([
+    { locale: 'en' as const, expected: 'Acme Agent needs you' },
+    { locale: 'pt-BR' as const, expected: 'Acme Agent precisa de você' },
+  ])('should name the agent in $locale when it needs the user', ({ locale, expected }) => {
+    expect(stateText(running, locale, undefined, true)).toBe(expected)
+  })
+
+  it('should say an agent needs the user when the tab runs no known agent', () => {
+    const shell: SessionActivityInfo = { cwd: '/home/ana/acme', process: 'bash', activity: 'idle' }
+
+    expect(stateText(shell, 'en', undefined, true)).toBe('The agent needs you')
+  })
 })

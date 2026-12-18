@@ -22,6 +22,15 @@ export interface MenuOptions {
   readonly pointer?: boolean
   // Items under a divider that stay in view while a long list above them scrolls (Save, Close file)
   readonly footer?: readonly MenuAction[]
+  // A row of colors under the items, one of them chosen (the session mascot's helmet)
+  readonly swatches?: MenuSwatches
+}
+
+export interface MenuSwatches {
+  readonly label: string
+  readonly colors: readonly { readonly id: string; readonly name: string; readonly color: string }[]
+  readonly selected: string
+  pick(id: string): void
 }
 
 // One opening of the menu: closing it does nothing once the menu has been opened again for another use
@@ -78,6 +87,48 @@ export function placeMenu(
 
 const clamp = (value: number, max: number) => Math.max(0, Math.min(value, max))
 
+// One stop for the arrows above and below: the chosen color; Left and Right move along the row
+function swatchRow(swatches: MenuSwatches, close: () => void): HTMLElement {
+  const row = h('div', {
+    class: 'menu-swatches',
+    role: 'radiogroup',
+    'aria-label': swatches.label,
+  })
+  const buttons = swatches.colors.map(({ id, name, color }) => {
+    const chosen = id === swatches.selected
+    const button = h('button', {
+      type: 'button',
+      class: 'menu-swatch',
+      role: 'radio',
+      'aria-checked': String(chosen),
+      'aria-label': name,
+      'data-tip': name,
+      tabindex: chosen ? '0' : '-1',
+    })
+    button.style.setProperty('--swatch', color)
+    button.addEventListener('click', () => {
+      close()
+      swatches.pick(id)
+    })
+    return button
+  })
+  row.addEventListener('keydown', (event) => {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+    if (step === 0) return
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    buttons[(index + step + buttons.length) % buttons.length]?.focus()
+    event.preventDefault()
+    event.stopPropagation()
+  })
+  row.append(...buttons)
+  return h(
+    'div',
+    { class: 'menu-swatch-group' },
+    h('div', { class: 'menu-label' }, swatches.label),
+    row,
+  )
+}
+
 const STEPS: Record<string, (index: number, count: number) => number> = {
   ArrowDown: (index, count) => (index + 1) % count,
   ArrowUp: (index, count) => (index - 1 + count) % count,
@@ -124,7 +175,15 @@ export function createTabMenu(element: HTMLElement) {
     back?.()
   }
 
-  const items = () => [...element.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+  // The swatch row counts once, by its focused or chosen color
+  const items = () =>
+    [...element.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')].filter(
+      (button) =>
+        button.getAttribute('role') !== 'radio' ||
+        (button.parentElement?.contains(document.activeElement)
+          ? button === document.activeElement
+          : button.getAttribute('aria-checked') === 'true'),
+    )
 
   window.addEventListener(
     'mousedown',
@@ -184,6 +243,12 @@ export function createTabMenu(element: HTMLElement) {
       element.replaceChildren(
         ...caption,
         list,
+        ...(options.swatches
+          ? [
+              h('div', { class: 'menu-divider', role: 'separator' }),
+              swatchRow(options.swatches, close),
+            ]
+          : []),
         ...(footerActions.length > 0 ? [divider, footer] : []),
       )
       element.hidden = false

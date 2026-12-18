@@ -2228,3 +2228,22 @@ and searching its own picker; the agents' files already hold what a row needs, s
 **How to revert:** drop `core/src/agent-history`, the `AgentHistory` port, `createNodeTranscriptFiles`, the
 `history` host channel and `ui/src/panel/history-section.ts`, and point the hold menu's Resume back at typing
 `claude --resume`.
+
+## D98. A mascot shows each session's state
+
+**Decision:** the sessions list and the system notification show a mascot: the logo's helmet with a face
+behind a glass visor. The face carries the tab's state in shape and color together (working, needs you, your
+turn, done, an agent without signals, a command running, a plain shell); the helmet takes one of eight muted
+colors per tab, the first no open tab wears, changed from the tab's menu and kept with the saved tabs. Its
+colors are the `mascot` tokens, checked for contrast (each face on the visor, each helmet on both panels).
+It moves only inside `prefers-reduced-motion: no-preference`: a short gesture when the state changes and,
+while an agent works, a slow bob and a glance, on the svg's transform, stopped while the panel is closed;
+with an agent working and the panel open the window used about 2% CPU, 0.3% with it closed or hidden. The
+notification's image is the mascot drawn once per face and helmet as a 256 px PNG, rimmed so it reads on a
+light or dark notification; the shell accepts only a bounded PNG data URL. This is the one exception to "AI
+is not a character" and to motion only for what opens or closes; no other figure follows it.
+**Reason:** approved by the maintainer on 2026-12-18 from the prototype: with several agents open, a face
+reads at a glance which tab needs you, faster than a glyph and a line of text.
+**How to revert:** drop `ui/src/mascot/`, `styles/mascot.css`, the `mascot` tokens and their checks,
+`core/src/attention/mascot.ts` and `core/src/tabs/helmet.ts` with the tab's `helmet` field, the tab menu's
+swatch row, and the notification's `icon`; the sessions rows go back to the activity glyph.

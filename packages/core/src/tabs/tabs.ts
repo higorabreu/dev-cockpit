@@ -1,10 +1,13 @@
 import { recordInteraction } from '../recency/recency.ts'
+import type { HelmetColor } from './helmet.ts'
 
 export interface TabInfo {
   readonly id: string
   readonly label: string
   // The name the tab opened with, kept while a name the user typed shows instead
   readonly autoLabel?: string
+  // The color of the session mascot's helmet
+  readonly helmet?: HelmetColor
 }
 
 export const MAX_TAB_NAME = 64
@@ -75,13 +78,29 @@ export function reorderTabs(state: TabsState, ids: readonly string[]): TabsState
 export function renameTab(state: TabsState, id: string, name: string): TabsState {
   const tab = state.tabs.find((entry) => entry.id === id)
   if (!tab) return state
-  const auto = tab.autoLabel ?? tab.label
+  const { autoLabel, ...kept } = tab
+  const auto = autoLabel ?? tab.label
   const typed = name.replace(/\s+/g, ' ').trim().slice(0, MAX_TAB_NAME).trim()
   const next: TabInfo =
-    typed === '' || typed === auto ? { id, label: auto } : { id, label: typed, autoLabel: auto }
+    typed === '' || typed === auto
+      ? { ...kept, label: auto }
+      : { ...kept, label: typed, autoLabel: auto }
   if (next.label === tab.label && next.autoLabel === tab.autoLabel) return state
   return { ...state, tabs: state.tabs.map((entry) => (entry.id === id ? next : entry)) }
 }
+
+export function paintTab(state: TabsState, id: string, helmet: HelmetColor): TabsState {
+  const tab = state.tabs.find((entry) => entry.id === id)
+  if (!tab || tab.helmet === helmet) return state
+  return {
+    ...state,
+    tabs: state.tabs.map((entry) => (entry.id === id ? { ...entry, helmet } : entry)),
+  }
+}
+
+// The helmets the open tabs wear, for the next tab's color
+export const wornHelmets = (state: TabsState): HelmetColor[] =>
+  state.tabs.flatMap((tab) => (tab.helmet ? [tab.helmet] : []))
 
 // A duplicate keeps the name and gets the lowest free index: dev-cockpit(2), dev-cockpit(3)
 export function duplicateLabel(labels: readonly string[], label: string): string {

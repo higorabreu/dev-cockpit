@@ -90,6 +90,25 @@ describe('motion', () => {
     expect(ungated).toEqual([])
   })
 
+  it('should move the session mascot only when the system allows motion', () => {
+    // Arrange: stopping an animation (the closed panel) is no motion
+    const mascot = rules.filter(
+      (rule) =>
+        rule.file === 'mascot.css' &&
+        moving(rule).some((line) => line.value !== 'none') &&
+        !rule.context.startsWith('@keyframes'),
+    )
+
+    // Act
+    const ungated = mascot
+      .filter((rule) => rule.context !== NO_PREFERENCE)
+      .map((rule) => rule.selector)
+
+    // Assert
+    expect(mascot.length).toBeGreaterThan(0)
+    expect(ungated).toEqual([])
+  })
+
   it('should move only opacity, transform and the size of what opens when the surfaces open and close', () => {
     // Arrange
     const allowed = /^(opacity|transform|visibility|grid-template-rows|width|flex-basis)$/

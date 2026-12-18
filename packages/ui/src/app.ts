@@ -15,18 +15,23 @@ import {
   duplicateLabel,
   emptyTabs,
   folderName,
+  type HelmetColor,
   type HostApi,
+  helmetColors,
   holdsMiddleButton,
+  isHelmetColor,
   JIRA_CONNECTOR,
   jiraTicketLink,
   localeFor,
   type MenuCategory,
+  nextHelmet,
   noSystemFonts,
   notificationText,
   openTab,
   type PastConversation,
   type ProgramStatus,
   type Project,
+  paintTab,
   preferredAgent,
   recentEntries,
   relativePath,
@@ -46,7 +51,9 @@ import {
   storedAccount,
   type TabsState,
   tabsToSave,
+  wornHelmets,
 } from '@dck/core'
+import { tokens } from '@dck/design'
 import { CONNECT_ITEM, createAgentConnect } from './agents/agent-connect.ts'
 import { createFileRanker, startRankWorker } from './file-search/file-ranker.ts'
 import { createFileSearch } from './file-search/file-search.ts'
@@ -57,6 +64,7 @@ import { setFullHeight } from './kit/layout-mode.ts'
 import { showRailDot } from './kit/rail-dot.ts'
 import { translateStatic } from './kit/static-text.ts'
 import { setTipRegion } from './kit/tooltip.ts'
+import { createMascotIcons, drawPng } from './mascot/mascot-icon.ts'
 import { createEnvironmentSection } from './panel/environment-section.ts'
 import { displayPath } from './panel/format.ts'
 import { createGitSection } from './panel/git-section.ts'
@@ -81,7 +89,7 @@ import { createNotice } from './tabs/notice.ts'
 import { createSessionWatcher } from './tabs/sessions-watcher.ts'
 import { createTabBar } from './tabs/tab-bar.ts'
 import { createTabList } from './tabs/tab-list.ts'
-import { createTabMenu } from './tabs/tab-menu.ts'
+import { createTabMenu, type MenuSwatches } from './tabs/tab-menu.ts'
 import { type FilePlace, filePathHint, folderPathHint, pathRoute } from './terminal/path-open.ts'
 import { createTerminalSession, type TerminalSession } from './terminal/terminal-session.ts'
 import { activeTheme } from './themes/theme-catalog.ts'
@@ -135,6 +143,7 @@ interface OpenOptions {
   readonly cwd?: string
   readonly label?: string
   readonly project?: string
+  readonly helmet?: HelmetColor
 }
 
 const PROJECT_PREFIX = 'open-project:'
@@ -517,6 +526,7 @@ export async function startApp(
   let environment: ComposeStatus | undefined
   let autoOpened = false
 
+  const mascotIcons = createMascotIcons(drawPng)
   const attention = createAttentionTracker({
     clock: { now: () => Date.now() },
     notifyAfterMs: () => settings.current().system.notifyAfterSeconds * 1000,
@@ -548,13 +558,19 @@ export async function startApp(
   // Seen means the active tab in a focused window; otherwise the notice stays pending
   const isSeen = (tabId: string) => tabId === state.activeId && document.hasFocus()
 
-  function announce(event: AgentEvent) {
+  async function announce(event: AgentEvent) {
     const tab = state.tabs.find((candidate) => candidate.id === event.tabId)
     if (!event.notify || !tab) return
+    // The tab's mascot with the face of what happened; without it the system shows the app's icon
+    const icon = await mascotIcons.icon(
+      event.kind === 'needs-you' ? 'needs-you' : 'done',
+      tab.helmet ?? helmetColors[0],
+    )
     api.notifications.show({
       title: i18n.t('notify.title'),
       body: notificationText(event, tab.label, i18n.t),
       tabId: tab.id,
+      ...(icon ? { icon } : {}),
     })
   }
 
@@ -610,7 +626,7 @@ export async function startApp(
       attention.rest(tabId)
     } else {
       const event = attention.signal(tabId, status, isSeen(tabId))
-      if (event) announce(event)
+      if (event) void announce(event)
     }
     reviews.syncAgents()
     watchQuiet()
@@ -638,7 +654,7 @@ export async function startApp(
         if (!info) continue
         connectHint.update(tab.id, info.activity === 'agent' ? info.agent : undefined)
         const finished = attention.update(tab.id, info, isSeen(tab.id))
-        if (finished) announce({ kind: 'finished', ...finished })
+        if (finished) void announce({ kind: 'finished', ...finished })
       }
       reviews.syncAgents()
       showAttention()
@@ -695,6 +711,23 @@ export async function startApp(
     session.write(`${AGENT_COMMANDS[agent]}\r`)
   }
 
+  // The tab's helmet color, picked from its menu and kept with the saved tabs
+  function helmetSwatches(id: string): MenuSwatches {
+    const worn = state.tabs.find((tab) => tab.id === id)?.helmet ?? helmetColors[0]
+    return {
+      label: i18n.t('tabs.helmet'),
+      colors: helmetColors.map((color) => ({
+        id: color,
+        name: i18n.t(`helmet.${color}`),
+        color: tokens.mascot.helmet[color],
+      })),
+      selected: worn,
+      pick: (color) => {
+        if (isHelmetColor(color)) update(paintTab(state, id, color))
+      },
+    }
+  }
+
   function openHistory() {
     panel.reveal('history')
     history.focusSearch()
@@ -714,6 +747,7 @@ export async function startApp(
           tabs: () => state.tabs,
           activeId: () => state.activeId,
           info: (id) => watcher.get(id),
+          agent: (id) => attention.agent(id),
           finished: (id) => attention.finished(id),
           needsYou: (id) => attention.attention(id) === 'needs-you',
           finishedCount: () => attention.unseenIds().length,
@@ -857,6 +891,7 @@ export async function startApp(
         ...(tab.cwd ? { cwd: tab.cwd } : {}),
         ...(tab.label ? { label: tab.label } : {}),
         ...(tab.project ? { project: tab.project } : {}),
+        ...(tab.helmet ? { helmet: tab.helmet } : {}),
       })
       if (tab.name) state = renameTab(state, id, tab.name)
       void fileTabs.restore(id, tab.file, tab.recent ?? [])
@@ -970,7 +1005,13 @@ export async function startApp(
       grid: () => session.grid(),
     })
     if (options.project) projectTabs.set(options.project, id)
-    update(openTab(state, { id, label: options.label ?? i18n.t('tabs.default', { n: counter }) }))
+    update(
+      openTab(state, {
+        id,
+        label: options.label ?? i18n.t('tabs.default', { n: counter }),
+        helmet: options.helmet ?? nextHelmet(wornHelmets(state)),
+      }),
+    )
     return id
   }
 
@@ -1190,6 +1231,7 @@ export async function startApp(
           !document.body.classList.contains('full'),
           // Closed with Esc or a click elsewhere, the keys go back to the terminal
           () => focusActive(),
+          { swatches: helmetSwatches(id) },
         )
       },
     },

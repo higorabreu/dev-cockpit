@@ -1,3 +1,4 @@
+import type { HelmetColor } from './helmet.ts'
 import type { TabsState } from './tabs.ts'
 
 // A tab as it is kept between runs: where its terminal was, the name it opened with when that was not the
@@ -11,6 +12,7 @@ export interface SavedTab {
   readonly file?: string
   // The files the tab opened last, newest first (paths only, at most MAX_RECENT_FILES)
   readonly recent?: readonly string[]
+  readonly helmet?: HelmetColor
 }
 
 export interface SavedTabs {
@@ -40,6 +42,7 @@ export function tabsToSave(state: TabsState, facts: (id: string) => TabFacts): S
       ...(tab.autoLabel === undefined ? {} : { name: tab.label }),
       ...(file ? { file } : {}),
       ...(recent && recent.length > 0 ? { recent } : {}),
+      ...(tab.helmet ? { helmet: tab.helmet } : {}),
     }
   })
   return {
