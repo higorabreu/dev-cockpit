@@ -718,6 +718,7 @@ export async function startApp(
           tabs: () => state.tabs,
           activeId: () => state.activeId,
           info: (id) => watcher.get(id),
+          agent: (id) => attention.agent(id),
           finished: (id) => attention.finished(id),
           needsYou: (id) => attention.attention(id) === 'needs-you',
           finishedCount: () => attention.unseenIds().length,

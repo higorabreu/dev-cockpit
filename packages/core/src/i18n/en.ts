@@ -10,6 +10,8 @@ export const en: Record<MessageKey, string> = {
   'sessions.noInfo': 'No information',
   'sessions.idle': 'Waiting for a command',
   'sessions.agent': '{agent} running',
+  'sessions.agentWorking': '{agent} working',
+  'sessions.agentTurn': '{agent} waiting for you',
   'sessions.busy': 'Running {process}',
   'sessions.busyUnknown': 'Running a command',
   'sessions.finished': 'Finished, {process} in {duration}',

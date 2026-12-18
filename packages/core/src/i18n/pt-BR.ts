@@ -9,6 +9,8 @@ export const ptBR = {
   'sessions.noInfo': 'Sem informação',
   'sessions.idle': 'Aguardando comando',
   'sessions.agent': '{agent} em execução',
+  'sessions.agentWorking': '{agent} trabalhando',
+  'sessions.agentTurn': '{agent} esperando você',
   'sessions.busy': 'Executando {process}',
   'sessions.busyUnknown': 'Executando um comando',
   'sessions.finished': 'Terminou, {process} em {duration}',
