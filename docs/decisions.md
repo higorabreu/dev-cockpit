@@ -131,6 +131,10 @@ copies when xterm has a selection, otherwise it passes through to Claude. F11 is
 Electron 45 does not expose the clipboard in the renderer, so copy and paste go through the main process
 over IPC (the core's Clipboard port); calls are asynchronous and, on X11, the two clipboard areas move
 together.
+**Since then:** a program that reads the mouse (Claude Code in full screen) no longer gets the right and
+middle buttons. It pasted on them by itself, so with `xclip` or `wl-paste` installed the text came twice;
+without them its own paste does nothing, so the cockpit's paste is the one kept. Left click and the wheel
+still reach it, and `Ctrl+V` stays its own paste, images included.
 
 ## D15. Window
 
