@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contrastChecks } from './contrast.ts'
+import { contrastChecks, mascotContrastChecks } from './contrast.ts'
 import { themeNames, tokens } from './tokens.ts'
 
 describe('contrastChecks', () => {
@@ -238,5 +238,36 @@ describe('contrastChecks references', () => {
     )
 
     expect([check?.foreground, check?.background]).toEqual(['terminal.brightBlue', 'colors.bg'])
+  })
+})
+
+describe('mascotContrastChecks', () => {
+  it('should pass every pair when checking the mascot art', () => {
+    const checks = mascotContrastChecks(tokens)
+
+    const failures = checks
+      .filter((check) => !check.passes)
+      .map((check) => `${check.name}: ${check.ratio.toFixed(2)}:1, minimum ${check.minimum}:1`)
+
+    expect(failures).toEqual([])
+  })
+
+  it('should check every face and every helmet when checking the mascot art', () => {
+    const names = mascotContrastChecks(tokens).map((check) => check.name)
+
+    expect(names.filter((name) => name.endsWith('on the visor'))).toHaveLength(6)
+    expect(names.filter((name) => name.endsWith('on the dark panel'))).toHaveLength(8)
+    expect(names).toContain('working face behind the glass')
+  })
+
+  it('should report a face too close to the visor when its color is dark', () => {
+    const dim = {
+      ...tokens,
+      mascot: { ...tokens.mascot, face: { ...tokens.mascot.face, done: '#203028' } },
+    }
+
+    const failures = mascotContrastChecks(dim).filter((check) => !check.passes)
+
+    expect(failures.map((check) => check.name)).toContain('mascot.face.done on the visor')
   })
 })
