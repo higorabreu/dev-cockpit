@@ -1,10 +1,40 @@
+/* The project's row: Compose Up and Down sit at its right, shown as on a container's row */
 .ehead {
-  margin-bottom: 4px;
+  position: relative;
+  min-height: 26px;
+  margin: 0 -8px 2px;
+  padding: 0 8px;
   display: flex;
   align-items: center;
   gap: 8px;
+  border-radius: var(--radius-medium);
   color: var(--muted);
   font-size: 12px;
+}
+
+.ehead:hover {
+  background: var(--hover);
+}
+
+.ehead-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ehead-state {
+  min-width: 0;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ehead-state .glyph {
+  width: 12px;
+  height: 12px;
+  color: var(--fg);
 }
 
 .ehead-icon {
@@ -17,6 +47,7 @@
 }
 
 .erow {
+  position: relative;
   margin-inline: -8px;
   padding: 5px 8px;
   display: flex;
@@ -107,6 +138,106 @@
 .glyph-stopped,
 .glyph-paused {
   color: var(--muted);
+}
+
+.erow:focus-visible,
+.ehead:focus-visible,
+.eaction:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: -2px;
+}
+
+/* A failed action says so in words under the name for a few seconds; the detail is in the log */
+.efail {
+  margin: 0;
+  overflow: hidden;
+  color: var(--critical);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+p.efail {
+  margin: -2px 0 4px;
+  white-space: normal;
+}
+
+/* The actions show on hover or keyboard focus over the state text, which hides: nothing moves, as the
+   Sessions section's subagent toggle does. Shown by opacity, not visibility, so a button stays focusable
+   while the focus moves into it. A row with an action running keeps its text instead */
+.eactions {
+  position: absolute;
+  inset-block: 0;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+}
+
+:is(.erow, .ehead):not([data-busy]):is(:hover, :focus-visible, :has(:focus-visible)) .eactions {
+  opacity: 1;
+}
+
+:is(.erow, .ehead):not([data-busy]):has(.eactions):is(:hover, :focus-visible, :has(:focus-visible))
+  :is(.eright, .ehead-state) {
+  visibility: hidden;
+}
+
+.eaction {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--muted);
+}
+
+.eaction:hover {
+  color: var(--fg);
+}
+
+/* Compose Down waits for this answer under the project's row */
+.econfirm {
+  margin: 2px 0 6px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: var(--size-hairline) solid var(--line);
+  border-radius: var(--radius-medium);
+}
+
+.econfirm-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.econfirm-note {
+  display: block;
+  color: var(--muted);
+}
+
+.econfirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.econfirm-actions .vbtn {
+  padding: 2px 10px;
+}
+
+/* The button that removes the containers: the outline and the text in the critical color, in bold */
+.vbtn.edanger {
+  border-color: var(--critical);
+  color: var(--critical);
+  font-weight: 600;
 }
 
 .abody {

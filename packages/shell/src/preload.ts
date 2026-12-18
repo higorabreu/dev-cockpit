@@ -72,6 +72,7 @@ const api: HostApi = {
   },
   environment: {
     inspect: (ptyId) => ipcRenderer.invoke(hostChannels.environmentInspect, ptyId),
+    act: (ptyId, request) => ipcRenderer.invoke(hostChannels.environmentAct, ptyId, request),
   },
   settings: {
     get: () => ipcRenderer.invoke(hostChannels.settingsGet),

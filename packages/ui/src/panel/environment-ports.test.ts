@@ -27,11 +27,20 @@ function draw(...containers: ComposeContainer[]) {
   const opened: string[] = []
   const copied: string[] = []
   const status: ComposeStatus = { kind: 'ok', project: 'backend', containers }
-  const section = createEnvironmentSection({ status: () => status }, createTranslator('en'), {
-    open: (url) => void opened.push(url),
-    copy: (text) => void copied.push(text),
-    menu: (actions, anchor) => void menus.push({ actions, anchor }),
-  })
+  const section = createEnvironmentSection(
+    {
+      status: () => status,
+      act: () => Promise.resolve({ ok: true, value: status }),
+      openMenu: () => undefined,
+      render: () => undefined,
+    },
+    createTranslator('en'),
+    {
+      open: (url) => void opened.push(url),
+      copy: (text) => void copied.push(text),
+      menu: (actions, anchor) => void menus.push({ actions, anchor }),
+    },
+  )
   const body = section.body()
   document.body.replaceChildren(body)
   const ports = (index = 0) => [
