@@ -1,4 +1,5 @@
 import {
+  AGENT_COMMANDS,
   type AgentEvent,
   type AgentProfile,
   absolutePath,
@@ -13,6 +14,7 @@ import {
   defaultSettings,
   duplicateLabel,
   emptyTabs,
+  folderName,
   type HostApi,
   holdsMiddleButton,
   JIRA_CONNECTOR,
@@ -22,12 +24,15 @@ import {
   noSystemFonts,
   notificationText,
   openTab,
+  type PastConversation,
   type ProgramStatus,
   type Project,
+  preferredAgent,
   recentEntries,
   relativePath,
   renameTab,
   reorderTabs,
+  resumeCommand,
   reviewBaseFor,
   reviewBasePatch,
   type SavedTabs,
@@ -55,6 +60,7 @@ import { setTipRegion } from './kit/tooltip.ts'
 import { createEnvironmentSection } from './panel/environment-section.ts'
 import { displayPath } from './panel/format.ts'
 import { createGitSection } from './panel/git-section.ts'
+import { createHistorySection } from './panel/history-section.ts'
 import { createPanel } from './panel/panel.ts'
 import { createSessionsSection } from './panel/sessions-section.ts'
 import { createSplitPreferences } from './panes/split-preferences.ts'
@@ -641,6 +647,59 @@ export async function startApp(
     },
   })
 
+  // The project folder of a tab's folder, asked once per folder, to offer that folder's conversations
+  const historyRoots = new Map<string, Promise<string>>()
+  function historyFolder(): Promise<string | undefined> {
+    const cwd = state.activeId ? watcher.get(state.activeId)?.cwd : undefined
+    if (cwd === undefined) return Promise.resolve(undefined)
+    let root = historyRoots.get(cwd)
+    if (!root) {
+      if (historyRoots.size > 64) historyRoots.clear()
+      root = api.review.root(cwd).then((found) => found ?? cwd)
+      historyRoots.set(cwd, root)
+    }
+    return root
+  }
+
+  // A new tab in the conversation's folder runs the agent's own resume; a folder removed since opens in
+  // the home folder, where the agent still finds the conversation by its id
+  async function resumeConversation(conversation: PastConversation) {
+    const command = resumeCommand(conversation)
+    if (!command) return
+    const [found] = conversation.cwd ? await api.paths.resolve(undefined, [conversation.cwd]) : []
+    const cwd = found?.kind === 'dir' ? found.path : undefined
+    const id = await open(cwd ? { cwd, label: folderName(cwd) } : {})
+    sessions.get(id)?.writeAtPrompt(`${command}\r`)
+  }
+
+  const history = createHistorySection(
+    {
+      list: (query) => api.history.list(query),
+      folder: historyFolder,
+      resume: (conversation) => void resumeConversation(conversation),
+      afterPointer: () => focusActive(),
+      now: () => Date.now(),
+    },
+    i18n,
+  )
+
+  // The agent the user ran last, as their own conversations show, so the menu names no agent of its own
+  async function startAgent() {
+    const session = activeSession()
+    if (!session) return
+    const folder = await historyFolder()
+    const latest = async (within?: string) =>
+      (await api.history.list({ search: '', limit: 1, ...(within ? { within } : {}) })).items[0]
+    const inFolder = folder ? await latest(folder) : undefined
+    const agent = preferredAgent(inFolder, inFolder ? undefined : await latest())
+    session.write(`${AGENT_COMMANDS[agent]}\r`)
+  }
+
+  function openHistory() {
+    panel.reveal('history')
+    history.focusSearch()
+  }
+
   const panel = createPanel({
     elements: {
       dock: elements.dock,
@@ -668,6 +727,7 @@ export async function startApp(
         },
         i18n,
       ),
+      history,
       createGitSection(
         {
           snapshot: () => activeSnapshot,
@@ -708,6 +768,7 @@ export async function startApp(
       ])
       activeSnapshot = snapshot
       if (containers) environment = containers
+      if (expanded.includes('history')) history.wake()
       await watcher.poll()
     },
   })
@@ -1037,6 +1098,7 @@ export async function startApp(
     if (changed.includes('language')) {
       i18n.setLocale(localeFor(next.language, navigator.languages))
       translateStatic(i18n)
+      history.retranslate()
       panel.retranslate()
       search.retranslate()
       fileSearch.retranslate()
@@ -1171,6 +1233,7 @@ export async function startApp(
     toggleTheme,
     openSettings: () => settingsView.open(),
     openViews: () => void viewsView.open(),
+    openHistory,
     searchProjects,
     searchFiles,
     togglePanel,
@@ -1209,8 +1272,8 @@ export async function startApp(
     'tab:review-layout': actions.toggleReviewLayout,
     'tab:clear': actions.clearTerminal,
     'tab:file': actions.toggleFile,
-    'agent:claude': () => activeSession()?.write('claude\r'),
-    'agent:resume': () => activeSession()?.write('claude --resume\r'),
+    'agent:start': () => void startAgent(),
+    'agent:resume': openHistory,
     [CONNECT_ITEM]: () => state.activeId && connectTab(state.activeId),
     'system:full-height': () => api.window.toggleFullHeight(),
     'system:theme': toggleTheme,
@@ -1299,8 +1362,12 @@ export async function startApp(
         label: i18n.t('menu.cat.agent'),
         icon: 'terminal',
         items: [
-          { id: 'agent:claude', label: i18n.t('menu.agent.start') },
-          { id: 'agent:resume', label: i18n.t('menu.agent.resume') },
+          { id: 'agent:start', label: i18n.t('menu.agent.start') },
+          {
+            id: 'agent:resume',
+            label: i18n.t('menu.agent.resume'),
+            shortcut: keymap.label('history'),
+          },
           ...agentConnect.menuItems(i18n.t),
         ],
       },

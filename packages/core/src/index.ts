@@ -1,4 +1,6 @@
 export * from './about/about.ts'
+export * from './agent-history/agent-history.ts'
+export * from './agent-history/conversation-query.ts'
 export * from './attention/agent-signal.ts'
 export * from './attention/connect-hint.ts'
 export * from './attention/duration.ts'

@@ -1,0 +1,79 @@
+/* Past conversations in the side panel (panel/history-section.ts) */
+.hist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hscope {
+  display: flex;
+  gap: 6px;
+}
+
+.hscope .vbtn:disabled {
+  color: var(--muted);
+}
+
+/* No scroll of its own: the panel's list is the one scrollbar, and only the rows in its view exist, each
+   at its own place, reaching the panel's edges like the session rows */
+.hlist[hidden],
+.hstatus[hidden],
+.hmore[hidden] {
+  display: none;
+}
+
+.hspace {
+  position: relative;
+}
+
+.hrow {
+  position: absolute;
+  left: -8px;
+  right: -8px;
+  box-sizing: border-box;
+  height: var(--hist-row);
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  border-radius: var(--radius-medium);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hrow:hover {
+  background: var(--hover);
+}
+
+.hrow:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: -2px;
+}
+
+.hname,
+.hmeta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hname {
+  font-weight: 500;
+}
+
+.hmeta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.hstatus {
+  font-size: 12px;
+}
+
+.hmore {
+  align-self: flex-start;
+}

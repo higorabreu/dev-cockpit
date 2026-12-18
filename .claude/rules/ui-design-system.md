@@ -30,6 +30,8 @@ paths:
   it overflows the strip replaces its right padding and the left one matches it; a list whose rows run edge
   to edge adds `scroll-edges`, which reserves the strip on both sides, and gives that space back from its
   inner padding so the text keeps its place.
+  Never nest a list that scrolls in the same direction inside another (the side panel's sections grow
+  inside the panel's list): two scrollbars side by side are hard to aim at and read as broken (D97).
 - Git and developer terms follow VS Code and the verbs developers already use (pull, push, commit, branch);
   no free translation and no Incoming or Outgoing. Fonts: Inter for text, JetBrains Mono for keys, branches
   and commands. No emoji.

@@ -13,6 +13,7 @@ import type { SavedTabs } from '../tabs/saved-tabs.ts'
 import type { ThemeFile, UserThemes } from '../themes/theme-file.ts'
 import type { UpdateState } from '../updates/updater.ts'
 import type { AgentProfile } from './agent.ts'
+import type { ConversationPage, ConversationQuery } from './agent-history.ts'
 import type { ConnectionFields, ConnectionStatus, DisabledConnector } from './connections.ts'
 import type { DiffOutcome, DiffRequest } from './diff-source.ts'
 import type { ComposeStatus } from './environment.ts'
@@ -174,6 +175,10 @@ export interface HostApi {
     // The agents the cockpit recognizes, with how to connect each one
     profiles(): Promise<readonly AgentProfile[]>
   }
+  // The coding agents' past conversations, read from their transcripts only when asked
+  readonly history: {
+    list(query: ConversationQuery): Promise<ConversationPage>
+  }
   // The files of a tab's folder for the file search, names only, never content
   readonly fileSearch: {
     // Git's view of the folder's repository (its tracked files first), or a bounded walk outside one
@@ -299,6 +304,7 @@ export const hostChannels = {
   fileSearchList: 'file-search:list',
   fileSearchOthers: 'file-search:others',
   fileSearchExpand: 'file-search:expand',
+  historyList: 'history:list',
   projectsList: 'projects:list',
   projectsTouch: 'projects:touch',
   projectsToggleFavorite: 'projects:toggle-favorite',

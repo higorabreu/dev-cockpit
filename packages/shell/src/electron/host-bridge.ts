@@ -1,5 +1,6 @@
 import { isAbsolute } from 'node:path'
 import {
+  type AgentHistory,
   type AgentProfile,
   type Autostart,
   type Clipboard,
@@ -130,6 +131,15 @@ const notesSchema = z.object({
   markdown: z.string().max(MAX_NOTES_LENGTH),
 })
 
+// A page is drawn whole, so a query asks for a bounded number of rows
+const MAX_HISTORY_ROWS = 1000
+const MAX_HISTORY_SEARCH = 200
+const historyQuerySchema = z.object({
+  within: absolutePathSchema.optional(),
+  search: z.string().max(MAX_HISTORY_SEARCH),
+  limit: z.number().int().min(1).max(MAX_HISTORY_ROWS),
+})
+
 // The picker's answer becomes `projects.root`, so it must fit the setting and be an absolute folder
 const chosenRootSchema = pathText(LIMITS.projectsRoot.max).refine((text) => isAbsolute(text))
 
@@ -149,6 +159,7 @@ export interface BridgeOptions {
   readonly ptyHost: PtyHost
   readonly clipboard: Clipboard
   readonly projects: ProjectCatalog
+  readonly history: AgentHistory
   readonly fonts: SystemFonts
   // The tabs of the last run, read on start and written as they change
   readonly savedTabs: {
@@ -407,6 +418,12 @@ export function registerHostBridge(options: BridgeOptions) {
     return session ? options.sessions.snapshot(session.pid) : undefined
   })
   ipcMain.handle(hostChannels.agentProfiles, () => options.agents)
+  ipcMain.handle(hostChannels.historyList, (_event, query: unknown) => {
+    const parsed = historyQuerySchema.safeParse(query)
+    if (parsed.success) return options.history.list(parsed.data)
+    logger.warn('history query refused')
+    return { items: [], more: false }
+  })
   ipcMain.handle(hostChannels.projectsList, () => options.projects.list())
   ipcMain.handle(hostChannels.projectsToggleFavorite, (_event, path: string) =>
     options.projects.toggleFavorite(path),

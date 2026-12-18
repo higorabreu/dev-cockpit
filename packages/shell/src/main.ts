@@ -7,7 +7,7 @@ import { createComposeInspector } from '@dck/adapter-docker-cli'
 import { createGitHubReleaseSource } from '@dck/adapter-github'
 import { createJsoncSettingsText } from '@dck/adapter-jsonc'
 import { createFetchHttpClient } from '@dck/adapter-node-fetch'
-import { createNodeFileStore } from '@dck/adapter-node-fs'
+import { createNodeFileStore, createNodeTranscriptFiles } from '@dck/adapter-node-fs'
 import {
   createGitDiffSource,
   createGitFiles,
@@ -22,6 +22,7 @@ import {
   type ConnectionFields,
   checkProfile,
   connectorCatalog,
+  createAgentHistory,
   createConnections,
   createDockController,
   createFileFinder,
@@ -53,6 +54,7 @@ import {
   session,
   Tray,
 } from 'electron'
+import { transcriptSources } from './agent-history/transcript-sources.ts'
 import { createConnectorConnections } from './connections/connector-connections.ts'
 import { launchDaemon } from './daemon/daemon-launcher.ts'
 import { type DaemonLink, startDaemonLink } from './daemon/daemon-link.ts'
@@ -385,6 +387,10 @@ app.whenReady().then(async () => {
       },
     },
     autostart: platform.autostart,
+    history: createAgentHistory(
+      createNodeTranscriptFiles(),
+      transcriptSources(process.env, homedir()),
+    ),
     projects: createProjectCatalog(
       () => {
         const { projects } = settingsStore.get().settings
