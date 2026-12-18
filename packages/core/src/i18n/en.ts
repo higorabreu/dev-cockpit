@@ -24,7 +24,7 @@ export const en: Record<MessageKey, string> = {
   'history.search': 'Search conversations',
   'history.searchIn': 'Search in {folder}',
   'history.searchAll': 'Search every folder',
-  'history.scope.folder': 'Only this folder',
+  'history.scope.folder': 'In this folder',
   'history.loading': 'Reading conversations…',
   'history.empty': 'No conversation yet',
   'history.emptyFolder': 'No conversation in this folder',
