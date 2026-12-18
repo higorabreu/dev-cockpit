@@ -21,9 +21,9 @@ export const ptBR = {
 
   'history.label': 'Conversas anteriores',
   'history.search': 'Buscar conversas',
-  'history.scope': 'Quais conversas mostrar',
-  'history.scope.folder': 'Nesta pasta',
-  'history.scope.all': 'Todas',
+  'history.searchIn': 'Buscar em {folder}',
+  'history.searchAll': 'Buscar em todas as pastas',
+  'history.scope.folder': 'Só nesta pasta',
   'history.loading': 'Lendo conversas…',
   'history.empty': 'Nenhuma conversa ainda',
   'history.emptyFolder': 'Nenhuma conversa nesta pasta',
