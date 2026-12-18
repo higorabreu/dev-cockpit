@@ -55,7 +55,7 @@ superlogical.com/rex/docs/build/program-status.
 - On restore, a tab with a saved agent opens its shell in the saved folder and at once runs the agent's resume command
   from a per-agent table in the agent profiles (`claude --resume <id>`). If the conversation is gone, the
   agent's own message shows and the shell stays.
-- Codex joins when its hooks are connected (open question 3).
+- Codex joins through its hooks in `~/.codex/hooks.json`, installed only with the user's approval.
 - Not kept: the flags the agent was started with (MCP, `--add-dir`); the user's own command line is not known.
 
 Acceptance criteria:
@@ -65,27 +65,28 @@ Acceptance criteria:
 - [ ] With the setting off, tabs restore exactly as today.
 - [ ] Nothing new is read or written while the cockpit is idle.
 
-## Phase 2: past conversations
+## Phase 2: past conversations (done, D97)
 
-- A port `AgentHistory` in `core/src/ports` and an adapter `packages/adapters/claude-sessions`: reads the head
-  (cwd, branch, first prompt) and the tail (title, last prompt) of each transcript, cached by path, mtime and
-  size, in the daemon and only when the list opens. Codex is a second adapter reading `session_meta`.
-- Evaluate the Agent SDK's `listSessions()` first; take it only if its weight fits the memory budget.
-- Where: a "Past conversations" entry at the foot of the sidebar's sessions section, closed by default. Opening
-  it loads only the most recent conversations (a page of about 20, then "Show more") and a search box; the hold
-  menu's "Resume" (today it types `claude --resume`) and a shortcut open the same list. Virtualized (the
-  1000-item budget).
-- Light by design: a row needs only its title, folder, branch and age, read from the head and tail of each
-  file. Nothing is read while the entry is closed; the transcript itself is read only when a conversation is
-  opened, by the agent.
-- Search runs over the cached titles and first prompts, not inside transcripts.
-- Each row: title, folder, branch, relative time, the agent. A click opens a new tab in the conversation's
-  folder running its resume command; a second action copies the id.
+- [x] A port `AgentHistory` in `core/src/ports` (`TranscriptFiles` lists and slices files) with its logic in
+  `core/src/agent-history`: a Claude Code reader (head and tail) and a Codex reader (`session_meta` and the
+  first request), cached by path, size and time. The adapter is `createNodeTranscriptFiles` in `node-fs`;
+  the shell's main process serves it beside the project catalog, the window being its only client.
+- [x] The Agent SDK's `listSessions()` was left out: it covers Claude Code only and reading two slices per
+  file is all a row needs.
+- [x] Where: a "Past conversations" section of the side panel, closed by default, with a rail button; the
+  hold menu's "Resume conversation" and Ctrl+Shift+H open it with the search focused. A page of 20, then
+  "Show more"; "This folder" (the tab's repository) or "All".
+- [x] No scroll of its own: the panel is the only scrollbar (no nested scrolling in the same direction) and
+  only the rows in its view exist.
+- [x] Search runs over the cached titles, first requests, folders and branches, not inside transcripts.
+- [x] Each row: title, folder, branch, relative time, the agent's command. A click opens a new tab in the
+  conversation's folder and types the resume command once the shell shows its prompt.
+- [ ] A second action that copies the id (left for later).
 
 Acceptance criteria:
-- [ ] The list of 1000 conversations scrolls at 60 fps and opens without reading whole transcripts.
-- [ ] A conversation whose folder no longer exists still opens (the agent finds it by id).
-- [ ] Transcript text never leaves the machine and never goes to a log.
+- [x] The list of 1000 conversations scrolls at 60 fps and opens without reading whole transcripts.
+- [x] A conversation whose folder no longer exists still opens (the agent finds it by id).
+- [x] Transcript text never leaves the machine and never goes to a log.
 
 ## Phase 3: subagents
 
@@ -102,7 +103,8 @@ Acceptance criteria:
 1. On reopen: resume at once, or show the tab with a "Resume conversation" action first? **Answered: at once.**
 2. Past conversations: a picker (like file search) or a section of its own in the sidebar? **Answered: an entry in the sidebar that loads recent conversations on demand, with search; the shortcut opens the same list.**
 3. Codex: offer to install its hooks in `~/.codex/hooks.json`, with approval, as the Claude Code plugin does?
-4. Which phase first?
+   **Answered: yes, Codex comes in now (its history in phase 2, its hooks in phase 1).**
+4. Which phase first? **Answered: past conversations (phase 2).**
 
 ## Decisions to record
 
