@@ -12,6 +12,10 @@ import { attachDrop } from './terminal-drop.ts'
 import { attachLinks, type LinkOptions } from './terminal-links.ts'
 import { attachPaths, type PathLinkOptions } from './terminal-paths.ts'
 
+// The shell's prompt is out once its output pauses this long; a slow start is not waited for past the cap
+const PROMPT_QUIET_MS = 120
+const PROMPT_WAIT_MS = 3000
+
 export interface TerminalSession {
   readonly element: HTMLElement
   readonly ptyId: number
@@ -19,6 +23,9 @@ export interface TerminalSession {
   lastOutputAt(): number
   focus(): void
   write(data: string): void
+  // Writes once the shell has shown its prompt (it wrote and went quiet), or after a few seconds at most:
+  // text typed earlier is echoed twice, once by the terminal and again by the shell
+  writeAtPrompt(data: string): void
   // Types text as a paste; false when it has several lines and the program did not ask for bracketed
   // paste, where each line break would press Enter, so nothing is typed
   paste(text: string): boolean
@@ -153,7 +160,9 @@ export async function createTerminalSession(options: SessionOptions): Promise<Te
   terminal.onKey(() => options.onInput?.())
   terminal.onResize(({ cols, rows }) => api.pty.resize(id, cols, rows))
   let lastOutputAt = Date.now()
+  let heard = false
   const stopData = api.pty.onData(id, (data) => {
+    heard = true
     lastOutputAt = Date.now()
     terminal.write(data)
   })
@@ -199,6 +208,15 @@ export async function createTerminalSession(options: SessionOptions): Promise<Te
     lastOutputAt: () => lastOutputAt,
     focus: () => terminal.focus(),
     write: (data) => api.pty.write(id, data),
+    writeAtPrompt(data) {
+      const started = Date.now()
+      const attempt = () => {
+        const quiet = heard && Date.now() - lastOutputAt >= PROMPT_QUIET_MS
+        if (quiet || Date.now() - started >= PROMPT_WAIT_MS) api.pty.write(id, data)
+        else setTimeout(attempt, PROMPT_QUIET_MS)
+      }
+      attempt()
+    },
     paste(text) {
       if (text.includes('\n') && !terminal.modes.bracketedPasteMode) return false
       terminal.paste(text)

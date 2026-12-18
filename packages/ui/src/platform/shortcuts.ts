@@ -14,6 +14,8 @@ export interface ShortcutActions {
   toggleTheme(): void
   openSettings(): void
   openViews(): void
+  // The past conversations in the side panel, with the search box focused
+  openHistory(): void
   searchProjects(): void
   searchFiles(): void
   togglePanel(): void
@@ -42,6 +44,7 @@ export function bindShortcuts(actions: ShortcutActions, keymap: Keymap): () => v
     projects: actions.searchProjects,
     fileSearch: actions.searchFiles,
     views: actions.openViews,
+    history: actions.openHistory,
     panel: actions.togglePanel,
     fullHeight: actions.toggleFullHeight,
     opacityUp: () => actions.changeOpacity(1),

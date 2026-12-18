@@ -44,9 +44,15 @@ export function matchesConversation(
   return words.every((word) => text.includes(word))
 }
 
+// The program each agent runs as, which is also how a row names it: short, and what the user types
+export const AGENT_COMMANDS: Readonly<Record<ConversationAgent, string>> = {
+  'claude-code': 'claude',
+  codex: 'codex',
+}
+
 const RESUME: Readonly<Record<ConversationAgent, (id: string) => string>> = {
-  'claude-code': (id) => `claude --resume ${id}`,
-  codex: (id) => `codex resume ${id}`,
+  'claude-code': (id) => `${AGENT_COMMANDS['claude-code']} --resume ${id}`,
+  codex: (id) => `${AGENT_COMMANDS.codex} resume ${id}`,
 }
 
 // What to type in a new terminal to go back to the conversation; only an id that is a UUID is ever typed

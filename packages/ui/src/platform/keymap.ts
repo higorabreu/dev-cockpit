@@ -49,6 +49,7 @@ const KEYMAPS: Record<Keyboard, Record<ShortcutId, Chords>> = {
     // Ctrl+P stays with the shell (D13); the Shortcuts page offers it in one click
     fileSearch: [{ ...CS, key: 'o' }],
     views: [{ ...CS, key: 'm' }],
+    history: [{ ...CS, key: 'h' }],
     panel: [{ ...CS, key: 'b' }],
     fullHeight: [{ key: 'F11' }],
     opacityUp: [{ ...CS, key: 'ArrowUp' }],
@@ -91,6 +92,7 @@ const KEYMAPS: Record<Keyboard, Record<ShortcutId, Chords>> = {
     // Quick open as in VS Code; Cmd leaves Ctrl+P to the shell
     fileSearch: [{ ...M, key: 'p' }],
     views: [{ ...MS, key: 'm' }],
+    history: [{ ...MS, key: 'h' }],
     panel: [{ ...MS, key: 'b' }],
     // F11 shows the desktop on a Mac; Ctrl+Cmd+F is its full screen key
     fullHeight: [{ ctrl: true, meta: true, key: 'f' }],

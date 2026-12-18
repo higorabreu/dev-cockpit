@@ -20,6 +20,17 @@ export const en: Record<MessageKey, string> = {
   'sessions.connect.action': 'Connect',
   'sessions.connect.dismiss': 'Not now',
 
+  'history.label': 'Past conversations',
+  'history.search': 'Search conversations',
+  'history.scope': 'Which conversations to show',
+  'history.scope.folder': 'This folder',
+  'history.scope.all': 'All',
+  'history.loading': 'Reading conversations…',
+  'history.empty': 'No conversation yet',
+  'history.emptyFolder': 'No conversation in this folder',
+  'history.noMatch': 'No conversation found',
+  'history.more': 'Show more',
+
   'git.label': 'Git',
   'git.staged': 'Staged Changes',
   'git.changes': 'Changes',

@@ -19,6 +19,17 @@ export const ptBR = {
   'sessions.connect.action': 'Conectar',
   'sessions.connect.dismiss': 'Agora não',
 
+  'history.label': 'Conversas anteriores',
+  'history.search': 'Buscar conversas',
+  'history.scope': 'Quais conversas mostrar',
+  'history.scope.folder': 'Nesta pasta',
+  'history.scope.all': 'Todas',
+  'history.loading': 'Lendo conversas…',
+  'history.empty': 'Nenhuma conversa ainda',
+  'history.emptyFolder': 'Nenhuma conversa nesta pasta',
+  'history.noMatch': 'Nenhuma conversa encontrada',
+  'history.more': 'Mostrar mais',
+
   'git.label': 'Git',
   'git.staged': 'Alterações preparadas',
   'git.changes': 'Alterações',

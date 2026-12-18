@@ -45,7 +45,10 @@ const GROUPS: ReadonlyArray<readonly [MessageKey, readonly ShortcutId[]]> = [
   ['menu.cat.tabs', ['newTab', 'closeTab', 'renameTab', 'nextTab', 'previousTab', 'clearTerminal']],
   ['settings.group.review', ['review', 'reviewLayout', 'reviewSend']],
   ['settings.group.files', ['toggleFile', 'filePreview']],
-  ['settings.group.window', ['projects', 'fileSearch', 'views', 'panel', 'settings', 'fullHeight']],
+  [
+    'settings.group.window',
+    ['projects', 'fileSearch', 'views', 'history', 'panel', 'settings', 'fullHeight'],
+  ],
   [
     'settings.group.appearance',
     ['theme', 'opacityUp', 'opacityDown', 'fontBigger', 'fontSmaller', 'fontReset'],
@@ -67,6 +70,7 @@ const ACTION_LABELS: Readonly<Record<ShortcutId, MessageKey>> = {
   projects: 'projects.search',
   fileSearch: 'fileSearch.search',
   views: 'views.open',
+  history: 'history.label',
   panel: 'menu.system.panel',
   settings: 'settings.ref.settings',
   theme: 'menu.system.theme',
