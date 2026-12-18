@@ -114,7 +114,7 @@ describe('history section', () => {
     const input = body.querySelector<HTMLInputElement>('.hsearch')
     expect(toggle?.hidden).toBe(false)
     expect(toggle?.getAttribute('aria-pressed')).toBe('true')
-    expect(toggle?.getAttribute('aria-label')).toBe('Only this folder')
+    expect(toggle?.getAttribute('aria-label')).toBe('In this folder')
     expect(input?.placeholder).toBe('Search in acme')
     expect(input?.getAttribute('aria-label')).toBe('Search in acme')
   })
@@ -161,7 +161,7 @@ describe('history section', () => {
     await vi.waitFor(() =>
       expect(body.querySelector<HTMLInputElement>('.hsearch')?.placeholder).toBe('Buscar em acme'),
     )
-    expect(body.querySelector('.hscope')?.getAttribute('data-tip')).toBe('Só nesta pasta')
+    expect(body.querySelector('.hscope')?.getAttribute('data-tip')).toBe('Nesta pasta')
   })
 
   it('should ask for the next page when Show more is clicked', async () => {

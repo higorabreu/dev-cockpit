@@ -79,6 +79,8 @@ docs/               architecture, decisions, roadmap        plans/   active plan
   `core/src/i18n/pt-BR.ts`. A test keeps comments in English. No em dashes in text.
 - Interface text goes through the translator (`i18n/en.ts` and `i18n/pt-BR.ts`, same keys and parameters in
   both, tested); never a literal string in a component. Error messages are catalog entries `error.<code>`.
+- Interface text is formal and neutral in both languages, never colloquial ("Nesta pasta", not "Só nesta
+  pasta"), and names no specific agent (it says "agent"; tested).
 
 ## Tests
 

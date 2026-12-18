@@ -23,7 +23,7 @@ export const ptBR = {
   'history.search': 'Buscar conversas',
   'history.searchIn': 'Buscar em {folder}',
   'history.searchAll': 'Buscar em todas as pastas',
-  'history.scope.folder': 'Só nesta pasta',
+  'history.scope.folder': 'Nesta pasta',
   'history.loading': 'Lendo conversas…',
   'history.empty': 'Nenhuma conversa ainda',
   'history.emptyFolder': 'Nenhuma conversa nesta pasta',
