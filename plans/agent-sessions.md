@@ -52,7 +52,7 @@ superlogical.com/rex/docs/build/program-status.
   keep working as today.
 - The window keeps the latest `{ agent, sessionId }` per tab and saves it in `SavedTab.agent`. `SessionEnd`
   with `prompt_input_exit`, `clear` or `logout` while the cockpit runs forgets it: the user ended it.
-- On restore, a tab with a saved agent opens its shell in the saved folder and runs the agent's resume command
+- On restore, a tab with a saved agent opens its shell in the saved folder and at once runs the agent's resume command
   from a per-agent table in the agent profiles (`claude --resume <id>`). If the conversation is gone, the
   agent's own message shows and the shell stays.
 - Codex joins when its hooks are connected (open question 3).
@@ -93,7 +93,7 @@ Acceptance criteria:
 
 ## Open questions for the user
 
-1. On reopen: resume at once, or show the tab with a "Resume conversation" action first?
+1. On reopen: resume at once, or show the tab with a "Resume conversation" action first? **Answered: at once.**
 2. Past conversations: a picker (like file search) or a section of its own in the sidebar?
 3. Codex: offer to install its hooks in `~/.codex/hooks.json`, with approval, as the Claude Code plugin does?
 4. Which phase first?
