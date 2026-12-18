@@ -408,7 +408,11 @@ export const ptBR = {
   'settings.alwaysOnTop.hint':
     'Desligado, a janela clicada vem para a frente; o F12 traz o dck de volta.',
   'settings.restoreTabs': 'Reabrir as abas ao iniciar',
-  'settings.restoreTabs.hint': 'Cada aba volta na sua pasta, sem os programas em execução.',
+  'settings.restoreTabs.hint':
+    'Cada aba volta na sua pasta; dos programas, só a conversa do agente volta (abaixo).',
+  'settings.resumeAgents': 'Retomar as conversas dos agentes',
+  'settings.resumeAgents.hint':
+    'A aba que tinha o Claude Code aberto volta na mesma conversa. Uma conversa que você encerrou não volta.',
   'settings.group.shortcuts': 'Atalhos',
   'settings.toggleWindow': 'Abrir e fechar a janela',
   'settings.toggleWindow.hint': 'Funciona em qualquer programa.',

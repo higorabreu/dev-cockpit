@@ -1,3 +1,4 @@
+import type { ConversationAgent } from '../ports/agent-history.ts'
 import type { HelmetColor } from './helmet.ts'
 import type { TabsState } from './tabs.ts'
 
@@ -13,6 +14,13 @@ export interface SavedTab {
   // The files the tab opened last, newest first (paths only, at most MAX_RECENT_FILES)
   readonly recent?: readonly string[]
   readonly helmet?: HelmetColor
+  // The agent conversation the tab had open, resumed when it reopens
+  readonly conversation?: SavedConversation
+}
+
+export interface SavedConversation {
+  readonly agent: ConversationAgent
+  readonly id: string
 }
 
 export interface SavedTabs {
@@ -27,13 +35,14 @@ export interface TabFacts {
   readonly project?: string
   readonly file?: string
   readonly recent?: readonly string[]
+  readonly conversation?: SavedConversation
   // It opened with a name of its own (a project's), not the counter's, which the next run gives again
   readonly named: boolean
 }
 
 export function tabsToSave(state: TabsState, facts: (id: string) => TabFacts): SavedTabs {
   const tabs = state.tabs.map((tab): SavedTab => {
-    const { cwd, project, file, recent, named } = facts(tab.id)
+    const { cwd, project, file, recent, conversation, named } = facts(tab.id)
     const automatic = tab.autoLabel ?? tab.label
     return {
       ...(cwd ? { cwd } : {}),
@@ -43,6 +52,7 @@ export function tabsToSave(state: TabsState, facts: (id: string) => TabFacts): S
       ...(file ? { file } : {}),
       ...(recent && recent.length > 0 ? { recent } : {}),
       ...(tab.helmet ? { helmet: tab.helmet } : {}),
+      ...(conversation ? { conversation } : {}),
     }
   })
   return {

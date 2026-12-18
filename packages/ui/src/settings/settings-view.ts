@@ -981,6 +981,12 @@ export function createSettingsView(
             checkbox('window.restoreTabs'),
             t('settings.restoreTabs.hint'),
           ),
+          row(
+            'window.resumeAgents',
+            t('settings.resumeAgents'),
+            checkbox('window.resumeAgents'),
+            t('settings.resumeAgents.hint'),
+          ),
         ),
       ],
       appearance: [

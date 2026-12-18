@@ -5,15 +5,22 @@ import {
   type Result,
   type Transport,
 } from '@dck/core'
+import { hookFacts } from './hook-input.ts'
 
 export interface SignalDeps {
   readonly endpoint: string
   readonly env: Readonly<Record<string, string | undefined>>
   connect(endpoint: string): Promise<Result<Transport, ErrorBody>>
   readonly timeoutMs?: number
+  // The hook's event on stdin, absent when the command runs by hand
+  readInput?(): Promise<string | undefined>
 }
 
 const DEFAULT_TIMEOUT_MS = 1000
+
+// The reasons Claude Code gives when the user ends a conversation; any other end (the terminal closed, the
+// cockpit quit) keeps it for the next start
+const USER_ENDED = new Set(['clear', 'logout', 'prompt_input_exit'])
 
 // An agent's hooks run this on every event: it never fails, prints nothing and gives up quickly
 export async function signalAgent(args: readonly string[], deps: SignalDeps): Promise<void> {
@@ -24,6 +31,12 @@ export async function signalAgent(args: readonly string[], deps: SignalDeps): Pr
   })
   // Outside a cockpit terminal or with an unknown state there is no tab to tell
   if (!parsed.success || args.length !== 1) return
+  const facts = hookFacts(await deps.readInput?.())
+  const closed = parsed.data.state === 'ended' && USER_ENDED.has(facts.reason ?? '')
+  const known = { ...parsed.data, ...(closed ? { closed } : {}) }
+  // An id that is not a UUID is dropped, not the state
+  const withSession = agentSignalSchema.safeParse({ ...known, session: facts.session })
+  const signal = withSession.success ? withSession.data : known
   const connected = await deps.connect(deps.endpoint)
   // Without a daemon the cockpit is closed: the normal case, not an error
   if (!connected.ok) return
@@ -31,7 +44,7 @@ export async function signalAgent(args: readonly string[], deps: SignalDeps): Pr
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     await Promise.race([
-      client.request('agent.signal', parsed.data),
+      client.request('agent.signal', signal),
       new Promise((resolve) => {
         timer = setTimeout(resolve, deps.timeoutMs ?? DEFAULT_TIMEOUT_MS)
       }),

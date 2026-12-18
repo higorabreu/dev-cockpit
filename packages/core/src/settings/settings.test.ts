@@ -38,7 +38,13 @@ describe('parseSettings', () => {
         cursorBlink: true,
         macOptionAsMeta: 'left',
       },
-      window: { heightRatio: 0.5, panelOnFullHeight: true, alwaysOnTop: true, restoreTabs: true },
+      window: {
+        heightRatio: 0.5,
+        panelOnFullHeight: true,
+        alwaysOnTop: true,
+        restoreTabs: true,
+        resumeAgents: true,
+      },
       shortcuts: { toggleWindow: 'F12', holdTrigger: null, keys: {} },
       projects: { root: null, depth: 2 },
       connections: {},
@@ -325,6 +331,7 @@ describe('mergeSettings', () => {
       panelOnFullHeight: true,
       alwaysOnTop: true,
       restoreTabs: true,
+      resumeAgents: true,
     })
     expect(merged.theme).toBe('dark')
   })

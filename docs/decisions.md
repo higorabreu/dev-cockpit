@@ -2266,3 +2266,19 @@ channel are gone; a silent agent shows as running without signals.
 conectar sozinho"): an invitation the user has to accept left most tabs without marks.
 **How to revert:** drop `shell/src/agents/agent-environment.ts`, its call in the PTY spawn, the setting and
 the plugin copy in `scripts/build.mjs`, and bring back D39's hint and profile texts.
+
+## D100. A tab that had an agent conversation reopens on it
+
+**Decision:** Claude Code's hooks already run `dck agent signal`; the CLI now reads the hook's JSON from stdin
+(bounded) and sends the conversation id (a UUID, else dropped) and whether the user ended it. The window
+keeps the latest id per tab, saves it in `open-tabs.json` as `conversation`, and on start types the agent's
+own resume command (`claude --resume <id>`) at the tab's first prompt. A conversation ended by the user
+(`/exit`, `/clear`, logout) is forgotten; one cut by the terminal closing or the cockpit quitting comes
+back. The id is saved again only when the resumed agent reports it, so a lost conversation is tried once.
+`window.resumeAgents` (default on) turns it off. Codex is left out until its hooks can be installed with
+the user's approval; the cockpit still writes nothing to `~/.codex`.
+**Reason:** asked by the maintainer ("era para estar abrindo o agente depois de reiniciar o dck") and
+answered "at once" in `plans/agent-sessions.md`; `--continue` was left out because two tabs in one folder
+would reopen the same conversation.
+**How to revert:** drop `conversation` from `SavedTab`, the setting, `conversationAfter` and the stdin
+read in `cli/src/hook-input.ts`; the signal schema's two optional fields can stay.

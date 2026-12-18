@@ -156,6 +156,8 @@ export const settingsSchema = z.preprocess(
       alwaysOnTop: z.boolean().catch(true),
       // The tabs of the last run open again on start, each in its folder and with its name
       restoreTabs: z.boolean().catch(true),
+      // A reopened tab that had an agent conversation resumes it at once
+      resumeAgents: z.boolean().catch(true),
     }),
     shortcuts: section({
       toggleWindow: z.string().trim().min(1).max(64).catch('F12'),

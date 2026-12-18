@@ -2,6 +2,7 @@ import { connectTo, defaultConfigDir, defaultEndpoint } from '@dck/adapter-node-
 import { silentLogger } from '@dck/core'
 import { signalAgent } from './agent-signal.ts'
 import { isDaemonCommand, runDaemonCommand } from './daemon-command.ts'
+import { readHookInput } from './hook-input.ts'
 
 const endpoint = process.env.DCK_ENDPOINT ?? defaultEndpoint()
 const configDir = process.env.DCK_CONFIG_DIR ?? defaultConfigDir()
@@ -23,7 +24,11 @@ if (isDaemonCommand(command)) {
     translate: async () => (await import('./full-cli.ts')).translatorForUser(configDir),
   })
 } else if (command === 'agent' && args[1] === 'signal') {
-  await signalAgent(args.slice(2), { ...io, env: process.env })
+  await signalAgent(args.slice(2), {
+    ...io,
+    env: process.env,
+    readInput: () => readHookInput(process.stdin),
+  })
 } else if (command === 'daemon') {
   await (await import('./daemon-process.ts')).runDaemonProcess(endpoint)
 } else {

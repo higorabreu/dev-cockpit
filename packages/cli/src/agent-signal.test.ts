@@ -8,6 +8,8 @@ import { startDaemon } from '@dck/daemon'
 import { afterEach, describe, expect, it } from 'vitest'
 import { EXIT, runCli } from './cli.ts'
 
+const SESSION = '3f2a9c1e-7b4d-4e8a-9c2f-1a2b3c4d5e6f'
+
 const cleanups: Array<() => Promise<void>> = []
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup()
@@ -35,12 +37,22 @@ async function subscriber(endpoint: string) {
   return received
 }
 
-async function signal(args: string[], endpoint: string, env: Record<string, string>) {
+async function signal(
+  args: string[],
+  endpoint: string,
+  env: Record<string, string>,
+  input?: object | string,
+) {
   const out: string[] = []
   const err: string[] = []
   const code = await runCli(['agent', 'signal', ...args], {
     endpoint,
     env,
+    ...(input === undefined
+      ? {}
+      : {
+          readInput: async () => (typeof input === 'string' ? input : JSON.stringify(input)),
+        }),
     connect: (target) => connectTo(target, silentLogger),
     out: (text) => out.push(text),
     err: (text) => err.push(text),
@@ -58,6 +70,59 @@ describe('dck agent signal', () => {
 
     expect(result).toEqual({ code: EXIT.ok, printed: [] })
     expect(received).toEqual([{ ptyId: 4, state: 'needs-you' }])
+  })
+
+  it('should send the conversation id when the hook event carries one', async () => {
+    const endpoint = await bootDaemon()
+    const received = await subscriber(endpoint)
+
+    await signal(
+      ['your-turn'],
+      endpoint,
+      { DCK_PTY_ID: '2' },
+      { session_id: SESSION, cwd: '/home/ana' },
+    )
+
+    expect(received).toEqual([{ ptyId: 2, state: 'your-turn', session: SESSION }])
+  })
+
+  it('should mark the conversation closed when the user ended it', async () => {
+    const endpoint = await bootDaemon()
+    const received = await subscriber(endpoint)
+
+    for (const reason of ['prompt_input_exit', 'clear', 'logout'])
+      await signal(['ended'], endpoint, { DCK_PTY_ID: '2' }, { session_id: SESSION, reason })
+
+    expect(received).toEqual(
+      Array.from({ length: 3 }, () => ({
+        ptyId: 2,
+        state: 'ended',
+        session: SESSION,
+        closed: true,
+      })),
+    )
+  })
+
+  it('should keep the conversation when it ended for any other reason', async () => {
+    const endpoint = await bootDaemon()
+    const received = await subscriber(endpoint)
+
+    await signal(['ended'], endpoint, { DCK_PTY_ID: '2' }, { session_id: SESSION, reason: 'other' })
+
+    expect(received).toEqual([{ ptyId: 2, state: 'ended', session: SESSION }])
+  })
+
+  it('should send the state alone when the event is not JSON or its id is not a UUID', async () => {
+    const endpoint = await bootDaemon()
+    const received = await subscriber(endpoint)
+
+    await signal(['working'], endpoint, { DCK_PTY_ID: '2' }, 'not json')
+    await signal(['working'], endpoint, { DCK_PTY_ID: '2' }, { session_id: 'x; rm -rf /home/ana' })
+
+    expect(received).toEqual([
+      { ptyId: 2, state: 'working' },
+      { ptyId: 2, state: 'working' },
+    ])
   })
 
   it('should exit successfully and print nothing when it runs outside a cockpit terminal', async () => {

@@ -384,6 +384,7 @@ describe('settings view pages', () => {
       'window.panelOnFullHeight',
       'window.alwaysOnTop',
       'window.restoreTabs',
+      'window.resumeAgents',
     ])
     view.close()
   })
