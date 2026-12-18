@@ -124,7 +124,6 @@ const api: HostApi = {
   },
   agent: {
     onSignal: (listener) => subscribe<[AgentSignal]>(hostChannels.agentSignal, listener),
-    profiles: () => ipcRenderer.invoke(hostChannels.agentProfiles),
   },
   history: {
     list: (query) => ipcRenderer.invoke(hostChannels.historyList, query),

@@ -48,6 +48,7 @@ const disk = new Map<string, DiskEntry>([
 ])
 
 function setup(picked: string | undefined = undefined) {
+  const agentEnv: { current: Record<string, string> } = { current: {} }
   const handlers = new Map<string, (...args: never[]) => unknown>()
   const ipcMain: IpcMainApi = {
     handle: (channel, listener) => void handlers.set(channel, listener),
@@ -100,7 +101,7 @@ function setup(picked: string | undefined = undefined) {
         activity: 'idle' as const,
       }),
     },
-    agents: [{ id: 'acme', name: 'Acme Agent', processes: ['acme'] }],
+    agentEnvironment: () => agentEnv.current,
     environment: {
       status: async (pid: number) => ({ kind: 'ok' as const, project: `p${pid}`, containers: [] }),
     },
@@ -258,6 +259,7 @@ function setup(picked: string | undefined = undefined) {
     (handlers.get(channel) as (...a: unknown[]) => unknown)({}, ...args)
   return {
     ptyHost,
+    agentEnv,
     clipboard,
     sent,
     settingsFileOpens: () => settingsFileOpens,
@@ -484,14 +486,6 @@ describe('registerHostBridge clipboard and window', () => {
     })
   })
 
-  it('should list the known agents when the interface asks for them', async () => {
-    const { call } = setup()
-
-    expect(await call(hostChannels.agentProfiles)).toEqual([
-      { id: 'acme', name: 'Acme Agent', processes: ['acme'] },
-    ])
-  })
-
   it('should return nothing when the session does not exist', async () => {
     const { call } = setup()
 
@@ -571,6 +565,22 @@ describe('registerHostBridge clipboard and window', () => {
 
     expect(ptyHost.sessions[0]?.env.DCK_PTY_ID).toBe(String(first))
     expect(ptyHost.sessions[1]?.env.DCK_PTY_ID).toBe(String(second))
+  })
+
+  it("should give a new terminal the agents' variables as they are when it is created", async () => {
+    // Arrange
+    const { call, ptyHost, agentEnv } = setup()
+    agentEnv.current = { CLAUDE_CODE_PLUGIN_DIRS: '/opt/dck/claude-code', DCK_PTY_ID: '999' }
+    await call(hostChannels.ptyCreate, { cols: 80, rows: 24 })
+
+    // Act
+    agentEnv.current = {}
+    const second = await call(hostChannels.ptyCreate, { cols: 80, rows: 24 })
+
+    // Assert
+    expect(ptyHost.sessions[0]?.env.CLAUDE_CODE_PLUGIN_DIRS).toBe('/opt/dck/claude-code')
+    expect(ptyHost.sessions[0]?.env.DCK_PTY_ID).not.toBe('999')
+    expect(ptyHost.sessions[1]?.env).toEqual({ DCK_PTY_ID: String(second) })
   })
 
   it('should return the new favorite state when the interface toggles a project', async () => {

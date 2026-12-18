@@ -1,4 +1,6 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
@@ -15,8 +17,7 @@ function filesUnder(directory: string): string[] {
   })
 }
 
-const signalCommand =
-  /^\[ -n "\$DCK_PTY_ID" \] && command -v dck >\/dev\/null 2>&1 && dck agent signal ([a-z-]+) \|\| true$/
+const signalCommand = /^sh "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/signal" ([a-z-]+)$/
 
 const hooksFileSchema = z.strictObject({
   hooks: z.record(
@@ -92,9 +93,73 @@ describe('Claude Code plugin', () => {
     expect(plugin.name).toBe('dck')
   })
 
-  it('should hold only the manifest and the hooks when listing the plugin files', () => {
+  it('should hold only the manifest, the hooks and the signal script when listing the plugin files', () => {
     const files = filesUnder(pluginRoot).map((path) => path.split(/[\\/]/).join('/'))
 
-    expect(files.sort()).toEqual(['.claude-plugin/plugin.json', 'hooks/hooks.json'])
+    expect(files.sort()).toEqual(['.claude-plugin/plugin.json', 'bin/signal', 'hooks/hooks.json'])
+  })
+})
+
+describe('Claude Code plugin, signal script', () => {
+  // A stand-in for the cockpit's CLI that writes down how it was called
+  function fakeCli() {
+    const folder = mkdtempSync(join(tmpdir(), 'dck-signal-'))
+    const log = join(folder, 'calls')
+    const cli = join(folder, 'cli')
+    writeFileSync(cli, `#!/bin/sh\necho "$ELECTRON_RUN_AS_NODE $*" >> "${log}"\n`)
+    chmodSync(cli, 0o755)
+    const calls = () => {
+      try {
+        return readFileSync(log, 'utf8').trimEnd().split('\n')
+      } catch {
+        // No file: the CLI was never called
+        return []
+      }
+    }
+    return { cli, calls }
+  }
+
+  const signal = (state: string, env: Record<string, string>) =>
+    execFileSync('sh', [join(pluginRoot, 'bin', 'signal'), state], {
+      env: { PATH: '/usr/bin:/bin', ...env },
+      encoding: 'utf8',
+    })
+
+  it("should run the cockpit's own CLI with the state when inside a cockpit terminal", () => {
+    // Arrange
+    const { cli, calls } = fakeCli()
+
+    // Act
+    const output = signal('needs-you', { DCK_PTY_ID: '3', DCK_NODE: cli, DCK_CLI: '/opt/dck.mjs' })
+
+    // Assert
+    expect(output).toBe('')
+    expect(calls()).toEqual(['1 /opt/dck.mjs agent signal needs-you'])
+  })
+
+  it('should do nothing when the terminal is not a cockpit terminal', () => {
+    // Arrange
+    const { cli, calls } = fakeCli()
+
+    // Act
+    const output = signal('working', { DCK_NODE: cli, DCK_CLI: '/opt/dck.mjs' })
+
+    // Assert
+    expect(output).toBe('')
+    expect(calls()).toEqual([])
+  })
+
+  it('should use dck on PATH when the terminal does not name the CLI', () => {
+    // Arrange
+    const { cli, calls } = fakeCli()
+    const bin = mkdtempSync(join(tmpdir(), 'dck-bin-'))
+    writeFileSync(join(bin, 'dck'), `#!/bin/sh\nexec "${cli}" "$@"\n`)
+    chmodSync(join(bin, 'dck'), 0o755)
+
+    // Act
+    signal('your-turn', { DCK_PTY_ID: '3', PATH: `${bin}:/usr/bin:/bin` })
+
+    // Assert
+    expect(calls()).toEqual([' agent signal your-turn'])
   })
 })

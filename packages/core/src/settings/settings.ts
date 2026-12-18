@@ -177,8 +177,8 @@ export const settingsSchema = z.preprocess(
         30,
         true,
       ),
-      // "Not now" on the Sessions hint turns it off; the System page turns it back on
-      agentConnectHint: z.boolean().catch(true),
+      // Claude Code in a cockpit terminal loads the dck plugin, read from the app's own folder (D99)
+      agentConnect: z.boolean().catch(true),
       // Off until the user opts in: the cockpit never contacts GitHub by itself (D71)
       updates: z.enum(UPDATE_MODES).catch('off'),
     }),

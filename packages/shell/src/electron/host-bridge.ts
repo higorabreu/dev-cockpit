@@ -1,7 +1,6 @@
 import { isAbsolute } from 'node:path'
 import {
   type AgentHistory,
-  type AgentProfile,
   type Autostart,
   type Clipboard,
   type ComposeStatus,
@@ -200,7 +199,8 @@ export interface BridgeOptions {
     activity(pid: number): Promise<SessionActivityInfo | undefined>
     snapshot(pid: number): Promise<SessionSnapshot | undefined>
   }
-  readonly agents: readonly AgentProfile[]
+  // What a new terminal adds to its environment so agents report to their tab (D99), read at each spawn
+  agentEnvironment(): Record<string, string>
   readonly shell: Pick<PtyOptions, 'file' | 'args'>
   readonly home: string
   readonly logger: Logger
@@ -232,7 +232,7 @@ export function registerHostBridge(options: BridgeOptions) {
       args: options.shell.args,
       cwd,
       // Anything running in this terminal, like an agent's hooks, knows which tab it belongs to
-      env: { DCK_PTY_ID: String(id) },
+      env: { ...options.agentEnvironment(), DCK_PTY_ID: String(id) },
       cols: create.cols,
       rows: create.rows,
     })
@@ -425,7 +425,6 @@ export function registerHostBridge(options: BridgeOptions) {
     const session = sessions.get(id)
     return session ? options.sessions.snapshot(session.pid) : undefined
   })
-  ipcMain.handle(hostChannels.agentProfiles, () => options.agents)
   ipcMain.handle(hostChannels.historyList, (_event, query: unknown) => {
     const parsed = historyQuerySchema.safeParse(query)
     if (parsed.success) return options.history.list(parsed.data)

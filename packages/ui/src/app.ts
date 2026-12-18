@@ -1,7 +1,6 @@
 import {
   AGENT_COMMANDS,
   type AgentEvent,
-  type AgentProfile,
   absolutePath,
   activateTab,
   activateTabAt,
@@ -9,7 +8,6 @@ import {
   closeOtherTabs,
   closeTab,
   createAttentionTracker,
-  createConnectHint,
   createLiveTranslator,
   defaultSettings,
   duplicateLabel,
@@ -54,7 +52,6 @@ import {
   wornHelmets,
 } from '@dck/core'
 import { tokens } from '@dck/design'
-import { CONNECT_ITEM, createAgentConnect } from './agents/agent-connect.ts'
 import { createFileRanker, startRankWorker } from './file-search/file-ranker.ts'
 import { createFileSearch } from './file-search/file-search.ts'
 import { fileMenu } from './files/file-menu.ts'
@@ -532,29 +529,6 @@ export async function startApp(
     notifyAfterMs: () => settings.current().system.notifyAfterSeconds * 1000,
   })
 
-  const connectHint = createConnectHint({
-    clock: { now: () => Date.now() },
-    enabled: () => settings.current().system.agentConnectHint,
-  })
-  let agentProfiles: readonly AgentProfile[] = []
-  void api.agent.profiles().then((profiles) => {
-    agentProfiles = profiles
-  })
-  const agentConnect = createAgentConnect({
-    profiles: () => agentProfiles,
-    info: (tabId) => watcher.get(tabId),
-    write: (tabId, text) => sessions.get(tabId)?.write(text),
-  })
-
-  // The command lands in the tab on screen, with the focus, so the user reads it and presses Enter
-  function connectTab(tabId: string) {
-    if (!agentConnect.connect(tabId)) return
-    connectHint.handled(tabId)
-    update(activateTab(state, tabId))
-    tabViews.get(tabId)?.focus(tabId)
-    panel.render()
-  }
-
   // Seen means the active tab in a focused window; otherwise the notice stays pending
   const isSeen = (tabId: string) => tabId === state.activeId && document.hasFocus()
 
@@ -621,7 +595,6 @@ export async function startApp(
 
   // An agent's state reaches its tab from `dck agent signal` or from its own terminal (OSC 7501)
   function applyAgentStatus(tabId: string, status: ProgramStatus) {
-    connectHint.signal(tabId)
     if (status === 'idle') {
       attention.rest(tabId)
     } else {
@@ -652,7 +625,6 @@ export async function startApp(
       for (const tab of state.tabs) {
         const info = watcher.get(tab.id)
         if (!info) continue
-        connectHint.update(tab.id, info.activity === 'agent' ? info.agent : undefined)
         const finished = attention.update(tab.id, info, isSeen(tab.id))
         if (finished) void announce({ kind: 'finished', ...finished })
       }
@@ -752,12 +724,6 @@ export async function startApp(
           needsYou: (id) => attention.attention(id) === 'needs-you',
           finishedCount: () => attention.unseenIds().length,
           select: (id) => update(activateTab(state, id)),
-          connectHint: (id) => connectHint.shown(id),
-          connect: connectTab,
-          dismissConnect() {
-            void settings.update({ system: { agentConnectHint: false } })
-            focusActive()
-          },
         },
         i18n,
       ),
@@ -917,7 +883,6 @@ export async function startApp(
     tabViews.get(id)?.dispose()
     tabViews.delete(id)
     attention.forget(id)
-    connectHint.forget(id)
     for (const [path, tabId] of projectTabs) if (tabId === id) projectTabs.delete(path)
     namedTabs.delete(id)
     fileTabs.forget(id)
@@ -1158,7 +1123,6 @@ export async function startApp(
     if (changed.includes('opacity')) applyOpacity(next.opacity)
     // The keymap reads the keys by itself; what drew a key's label draws it again
     if (changed.some((key) => key.startsWith('shortcuts.keys'))) reviews.keysChanged()
-    if (changed.includes('system.agentConnectHint')) panel.render()
     // A connector was enabled or disabled: its tabs and the Work dot follow
     if (changed.includes('extensions.disabled')) void viewsView.warm()
     if (changed.includes('fontSize')) {
@@ -1316,7 +1280,6 @@ export async function startApp(
     'tab:file': actions.toggleFile,
     'agent:start': () => void startAgent(),
     'agent:resume': openHistory,
-    [CONNECT_ITEM]: () => state.activeId && connectTab(state.activeId),
     'system:full-height': () => api.window.toggleFullHeight(),
     'system:theme': toggleTheme,
     'system:settings': () => settingsView.open(),
@@ -1410,7 +1373,6 @@ export async function startApp(
             label: i18n.t('menu.agent.resume'),
             shortcut: keymap.label('history'),
           },
-          ...agentConnect.menuItems(i18n.t),
         ],
       },
       {

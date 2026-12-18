@@ -12,7 +12,6 @@ import type { SettingsFileLocation, SettingsFileState } from '../settings/settin
 import type { SavedTabs } from '../tabs/saved-tabs.ts'
 import type { ThemeFile, UserThemes } from '../themes/theme-file.ts'
 import type { UpdateState } from '../updates/updater.ts'
-import type { AgentProfile } from './agent.ts'
 import type { ConversationPage, ConversationQuery } from './agent-history.ts'
 import type { ConnectionFields, ConnectionStatus, DisabledConnector } from './connections.ts'
 import type { DiffOutcome, DiffRequest } from './diff-source.ts'
@@ -172,8 +171,6 @@ export interface HostApi {
   readonly agent: {
     // A coding agent in one of the terminals said what it is doing
     onSignal(listener: (signal: AgentSignal) => void): Unsubscribe
-    // The agents the cockpit recognizes, with how to connect each one
-    profiles(): Promise<readonly AgentProfile[]>
   }
   // The coding agents' past conversations, read from their transcripts only when asked
   readonly history: {
@@ -300,7 +297,6 @@ export const hostChannels = {
   sessionActivity: 'session:activity',
   sessionInspect: 'session:inspect',
   agentSignal: 'agent:signal',
-  agentProfiles: 'agent:profiles',
   fileSearchList: 'file-search:list',
   fileSearchOthers: 'file-search:others',
   fileSearchExpand: 'file-search:expand',

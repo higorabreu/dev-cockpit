@@ -1143,10 +1143,10 @@ export function createSettingsView(
             ),
           ),
           row(
-            'system.agentConnectHint',
-            t('settings.agentConnectHint'),
-            checkbox('system.agentConnectHint'),
-            t('settings.agentConnectHint.hint'),
+            'system.agentConnect',
+            t('settings.agentConnect'),
+            checkbox('system.agentConnect'),
+            t('settings.agentConnect.hint'),
           ),
         ),
         group(

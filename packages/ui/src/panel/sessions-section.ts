@@ -1,5 +1,4 @@
 import {
-  type AgentProfile,
   type AgentState,
   type FinishedCommand,
   formatDuration,
@@ -27,11 +26,6 @@ export interface SessionsSource {
   needsYou(id: string): boolean
   finishedCount(): number
   select(id: string): void
-  // The agent to suggest connecting in this tab, when it runs without sending any signal
-  connectHint(id: string): AgentProfile | undefined
-  connect(id: string): void
-  // "Not now": the hint stops showing until it is turned back on in settings
-  dismissConnect(): void
 }
 
 const RANK = { agent: 0, busy: 1, idle: 2 } as const
@@ -109,33 +103,6 @@ export function createSessionsSection(source: SessionsSource, i18n: Translator):
     }
   }
 
-  function connectHint(tabId: string): HTMLElement {
-    const textId = `sconnect-${tabId}`
-    const connect = h(
-      'button',
-      {
-        type: 'button',
-        class: 'sconnect-go',
-        'data-focus': `connect-${tabId}`,
-        'aria-describedby': textId,
-      },
-      i18n.t('sessions.connect.action'),
-    )
-    connect.addEventListener('click', () => source.connect(tabId))
-    const later = h(
-      'button',
-      { type: 'button', class: 'sconnect-later', 'data-focus': `connect-later-${tabId}` },
-      i18n.t('sessions.connect.dismiss'),
-    )
-    later.addEventListener('click', () => source.dismissConnect())
-    return h(
-      'div',
-      { class: 'sconnect' },
-      h('span', { id: textId }, i18n.t('sessions.connect.hint')),
-      h('span', { class: 'sconnect-actions' }, connect, later),
-    )
-  }
-
   return {
     id: 'sessions',
     get label() {
@@ -146,8 +113,6 @@ export function createSessionsSection(source: SessionsSource, i18n: Translator):
     summary: () => i18n.plural('sessions.count', source.tabs().length),
     waiting: () => source.finishedCount(),
     body() {
-      // One connection serves every session, so the hint shows once, under the first agent that needs it
-      let hinted = false
       const rows = source
         .tabs()
         .map((tab, order) => ({
@@ -164,7 +129,7 @@ export function createSessionsSection(source: SessionsSource, i18n: Translator):
             RANK[a.info?.activity ?? 'idle'] - RANK[b.info?.activity ?? 'idle'] ||
             a.order - b.order,
         )
-        .flatMap(({ tab, info, done, asks }) => {
+        .map(({ tab, info, done, asks }) => {
           const row = h(
             'button',
             {
@@ -198,9 +163,7 @@ export function createSessionsSection(source: SessionsSource, i18n: Translator):
               : info && h('span', { class: 'smeta' }, folder(info.cwd)),
           )
           row.addEventListener('click', () => source.select(tab.id))
-          if (hinted || !source.connectHint(tab.id)) return [row]
-          hinted = true
-          return [row, connectHint(tab.id)]
+          return row
         })
       return h('div', { class: 'slist' }, ...rows)
     },
