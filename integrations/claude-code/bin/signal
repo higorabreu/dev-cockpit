@@ -1,0 +1,10 @@
+#!/bin/sh
+# Tells the cockpit tab this Claude Code runs in what state it is in; quiet and harmless anywhere else.
+# Inside a cockpit terminal it runs the cockpit's own CLI, so no `dck` on PATH is needed.
+[ -n "$DCK_PTY_ID" ] || exit 0
+if [ -n "$DCK_NODE" ] && [ -n "$DCK_CLI" ]; then
+  ELECTRON_RUN_AS_NODE=1 "$DCK_NODE" "$DCK_CLI" agent signal "$1" >/dev/null 2>&1
+elif command -v dck >/dev/null 2>&1; then
+  dck agent signal "$1" >/dev/null 2>&1
+fi
+exit 0
