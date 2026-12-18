@@ -111,7 +111,7 @@ export const en: Record<MessageKey, string> = {
   'menu.system.panel': 'Side panel',
   'menu.system.theme': 'Light or dark theme',
   'menu.hub.count': '{index} of {total}',
-  'menu.empty': 'Nothing here',
+  'menu.empty': 'No items',
   'menu.more.before': '{count} more above',
   'menu.more.after': '{count} more below',
   'menu.hint.navigate': 'navigate',
@@ -406,7 +406,8 @@ export const en: Record<MessageKey, string> = {
   'settings.heightRatio.hint': 'Share of the screen height the window takes.',
   'settings.panelOnFullHeight': 'Open the panel in full height',
   'settings.alwaysOnTop': 'Keep in front of other windows',
-  'settings.alwaysOnTop.hint': 'Off, the window you click comes in front; F12 brings dck back.',
+  'settings.alwaysOnTop.hint':
+    'When off, the clicked window comes to the front; F12 shows dck again.',
   'settings.restoreTabs': 'Reopen the tabs on start',
   'settings.restoreTabs.hint': 'Each tab returns in its folder, with its name.',
   'settings.resumeAgents': 'Resume agent conversations',

@@ -110,7 +110,7 @@ export const ptBR = {
   'menu.system.panel': 'Painel lateral',
   'menu.system.theme': 'Tema claro ou escuro',
   'menu.hub.count': '{index} de {total}',
-  'menu.empty': 'Nada por aqui',
+  'menu.empty': 'Nenhum item',
   'menu.more.before': 'Mais {count} acima',
   'menu.more.after': 'Mais {count} abaixo',
   'menu.hint.navigate': 'navegar',
@@ -406,7 +406,7 @@ export const ptBR = {
   'settings.panelOnFullHeight': 'Abrir o painel em altura total',
   'settings.alwaysOnTop': 'Manter na frente das outras janelas',
   'settings.alwaysOnTop.hint':
-    'Desligado, a janela clicada vem para a frente; o F12 traz o dck de volta.',
+    'Desligada, a janela clicada passa à frente; o F12 exibe o dck novamente.',
   'settings.restoreTabs': 'Reabrir as abas ao iniciar',
   'settings.restoreTabs.hint': 'Cada aba volta na sua pasta e com o seu nome.',
   'settings.resumeAgents': 'Retomar as conversas dos agentes',
