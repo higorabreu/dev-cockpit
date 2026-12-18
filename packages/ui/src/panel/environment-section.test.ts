@@ -205,11 +205,11 @@ describe('createEnvironmentSection actions', () => {
   it('should key each button by its row so the focus survives a redraw', () => {
     const { row } = draw([container('api', 'running')])
 
-    const keys = [...(row('api')?.querySelectorAll('.eaction') ?? [])].map((button) =>
+    const targets = [...(row('api')?.querySelectorAll('.eaction') ?? [])].map((button) =>
       button.getAttribute('data-focus'),
     )
 
-    expect(keys).toEqual(['erow-acme-api-1-restart', 'erow-acme-api-1-stop'])
+    expect(targets).toEqual(['erow-acme-api-1-restart', 'erow-acme-api-1-stop'])
   })
 
   it('should keep the Docker status as the tooltip of the name when the state text is covered', () => {
