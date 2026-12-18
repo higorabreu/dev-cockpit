@@ -1,5 +1,7 @@
 // The coding agents whose past conversations the cockpit lists, by the id of their agent profile
-export type ConversationAgent = 'claude-code' | 'codex'
+export const conversationAgents = ['claude-code', 'codex'] as const
+
+export type ConversationAgent = (typeof conversationAgents)[number]
 
 // A transcript file on disk; only its size and time are known until a slice of it is read
 export interface TranscriptFile {

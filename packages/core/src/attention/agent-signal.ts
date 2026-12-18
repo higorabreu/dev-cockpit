@@ -2,6 +2,8 @@
 // zod build alone takes about 25 ms to load
 import * as z from 'zod/mini'
 import { UUID } from '../agent-history/transcript-text.ts'
+import { conversationAgents } from '../ports/agent-history.ts'
+import type { SavedConversation } from '../tabs/saved-tabs.ts'
 
 // The only states the cockpit knows about any coding agent; each agent maps its own events to them
 export const agentStates = ['working', 'needs-you', 'your-turn', 'ended'] as const
@@ -14,6 +16,8 @@ export const agentSignalSchema = z.object({
   state: z.enum(agentStates),
   // The agent's conversation, typed into a shell when the tab reopens, so only a UUID passes
   session: z.optional(z.string().check(z.regex(UUID))),
+  // The agent the conversation belongs to, which picks the command that resumes it
+  agent: z.optional(z.enum(conversationAgents)),
   // The user ended the conversation (exit, clear, logout), so it does not come back when the tab reopens
   closed: z.optional(z.boolean()),
 })
@@ -27,12 +31,14 @@ export const agentHookEventSchema = z.object({
 })
 
 // The conversation a tab keeps after a signal: the latest id wins (it changes on clear, fork and compaction),
-// and one the user ended is forgotten, unless a newer one already took its place
+// and one the user ended is forgotten, unless a newer one already took its place. A signal that names no
+// agent comes from a Claude Code plugin older than the agent's name, the only hooks that sent an id then
 export function conversationAfter(
-  current: string | undefined,
+  current: SavedConversation | undefined,
   signal: AgentSignal,
-): string | undefined {
+): SavedConversation | undefined {
   if (signal.closed)
-    return signal.session === undefined || signal.session === current ? undefined : current
-  return signal.session ?? current
+    return signal.session === undefined || signal.session === current?.id ? undefined : current
+  if (signal.session === undefined) return current
+  return { agent: signal.agent ?? 'claude-code', id: signal.session }
 }

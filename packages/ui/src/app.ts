@@ -1,7 +1,6 @@
 import {
   AGENT_COMMANDS,
   type AgentEvent,
-  type AgentSignal,
   absolutePath,
   activateTab,
   activateTabAt,
@@ -609,12 +608,12 @@ export async function startApp(
     showAttention()
   }
 
-  // The agent conversation each tab has open, from its hooks; only Claude Code's plugin sends hook events today
-  const conversations = new Map<string, string>()
+  // The agent conversation each tab has open, from an agent's hooks
+  const conversations = new Map<string, SavedConversation>()
 
-  function keepConversation(tabId: string, signal: AgentSignal) {
-    const next = conversationAfter(conversations.get(tabId), signal)
-    if (next === conversations.get(tabId)) return
+  function keepConversation(tabId: string, next: SavedConversation | undefined) {
+    const current = conversations.get(tabId)
+    if (next?.agent === current?.agent && next?.id === current?.id) return
     if (next) conversations.set(tabId, next)
     else conversations.delete(tabId)
     saveTabsSoon()
@@ -623,7 +622,7 @@ export async function startApp(
   api.agent.onSignal((signal) => {
     const tabId = tabOfPty(signal.ptyId)
     if (!tabId) return
-    keepConversation(tabId, signal)
+    keepConversation(tabId, conversationAfter(conversations.get(tabId), signal))
     applyAgentStatus(tabId, signal.state)
   })
 
@@ -845,9 +844,7 @@ export async function startApp(
         : undefined
       return {
         ...(cwd ? { cwd } : {}),
-        ...(conversation
-          ? { conversation: { agent: 'claude-code' as const, id: conversation } }
-          : {}),
+        ...(conversation ? { conversation } : {}),
         ...(project ? { project } : {}),
         ...(file ? { file } : {}),
         recent,

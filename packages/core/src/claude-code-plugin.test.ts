@@ -106,7 +106,10 @@ describe('Claude Code plugin, signal script', () => {
     const folder = mkdtempSync(join(tmpdir(), 'dck-signal-'))
     const log = join(folder, 'calls')
     const cli = join(folder, 'cli')
-    writeFileSync(cli, `#!/bin/sh\necho "$ELECTRON_RUN_AS_NODE $*" >> "${log}"\n`)
+    writeFileSync(
+      cli,
+      `#!/bin/sh\necho "$ELECTRON_RUN_AS_NODE $*" >> "${log}"\necho "$DCK_AGENT" >> "${log}.agent"\n`,
+    )
     chmodSync(cli, 0o755)
     const calls = () => {
       try {
@@ -116,7 +119,8 @@ describe('Claude Code plugin, signal script', () => {
         return []
       }
     }
-    return { cli, calls }
+    const agents = () => readFileSync(`${log}.agent`, 'utf8').trimEnd().split('\n')
+    return { cli, calls, agents }
   }
 
   const signal = (state: string, env: Record<string, string>) =>
@@ -135,6 +139,17 @@ describe('Claude Code plugin, signal script', () => {
     // Assert
     expect(output).toBe('')
     expect(calls()).toEqual(['1 /opt/dck.mjs agent signal needs-you'])
+  })
+
+  it('should name Claude Code to the CLI when it signals, so the cockpit knows how to resume', () => {
+    // Arrange
+    const { cli, agents } = fakeCli()
+
+    // Act
+    signal('working', { DCK_PTY_ID: '3', DCK_NODE: cli, DCK_CLI: '/opt/dck.mjs' })
+
+    // Assert
+    expect(agents()).toEqual(['claude-code'])
   })
 
   it('should do nothing when the terminal is not a cockpit terminal', () => {
