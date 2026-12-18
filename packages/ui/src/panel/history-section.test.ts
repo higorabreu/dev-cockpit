@@ -85,7 +85,7 @@ describe('history section', () => {
     expect(queries).toHaveLength(1)
   })
 
-  it('should show every folder and press All when the tab has no folder', async () => {
+  it('should search every folder with no filter in the box when the tab has no folder', async () => {
     // Arrange
     const { section, queries, body, titles } = setup()
 
@@ -95,9 +95,73 @@ describe('history section', () => {
 
     // Assert
     expect(queries[0]?.within).toBeUndefined()
-    const [folder, all] = body.querySelectorAll<HTMLButtonElement>('.hscope button')
-    expect(folder?.disabled).toBe(true)
-    expect(all?.getAttribute('aria-pressed')).toBe('true')
+    expect(body.querySelector<HTMLButtonElement>('.hscope')?.hidden).toBe(true)
+    expect(body.querySelector<HTMLInputElement>('.hsearch')?.placeholder).toBe(
+      'Search conversations',
+    )
+  })
+
+  it('should say in the box which folder it searches when the tab has a project', async () => {
+    // Arrange
+    const { section, body, titles } = setup({ folder: '/home/ana/acme' })
+
+    // Act
+    section.wake()
+    await vi.waitFor(() => expect(titles()).toHaveLength(3))
+
+    // Assert
+    const toggle = body.querySelector<HTMLButtonElement>('.hscope')
+    const input = body.querySelector<HTMLInputElement>('.hsearch')
+    expect(toggle?.hidden).toBe(false)
+    expect(toggle?.getAttribute('aria-pressed')).toBe('true')
+    expect(toggle?.getAttribute('aria-label')).toBe('Only this folder')
+    expect(input?.placeholder).toBe('Search in acme')
+    expect(input?.getAttribute('aria-label')).toBe('Search in acme')
+  })
+
+  it('should search every folder and back when the folder filter is toggled', async () => {
+    // Arrange
+    const { section, queries, body, titles } = setup({ folder: '/home/ana/acme' })
+    section.wake()
+    await vi.waitFor(() => expect(titles()).toHaveLength(3))
+    const toggle = body.querySelector<HTMLButtonElement>('.hscope')
+    const input = body.querySelector<HTMLInputElement>('.hsearch')
+
+    // Act
+    toggle?.click()
+    await vi.waitFor(() => expect(queries).toHaveLength(2))
+    const off = { pressed: toggle?.getAttribute('aria-pressed'), placeholder: input?.placeholder }
+    toggle?.click()
+    await vi.waitFor(() => expect(queries).toHaveLength(3))
+
+    // Assert
+    expect(queries[1]?.within).toBeUndefined()
+    expect(off).toEqual({ pressed: 'false', placeholder: 'Search every folder' })
+    expect(queries[2]?.within).toBe('/home/ana/acme')
+    expect(toggle?.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('should name the folder in Portuguese when the interface is in Portuguese', async () => {
+    // Arrange
+    const source: HistorySource = {
+      list: async () => ({ items: [], more: false }),
+      folder: async () => '/home/ana/acme',
+      resume: () => undefined,
+      afterPointer: () => undefined,
+      now: () => NOW,
+    }
+    const section = createHistorySection(source, createTranslator('pt-BR'))
+    const body = document.createElement('div')
+    section.mount?.(body)
+
+    // Act
+    section.wake()
+
+    // Assert
+    await vi.waitFor(() =>
+      expect(body.querySelector<HTMLInputElement>('.hsearch')?.placeholder).toBe('Buscar em acme'),
+    )
+    expect(body.querySelector('.hscope')?.getAttribute('data-tip')).toBe('Só nesta pasta')
   })
 
   it('should ask for the next page when Show more is clicked', async () => {

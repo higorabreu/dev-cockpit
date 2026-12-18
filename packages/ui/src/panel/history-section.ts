@@ -6,7 +6,7 @@ import {
   type PastConversation,
   type Translator,
 } from '@dck/core'
-import { h } from './dom.ts'
+import { h, icon } from './dom.ts'
 import { agoText } from './format.ts'
 import type { PanelSection } from './panel.ts'
 
@@ -30,6 +30,8 @@ const SEARCH_PAUSE_MS = 150
 // Opening the section again within this time shows what it read, without listing the folders again
 const STALE_MS = 60_000
 
+const FOLDER_ICON =
+  '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
 const ICON = '<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>'
 
 // The agents' past conversations in the side panel: nothing is read until the section opens, then a page
@@ -55,29 +57,33 @@ export function createHistorySection(source: HistorySource, i18n: Translator) {
     autocomplete: 'off',
     'data-focus': 'history-search',
   })
-  const folderButton = h('button', {
-    type: 'button',
-    class: 'vbtn',
-    'data-focus': 'history-folder',
-  })
-  const allButton = h('button', { type: 'button', class: 'vbtn', 'data-focus': 'history-all' })
-  const scopes = h('div', { class: 'hscope', role: 'group' }, folderButton, allButton)
+  // The filter lives in the search box, as VS Code's search toggles do; the box says where it searches
+  const folderButton = h(
+    'button',
+    { type: 'button', class: 'hscope', 'data-focus': 'history-folder' },
+    icon(FOLDER_ICON, 15),
+  )
+  const field = h('div', { class: 'hfield' }, input, folderButton)
   const space = h('div', { class: 'hspace' })
   const list = h('div', { class: 'hlist' }, space)
   list.style.setProperty('--hist-row', `${HISTORY_ROW_PX}px`)
   const status = h('p', { class: 'muted hstatus', role: 'status' })
   const more = h('button', { type: 'button', class: 'vbtn hmore', 'data-focus': 'history-more' })
-  const node = h('div', { class: 'hist' }, input, scopes, list, status, more)
+  const node = h('div', { class: 'hist' }, field, list, status, more)
 
   const items = () => page?.items ?? []
   const currentScope = (): Scope => (folder === undefined ? 'all' : (scope ?? 'folder'))
 
+  function searchText(): string {
+    if (folder === undefined) return i18n.t('history.search')
+    return currentScope() === 'folder'
+      ? i18n.t('history.searchIn', { folder: folderName(folder) })
+      : i18n.t('history.searchAll')
+  }
+
   function translate() {
-    input.placeholder = i18n.t('history.search')
-    input.setAttribute('aria-label', i18n.t('history.search'))
-    scopes.setAttribute('aria-label', i18n.t('history.scope'))
-    folderButton.textContent = i18n.t('history.scope.folder')
-    allButton.textContent = i18n.t('history.scope.all')
+    folderButton.setAttribute('aria-label', i18n.t('history.scope.folder'))
+    folderButton.dataset.tip = i18n.t('history.scope.folder')
     more.textContent = i18n.t('history.more')
   }
 
@@ -155,9 +161,12 @@ export function createHistorySection(source: HistorySource, i18n: Translator) {
     const all = items()
     space.style.height = `${all.length * HISTORY_ROW_PX}px`
     list.hidden = all.length === 0
-    folderButton.disabled = folder === undefined
+    // Without a project there is nothing to narrow to, so the box keeps its whole width
+    folderButton.hidden = folder === undefined
+    field.classList.toggle('scoped', folder !== undefined)
     folderButton.setAttribute('aria-pressed', String(currentScope() === 'folder'))
-    allButton.setAttribute('aria-pressed', String(currentScope() === 'all'))
+    input.placeholder = searchText()
+    input.setAttribute('aria-label', searchText())
     status.textContent = statusText()
     status.hidden = status.textContent === ''
     more.hidden = !page?.more
@@ -223,16 +232,10 @@ export function createHistorySection(source: HistorySource, i18n: Translator) {
     source.resume(conversation)
     if (event.detail > 0) source.afterPointer()
   })
-  for (const [button, value] of [
-    [folderButton, 'folder'],
-    [allButton, 'all'],
-  ] as const) {
-    button.addEventListener('click', () => {
-      if (currentScope() === value) return
-      scope = value
-      restart()
-    })
-  }
+  folderButton.addEventListener('click', () => {
+    scope = currentScope() === 'folder' ? 'all' : 'folder'
+    restart()
+  })
   more.addEventListener('click', () => {
     limit += HISTORY_PAGE
     void load()

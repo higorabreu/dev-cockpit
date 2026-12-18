@@ -5,13 +5,54 @@
   gap: 8px;
 }
 
-.hscope {
+/* The search box holds its folder filter at its end, as VS Code's search toggles; pressed, it takes a
+   border and the text color, so the state shows in shape too */
+.hfield {
+  position: relative;
   display: flex;
-  gap: 6px;
 }
 
-.hscope .vbtn:disabled {
+.hfield.scoped .hsearch {
+  padding-right: 34px;
+  text-overflow: ellipsis;
+}
+
+.hscope {
+  position: absolute;
+  /* Centered by margins: half a pixel of translate would blur the hairline border */
+  top: 0;
+  bottom: 0;
+  right: 4px;
+  margin: auto 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: var(--size-hairline) solid transparent;
+  border-radius: var(--radius-small);
+  background: none;
   color: var(--muted);
+}
+
+.hscope[hidden] {
+  display: none;
+}
+
+.hscope:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.hscope[aria-pressed="true"] {
+  border-color: var(--control-line);
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.hscope:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
 }
 
 /* No scroll of its own: the panel's list is the one scrollbar, and only the rows in its view exist, each
