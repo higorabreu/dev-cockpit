@@ -9,7 +9,7 @@ import { attachLineEditing } from './line-editing.ts'
 import { attachOptionKeys } from './option-key.ts'
 import { attachProgramStatus } from './program-status.ts'
 import { attachDrop } from './terminal-drop.ts'
-import { attachLinks, type LinkOptions } from './terminal-links.ts'
+import { attachLinks, keepLinkClicks, type LinkOptions } from './terminal-links.ts'
 import { attachPaths, type PathLinkOptions } from './terminal-paths.ts'
 
 // The shell's prompt is out once its output pauses this long; a slow start is not waited for past the cap
@@ -117,12 +117,17 @@ export async function createTerminalSession(options: SessionOptions): Promise<Te
       })
     : undefined
   terminal.onCursorMove(() => blink?.restart())
-  attachPaths(terminal, {
-    ...options.paths,
-    resolve: (base, paths) => api.paths.resolve(base, paths),
-  })
-
-  attachLinks(terminal, { ...options.links, open: (url) => api.external.openLink(url) })
+  const linkPresence = keepLinkClicks(terminal, options.links.modifier)
+  attachPaths(
+    terminal,
+    { ...options.paths, resolve: (base, paths) => api.paths.resolve(base, paths) },
+    linkPresence,
+  )
+  attachLinks(
+    terminal,
+    { ...options.links, open: (url) => api.external.openLink(url) },
+    linkPresence,
+  )
   const clipboard = attachClipboard(terminal, element, api.clipboard, options.onCopied, {
     nativeMiddlePaste: options.nativeMiddlePaste,
     keymap: options.keymap,

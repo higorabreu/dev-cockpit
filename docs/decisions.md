@@ -2282,3 +2282,18 @@ answered "at once" in `plans/agent-sessions.md`; `--continue` was left out becau
 would reopen the same conversation.
 **How to revert:** drop `conversation` from `SavedTab`, the setting, `conversationAfter` and the stdin
 read in `cli/src/hook-input.ts`; the signal schema's two optional fields can stay.
+
+## D101. A held click on a link stays in the cockpit when the program reads the mouse
+
+**Decision:** when the program in a tab has mouse reporting on and the pointer is over a link the cockpit
+shows (a web address, an OSC 8 hyperlink or a file path), the link's held click (Ctrl, or Cmd on a Mac)
+opens it in the cockpit and the press is not reported to the program. Every other click still reaches the
+program, and a terminal whose program does not read the mouse behaves as before. The other way round,
+leaving the click to the program, was left out: vim, htop or tmux read the mouse and open nothing, so the
+link would stop working there, and the cockpit's own checks (web addresses only, paths as D40) would apply
+only to some programs.
+**Reason:** reported by the maintainer on 2026-12-18 ("abre o link duas vezes"): Claude Code 2.1.352 turns on
+mouse reporting (`?1000h ?1002h ?1003h ?1006h`), prints addresses as OSC 8 links and opens one itself on a
+Ctrl+click, so the cockpit and the agent each opened it.
+**How to revert:** drop `keepLinkClicks` from `ui/src/terminal/terminal-links.ts` and the presence passed
+to `attachLinks` and `attachPaths`.
