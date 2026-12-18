@@ -19,46 +19,32 @@ it. While any tab carries a mark, the Sessions button in the side panel's rail s
 screen reader hears how many. "Next waiting for you" visits the tabs that need you first. Without an integration nothing changes:
 the tabs, marks and notifications behave as they always did.
 
-## How you find it
+## Connecting
 
-- **The hint in Sessions.** When a known agent runs in a tab and the cockpit has received no signal from
-  that tab for 10 s, its row in the Sessions section shows "Connect it to see when it needs you", with
-  Connect and Not now. A connected agent signals as soon as it starts, so it never shows the hint. The
-  hint goes away on the first signal, when the agent leaves the terminal, after Connect, or with Not now,
-  which turns it off until **Suggest connecting the agent** is checked again in Settings, System.
-- **The hold menu.** Agent, **Connect to the cockpit** does the same from a shell prompt.
-
-Connect types the agent's connect command into its tab without pressing Enter, so you read what will run
-and confirm it yourself. At a shell prompt it types the shell command below. With the agent running it
-types the agent's own form instead, since a shell command typed there would be sent as a message: for
-Claude Code that is the same command after `!`, Claude Code's shell mode, which runs it without leaving
-the session. The plugin then applies from the next session; `/reload-plugins` loads it in the open one.
+There is nothing to do. Every terminal the cockpit opens loads the cockpit's Claude Code plugin by itself
+(D99), and Codex reports its own state. **Connect agents automatically** in Settings, System turns it off
+for the tabs opened after it.
 
 ## Claude Code
 
-The integration is a Claude Code plugin in this repository, `integrations/claude-code/`, installed with
-Claude Code's own commands. Inside a Claude Code session:
+The integration is a Claude Code plugin in this repository, `integrations/claude-code/`, shipped inside the
+app. Every cockpit terminal starts with `CLAUDE_CODE_PLUGIN_DIRS` naming it, after any folders you set
+there yourself, so a `claude` started in that terminal loads it for that session, the way `--plugin-dir`
+does: no install, no shell function and nothing written to `~/.claude` by the cockpit (Claude Code itself
+counts the plugin's use in `~/.claude.json` and keeps an empty data folder for it, as for any plugin). The
+variable needs Claude Code v2.1.280 or later; an older one ignores it and the tab shows the agent as running
+without signals. Turned off in Settings, new terminals get no variable.
 
-```text
-/plugin marketplace add higorabreu/dev-cockpit
-/plugin install dck@dev-cockpit
-```
-
-From a shell the same two steps are one line, the one Connect types:
+Outside the cockpit, or with an older Claude Code, the same plugin installs with Claude Code's own
+commands; it then signals only inside a cockpit terminal:
 
 ```sh
 claude plugin marketplace add higorabreu/dev-cockpit && claude plugin install dck@dev-cockpit
 ```
 
-They apply to the next session, and `/reload-plugins` loads them in one already open.
-
-To remove it: `/plugin uninstall dck@dev-cockpit`, or `/plugin marketplace remove dev-cockpit`, which
-also uninstalls the plugin.
-
-The plugin is one `hooks.json` and writes nothing: no file in your projects and no hook in your
-settings (Claude Code itself records which plugins are installed). Each hook runs in the background and
-calls `dck` only if it exists, so without the cockpit, or in a terminal outside it, the plugin does
-nothing and Claude Code shows nothing.
+Each hook runs `sh "${CLAUDE_PLUGIN_ROOT}/bin/signal" <state>` in the background. The script does nothing
+outside a cockpit terminal (no `DCK_PTY_ID`); inside one it runs the cockpit's own CLI, named by the
+terminal's `DCK_NODE` and `DCK_CLI`, or `dck` on PATH when they are missing, and prints nothing.
 
 | Claude Code hook | State |
 | --- | --- |
@@ -67,8 +53,6 @@ nothing and Claude Code shows nothing.
 | `PermissionRequest`, `Notification` (`permission_prompt`, `elicitation_dialog`) | needs-you |
 | `Stop`, `Notification` (`idle_prompt`) | your-turn |
 | `SessionEnd` | ended |
-
-Every hook runs `[ -n "$DCK_PTY_ID" ] && command -v dck >/dev/null 2>&1 && dck agent signal <state> || true`, with `async`.
 
 **Esc fires no hook.** An interrupted turn would stay "working", so a working tab whose terminal has been
 quiet for 5 s goes back to "your turn": while Claude Code works it redraws its spinner several times a

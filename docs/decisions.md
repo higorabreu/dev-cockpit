@@ -2247,3 +2247,22 @@ reads at a glance which tab needs you, faster than a glyph and a line of text.
 **How to revert:** drop `ui/src/mascot/`, `styles/mascot.css`, the `mascot` tokens and their checks,
 `core/src/attention/mascot.ts` and `core/src/tabs/helmet.ts` with the tab's `helmet` field, the tab menu's
 swatch row, and the notification's `icon`; the sessions rows go back to the activity glyph.
+
+## D99. Claude Code connects by itself in every cockpit terminal
+
+**Decision:** every terminal the cockpit opens gets `CLAUDE_CODE_PLUGIN_DIRS` naming the dck plugin shipped
+in the app (`integrations/claude-code/`, copied into `dist`), after any folders the user already set, plus
+`DCK_NODE` and `DCK_CLI` naming the cockpit's own CLI (the packaged Electron and `resources/dck.mjs`, or
+`node` and the repository's CLI in development). Claude Code v2.1.280 or later loads the folder for that
+session as `--plugin-dir` does, so the tab shows working, needs you and your turn with no step by the user.
+The hooks run the plugin's `bin/signal`, which runs that CLI, else `dck` on PATH, and does nothing outside a
+cockpit terminal. The cockpit writes nothing to `~/.claude` or `~/.codex`; Claude Code itself counts the
+plugin's use in `~/.claude.json` and keeps an empty data folder for it. `system.agentConnect` (default on,
+in System) turns it off for new terminals. A shell function per shell (Orca's way) was left out: the public
+variable holds for any shell, alias or PATH order. This replaces D39's invitation: the Sessions hint, the
+hold menu's Connect, `system.agentConnectHint`, the profile's `connect` texts and the `agent:profiles`
+channel are gone; a silent agent shows as running without signals.
+**Reason:** chosen by the maintainer on 2026-12-18 after reading how Orca connects agents ("gostei do dck
+conectar sozinho"): an invitation the user has to accept left most tabs without marks.
+**How to revert:** drop `shell/src/agents/agent-environment.ts`, its call in the PTY spawn, the setting and
+the plugin copy in `scripts/build.mjs`, and bring back D39's hint and profile texts.
