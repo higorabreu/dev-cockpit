@@ -62,6 +62,23 @@ describe('createSavedTabsFile', () => {
     expect(loaded?.tabs[0]?.recent).toEqual(recent.slice(0, MAX_RECENT_FILES))
   })
 
+  it('should keep the tab and drop its helmet when the saved color is unknown', async () => {
+    // Arrange
+    const store = createSavedTabsFile(file, silentLogger)
+    await store.save(saved)
+    const tabs = [
+      { name: 'api', helmet: 'teal' },
+      { name: 'web', helmet: 'purple' },
+    ]
+    await writeFile(file, JSON.stringify({ tabs, active: 0 }))
+
+    // Act
+    const loaded = await store.load()
+
+    // Assert
+    expect(loaded?.tabs).toEqual([{ name: 'api', helmet: 'teal' }, { name: 'web' }])
+  })
+
   it('should have no tabs when the file is not valid', async () => {
     const store = createSavedTabsFile(file, silentLogger)
     await store.save(saved)

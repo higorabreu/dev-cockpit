@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sameSavedTabs, tabsToSave } from './saved-tabs.ts'
-import { activateTab, emptyTabs, openTab, renameTab } from './tabs.ts'
+import { activateTab, emptyTabs, openTab, paintTab, renameTab } from './tabs.ts'
 
 const state = () => {
   let tabs = openTab(emptyTabs, { id: 'a', label: 'shell 1' })
@@ -27,6 +27,12 @@ describe('tabsToSave', () => {
       { cwd: '/home/ana/acme/api/src', label: 'acme-api', project: '/home/ana/acme/api' },
       { cwd: '/home/ana/ops', name: 'deploys' },
     ])
+  })
+
+  it('should keep the helmet color a tab wears when it has one', () => {
+    const saved = tabsToSave(paintTab(state(), 'b', 'sand'), facts)
+
+    expect(saved.tabs.map((tab) => tab.helmet)).toEqual([undefined, 'sand', undefined])
   })
 
   it('should keep which tab was active', () => {

@@ -15,12 +15,14 @@ import {
   duplicateLabel,
   emptyTabs,
   folderName,
+  type HelmetColor,
   type HostApi,
   holdsMiddleButton,
   JIRA_CONNECTOR,
   jiraTicketLink,
   localeFor,
   type MenuCategory,
+  nextHelmet,
   noSystemFonts,
   notificationText,
   openTab,
@@ -46,6 +48,7 @@ import {
   storedAccount,
   type TabsState,
   tabsToSave,
+  wornHelmets,
 } from '@dck/core'
 import { CONNECT_ITEM, createAgentConnect } from './agents/agent-connect.ts'
 import { createFileRanker, startRankWorker } from './file-search/file-ranker.ts'
@@ -135,6 +138,7 @@ interface OpenOptions {
   readonly cwd?: string
   readonly label?: string
   readonly project?: string
+  readonly helmet?: HelmetColor
 }
 
 const PROJECT_PREFIX = 'open-project:'
@@ -857,6 +861,7 @@ export async function startApp(
         ...(tab.cwd ? { cwd: tab.cwd } : {}),
         ...(tab.label ? { label: tab.label } : {}),
         ...(tab.project ? { project: tab.project } : {}),
+        ...(tab.helmet ? { helmet: tab.helmet } : {}),
       })
       if (tab.name) state = renameTab(state, id, tab.name)
       void fileTabs.restore(id, tab.file, tab.recent ?? [])
@@ -970,7 +975,13 @@ export async function startApp(
       grid: () => session.grid(),
     })
     if (options.project) projectTabs.set(options.project, id)
-    update(openTab(state, { id, label: options.label ?? i18n.t('tabs.default', { n: counter }) }))
+    update(
+      openTab(state, {
+        id,
+        label: options.label ?? i18n.t('tabs.default', { n: counter }),
+        helmet: options.helmet ?? nextHelmet(wornHelmets(state)),
+      }),
+    )
     return id
   }
 
