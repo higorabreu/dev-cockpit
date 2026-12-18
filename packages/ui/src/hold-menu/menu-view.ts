@@ -27,7 +27,7 @@ const ICON_ATTRS =
   'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'
 
 const IDENTITY_PATH =
-  'M20 64C20 38 36 22 56 22C73 22 84 33 84 48L84 64C84 71 79 76 72 76L32 76C25 76 20 71 20 64ZM46 44H80V60C80 64 77 67 73 67H52C48.7 67 46 64.3 46 61Z'
+  'M20 64C20 38 36 22 56 22C73 22 84 33 84 48L84 64C84 71 79 76 72 76L32 76C25 76 20 71 20 64ZM39 45.5C39 42.5 41.5 40 44.5 40H75.5C78.5 40 81 42.5 81 45.5V63C81 67.5 77.5 71 73 71H47C42.6 71 39 67.4 39 63Z'
 
 // Radii of the hub, the sectors and the labels' centers; the compact wheel keeps the text at full size
 interface Geometry {
@@ -150,7 +150,7 @@ export function wheelMarkup(
     .join('')
   const hub = category
     ? `<svg x="-9" y="-16" width="18" height="18" ${ICON_ATTRS} style="color:var(--fg)"><path d="${PATHS[category.icon] ?? ''}"/></svg><text class="hubt" y="14">${escapeHtml(t('menu.hub.count', { index: selectedIndex(state) + 1, total: category.items.length }))}</text>`
-    : `<svg x="-20" y="-20" width="40" height="40" viewBox="0 0 100 100" aria-hidden="true" style="color:var(--muted)"><path fill="currentColor" fill-rule="evenodd" d="${IDENTITY_PATH}"/><path d="M54 50 59 55.5 54 61M63 61H72" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+    : `<svg x="-20" y="-20" width="40" height="40" viewBox="0 0 100 100" aria-hidden="true" style="color:var(--muted)"><path fill="currentColor" fill-rule="evenodd" d="${IDENTITY_PATH}"/><path d="M50 49.5 55.5 55.5 50 61.5M60 61.5H70" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`
   const list =
     state.category === CENTER
       ? ''
