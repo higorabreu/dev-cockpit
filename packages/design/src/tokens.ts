@@ -145,6 +145,8 @@ export interface Tokens {
     readonly mascotGesture: string
     readonly mascotBob: string
     readonly mascotLook: string
+    // One turn of the arc of something in progress, while it grows and shrinks (D106)
+    readonly busy: string
   }
 }
 
