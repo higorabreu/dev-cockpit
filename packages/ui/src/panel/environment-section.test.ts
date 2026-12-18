@@ -67,7 +67,7 @@ function draw(containers: readonly ComposeContainer[], language: 'en' | 'pt-BR' 
     await Promise.resolve()
     await Promise.resolve()
   }
-  return { requests, menus, row, buttons, header, press, settle }
+  return { requests, menus, row, buttons, header, press, settle, section }
 }
 
 afterEach(() => {
@@ -75,6 +75,22 @@ afterEach(() => {
 })
 
 describe('createEnvironmentSection actions', () => {
+  it('should say there is no container in the summary when the project has none', () => {
+    // Act
+    const { section } = draw([], 'pt-BR')
+
+    // Assert
+    expect(section.summary()).toBe('Nenhum container')
+  })
+
+  it('should count the containers in the summary when the project has some', () => {
+    // Act
+    const { section } = draw([container('api', 'running')], 'pt-BR')
+
+    // Assert
+    expect(section.summary()).toBe('1 container')
+  })
+
   it('should offer Restart and Stop with the tooltip and the service in the label when a container runs', () => {
     const { row, buttons } = draw([container('api', 'running')])
 
@@ -135,7 +151,7 @@ describe('createEnvironmentSection actions', () => {
     press(row('api'), 'stop')
 
     expect(row('api')?.dataset.busy).toBe('true')
-    expect(row('api')?.querySelector('.estate')?.textContent).toBe('Parando')
+    expect(row('api')?.querySelector('.estate')?.textContent).toBe('parando')
     expect(row('api')?.querySelector('.glyph-busy')).not.toBeNull()
     expect(buttons(row('api')).every((button) => button.disabled)).toBe(true)
   })
@@ -207,7 +223,7 @@ describe('createEnvironmentSection actions', () => {
 
     press(header(), 'up')
 
-    expect(header()?.querySelector('.ehead-state')?.textContent).toBe('Iniciando o projeto')
+    expect(header()?.querySelector('.ehead-state')?.textContent).toBe('iniciando o projeto')
     expect(buttons(row('db')).every((button) => button.disabled)).toBe(true)
   })
 })
@@ -220,7 +236,7 @@ describe('createEnvironmentSection Compose Down', () => {
 
     expect(requests).toEqual([])
     expect(document.querySelector('.econfirm-text')?.textContent).toBe(
-      'Compose Down stops and removes the containers of acme. Volumes are kept.',
+      'Stop and remove the containers of acme?Volumes are kept.',
     )
     expect(document.activeElement?.getAttribute('data-focus')).toBe('edown-cancel')
   })

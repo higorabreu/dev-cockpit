@@ -229,7 +229,12 @@ export function createEnvironmentSection(
     const box = h(
       'div',
       { class: 'econfirm', role: 'group', 'aria-labelledby': 'edown-text' },
-      h('p', { id: 'edown-text', class: 'econfirm-text' }, i18n.t('env.down.confirm', { project })),
+      h(
+        'p',
+        { id: 'edown-text', class: 'econfirm-text' },
+        i18n.t('env.down.confirm', { project }),
+        h('span', { class: 'econfirm-note' }, i18n.t('env.down.keep')),
+      ),
       h('div', { class: 'econfirm-actions' }, cancel, confirm),
     )
     box.addEventListener('keydown', (event) => {
@@ -309,7 +314,9 @@ export function createEnvironmentSection(
     expandedByDefault: false,
     summary() {
       const status = source.status()
-      return status?.kind === 'ok' ? i18n.plural('env.summary', status.containers.length) : ''
+      if (status?.kind !== 'ok') return ''
+      const count = status.containers.length
+      return count === 0 ? i18n.t('env.summary.none') : i18n.plural('env.summary', count)
     },
     waiting: () => 0,
     body() {

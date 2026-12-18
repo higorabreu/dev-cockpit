@@ -184,6 +184,11 @@ p.efail {
   line-height: 1.45;
 }
 
+.econfirm-note {
+  display: block;
+  color: var(--muted);
+}
+
 .econfirm-actions {
   display: flex;
   justify-content: flex-end;

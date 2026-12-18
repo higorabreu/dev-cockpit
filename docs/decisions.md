@@ -2366,8 +2366,8 @@ the `pty:resume` channel and the token in the PTY spawn; Codex tabs then reopen 
 Each container row offers what its state allows: Restart and Stop while running or starting, Start while
 stopped, nothing while paused (`docker compose start` refuses a paused container and `unpause` is left out).
 The project's row offers Compose Up while a container is stopped or none exists, and Compose Down while one
-exists; Down first asks inline under the row ("Compose Down stops and removes the containers of {project}.
-Volumes are kept.", Esc cancels). The commands are exactly `docker compose -f <file> restart|stop|start
+exists; Down first asks inline under the row ("Stop and remove the containers of {project}? Volumes are
+kept.", Esc cancels). The commands are exactly `docker compose -f <file> restart|stop|start
 <service>`, `up -d` and `down`, never `-v`, `--volumes` or `--rmi`, run with `execFile` in the compose
 file's folder, 10 min for Up (it may pull images) and 2 min for the others. The icons show at the right of
 the row on hover or keyboard focus over the state text, as the Sessions section's subagent toggle; a right
