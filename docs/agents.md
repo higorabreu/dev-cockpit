@@ -163,6 +163,8 @@ only the bytes appended after it, on a file watch, and stops when the view close
 followed at once. The text stays on the machine and goes to no log. Esc or the back button returns to the
 parent tab, and switching tabs closes the view. A child from an OSC 7501 record has no transcript and does
 not open.
+A record with the id of a subagent the hooks reported (Claude Code writes both for each subagent) is the
+same child: it shows once, with the hook's details and the record's state.
 
 ## Another agent
 
