@@ -1,4 +1,4 @@
-# Session mascot
+# Session mascot (done, D98)
 
 Approved by the maintainer on 2026-12-18 ("já está aprovado"), from the prototype
 `plans/local/mascote/mascote-animado.html` and the notification preview `plans/local/mascote/notificacao-mascote.png`.
@@ -34,22 +34,23 @@ a decision entry (D98).
 
 ## Tasks
 
-- [ ] Mascot drawing in `ui/src/mascot/`: one SVG builder from state and helmet color, the six faces, the
+- [x] Mascot drawing in `ui/src/mascot/`: one SVG builder from state and helmet color, the six faces, the
       visor glass; colors as tokens in `packages/design/tokens.json` with contrast checks (face against visor,
       helmet edge against the panel in both themes).
-- [ ] State mapping from what the sessions section already knows (activity, agent signal, needs you,
+- [x] State mapping from what the sessions section already knows (activity, agent signal, needs you,
       finished unseen, connect hint) to the six states, tested in core.
-- [ ] Helmet colors: automatic order, the tab menu's swatches, saved with the tabs.
-- [ ] Sessions section rows with the mascot; screenshots in both themes and at the panel's widths.
-- [ ] Motion: state-change gestures and the working idle motion, transform and opacity only, measured for CPU
+- [x] Helmet colors: automatic order, the tab menu's swatches, saved with the tabs.
+- [x] Sessions section rows with the mascot; screenshots in both themes and at the panel's widths.
+- [x] Motion: state-change gestures and the working idle motion, transform and opacity only, measured for CPU
       with the panel open and closed (nothing runs while hidden).
-- [ ] Notification image: render the mascot to a PNG for the notification (state, helmet color), cached per
+- [x] Notification image: render the mascot to a PNG for the notification (state, helmet color), cached per
       pair, on Linux first; macOS and Windows keep their own app icon if their notifier ignores the image.
-- [ ] Decision D98 and the design system rule's change; the prototype's open choice of the idle motion as
-      a setting ("on state change" or "also while working") if it costs CPU.
+- [x] Decision D98 and the design system rule's change; the prototype's open choice of the idle motion as
+      a setting ("on state change" or "also while working") if it costs CPU. No setting: about 2% CPU only
+      while an agent works with the panel open, and reduced motion turns it off.
 
 Acceptance criteria:
-- [ ] Each state is told by face shape and color together, never by color alone.
-- [ ] With reduced motion, nothing moves.
-- [ ] Nothing animates while the panel is closed or the window hidden; idle CPU does not rise.
-- [ ] A notification shows the session's mascot with the state's face.
+- [x] Each state is told by face shape and color together, never by color alone.
+- [x] With reduced motion, nothing moves.
+- [x] Nothing animates while the panel is closed or the window hidden; idle CPU does not rise.
+- [x] A notification shows the session's mascot with the state's face.
