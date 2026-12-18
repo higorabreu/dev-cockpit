@@ -2220,7 +2220,9 @@ folders and branches. A row opens a new tab in the conversation's folder (the ho
 and types `claude --resume <id>` or `codex resume <id>`, the id checked to be a UUID; the agent reads the
 transcript itself. The reading runs in the shell's main process beside the project catalog, the window being
 its only client. Transcript text never goes to a log and never leaves the machine. The section has no
-scroll of its own: the panel's list is the one scrollbar and only the rows in its view exist.
+scroll of its own: the panel's list is the one scrollbar and only the rows in its view exist. The hold
+menu names no agent: "Start agent" runs the agent of the user's latest conversation in the tab's project,
+else anywhere, else Claude Code (asked by the maintainer on 2026-12-18).
 **Reason:** asked by the maintainer on 2026-12-18: going back to an old conversation meant starting the agent
 and searching its own picker; the agents' files already hold what a row needs, so no index of our own is kept.
 **How to revert:** drop `core/src/agent-history`, the `AgentHistory` port, `createNodeTranscriptFiles`, the

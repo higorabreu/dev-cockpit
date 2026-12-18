@@ -96,7 +96,7 @@ export const en: Record<MessageKey, string> = {
   'menu.cat.projects': 'Projects',
   'menu.cat.agent': 'Agent',
   'menu.cat.system': 'System',
-  'menu.agent.start': 'Start Claude',
+  'menu.agent.start': 'Start agent',
   'menu.agent.resume': 'Resume conversation',
   'menu.agent.connect': 'Connect to the cockpit',
   'menu.system.fullHeight': 'Full height',

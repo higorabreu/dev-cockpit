@@ -55,6 +55,15 @@ const RESUME: Readonly<Record<ConversationAgent, (id: string) => string>> = {
   codex: (id) => `${AGENT_COMMANDS.codex} resume ${id}`,
 }
 
+// The agent to start when the user does not name one: the one of their latest conversation in the folder,
+// else anywhere, else Claude Code
+export function preferredAgent(
+  inFolder: PastConversation | undefined,
+  anywhere: PastConversation | undefined,
+): ConversationAgent {
+  return inFolder?.agent ?? anywhere?.agent ?? 'claude-code'
+}
+
 // What to type in a new terminal to go back to the conversation; only an id that is a UUID is ever typed
 export function resumeCommand(conversation: PastConversation): string | undefined {
   return UUID.test(conversation.id) ? RESUME[conversation.agent](conversation.id) : undefined

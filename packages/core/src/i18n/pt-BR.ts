@@ -95,7 +95,7 @@ export const ptBR = {
   'menu.cat.projects': 'Projetos',
   'menu.cat.agent': 'Agente',
   'menu.cat.system': 'Sistema',
-  'menu.agent.start': 'Iniciar Claude',
+  'menu.agent.start': 'Iniciar agente',
   'menu.agent.resume': 'Retomar conversa',
   'menu.agent.connect': 'Conectar ao cockpit',
   'menu.system.fullHeight': 'Altura total',

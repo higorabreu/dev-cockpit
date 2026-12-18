@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { PastConversation } from '../ports/agent-history.ts'
-import { isWithin, matchesConversation, resumeCommand } from './conversation-query.ts'
+import {
+  isWithin,
+  matchesConversation,
+  preferredAgent,
+  resumeCommand,
+} from './conversation-query.ts'
 
 const ID = '0b6c2a52-6f2e-4c55-9f3a-2d6f9d1c7e10'
 const conversation: PastConversation = {
@@ -60,6 +65,23 @@ describe('matchesConversation', () => {
     expect(
       matchesConversation(conversation, 'cobrança atrasada', { ...query, search: 'redis' }),
     ).toBe(false)
+  })
+})
+
+describe('preferredAgent', () => {
+  it('should take the agent of the folder when the folder has a conversation', () => {
+    // Arrange, Act, Assert
+    expect(preferredAgent({ ...conversation, agent: 'codex' }, conversation)).toBe('codex')
+  })
+
+  it('should take the latest agent anywhere when the folder has none', () => {
+    // Arrange, Act, Assert
+    expect(preferredAgent(undefined, { ...conversation, agent: 'codex' })).toBe('codex')
+  })
+
+  it('should start Claude Code when there is no conversation at all', () => {
+    // Arrange, Act, Assert
+    expect(preferredAgent(undefined, undefined)).toBe('claude-code')
   })
 })
 

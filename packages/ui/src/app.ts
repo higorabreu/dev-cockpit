@@ -1,4 +1,5 @@
 import {
+  AGENT_COMMANDS,
   type AgentEvent,
   type AgentProfile,
   absolutePath,
@@ -26,6 +27,7 @@ import {
   type PastConversation,
   type ProgramStatus,
   type Project,
+  preferredAgent,
   recentEntries,
   relativePath,
   renameTab,
@@ -681,6 +683,18 @@ export async function startApp(
     i18n,
   )
 
+  // The agent the user ran last, as their own conversations show, so the menu names no agent of its own
+  async function startAgent() {
+    const session = activeSession()
+    if (!session) return
+    const folder = await historyFolder()
+    const latest = async (within?: string) =>
+      (await api.history.list({ search: '', limit: 1, ...(within ? { within } : {}) })).items[0]
+    const inFolder = folder ? await latest(folder) : undefined
+    const agent = preferredAgent(inFolder, inFolder ? undefined : await latest())
+    session.write(`${AGENT_COMMANDS[agent]}\r`)
+  }
+
   function openHistory() {
     panel.reveal('history')
     history.focusSearch()
@@ -1258,7 +1272,7 @@ export async function startApp(
     'tab:review-layout': actions.toggleReviewLayout,
     'tab:clear': actions.clearTerminal,
     'tab:file': actions.toggleFile,
-    'agent:claude': () => activeSession()?.write('claude\r'),
+    'agent:start': () => void startAgent(),
     'agent:resume': openHistory,
     [CONNECT_ITEM]: () => state.activeId && connectTab(state.activeId),
     'system:full-height': () => api.window.toggleFullHeight(),
@@ -1348,7 +1362,7 @@ export async function startApp(
         label: i18n.t('menu.cat.agent'),
         icon: 'terminal',
         items: [
-          { id: 'agent:claude', label: i18n.t('menu.agent.start') },
+          { id: 'agent:start', label: i18n.t('menu.agent.start') },
           {
             id: 'agent:resume',
             label: i18n.t('menu.agent.resume'),
