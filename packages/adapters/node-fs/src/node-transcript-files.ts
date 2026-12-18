@@ -1,6 +1,7 @@
 import {
   type Dirent,
   type FSWatcher,
+  realpathSync,
   type StatsListener,
   unwatchFile,
   watch,
@@ -81,7 +82,9 @@ const POLL_MS = 1000
 function watchPath(path: string, onChange: () => void, pollMs: number): Unsubscribe {
   let watcher: FSWatcher | undefined
   try {
-    watcher = watch(dirname(path), (_event, name) => {
+    // The folder's real path: macOS reports events under it, so a folder reached through a link (its
+    // temporary folder, a linked home) would see none
+    watcher = watch(realpathSync(dirname(path)), (_event, name) => {
       if (name === null || String(name) === basename(path)) onChange()
     })
   } catch {
