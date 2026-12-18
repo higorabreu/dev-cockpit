@@ -20,6 +20,9 @@ const MAX_SHOWN = 3
 
 const portText = (port: PublishedPort) =>
   port.protocol === 'udp' ? `:${port.port}/udp` : `:${port.port}`
+// Where a name is read in full (tooltip, menu): a UDP port keeps its protocol, apart from the TCP one
+const portName = (port: PublishedPort) =>
+  port.protocol === 'udp' ? `${portAddress(port)}/udp` : portAddress(port)
 
 // Open only where there is a page to open: a UDP port offers its address alone
 export function portMenu(
@@ -50,7 +53,7 @@ function portButton(
       type: 'button',
       class: 'eport',
       'data-focus': `env-port-${container.name}-${port.port}-${port.protocol}`,
-      'data-tip': address,
+      'data-tip': portName(port),
       'aria-label': i18n.t('env.port.label', { address, service: container.service }),
       'aria-haspopup': 'menu',
     },
@@ -75,7 +78,7 @@ function moreButton(
       type: 'button',
       class: 'eport',
       'data-focus': `env-port-${container.name}-more`,
-      'data-tip': container.ports.map(portAddress).join('\n'),
+      'data-tip': container.ports.map(portName).join('\n'),
       'aria-label': i18n.plural('env.port.more', hidden.length, { service: container.service }),
       'aria-haspopup': 'menu',
     },
@@ -84,7 +87,7 @@ function moreButton(
   button.addEventListener('click', (event) => {
     const pointer = event.detail > 0
     const items = hidden.map((port) => ({
-      label: portAddress(port),
+      label: portName(port),
       enabled: true,
       run: () => actions.menu(portMenu(i18n, port, actions), button, pointer),
     }))

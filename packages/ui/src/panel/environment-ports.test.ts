@@ -115,6 +115,24 @@ describe('environment ports', () => {
     expect(menus[0]?.actions.map((action) => action.label)).toEqual(['Copy address'])
   })
 
+  it('should name the protocol of a hidden udp port when the count is clicked', () => {
+    const udp: PublishedPort = { port: 5353, protocol: 'udp', host: undefined }
+    const { copied, menus, ports } = draw(
+      container({ ports: [tcp(3000), tcp(5353), tcp(6379), udp] }),
+    )
+
+    ports()[2]?.click()
+    menus[0]?.actions[1]?.run()
+    menus[1]?.actions[0]?.run()
+
+    expect(menus[0]?.actions.map((action) => action.label)).toEqual([
+      'localhost:6379',
+      'localhost:5353/udp',
+    ])
+    expect(ports()[2]?.dataset.tip?.split('\n')).toContain('localhost:5353/udp')
+    expect(copied).toEqual(['localhost:5353'])
+  })
+
   it('should list the hidden ports and open the chosen one menu when the count is clicked', () => {
     const { menus, opened, ports } = draw(
       container({ ports: [tcp(3000), tcp(5432), tcp(6379), tcp(8080)] }),
