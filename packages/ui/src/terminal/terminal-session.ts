@@ -1,4 +1,11 @@
-import type { CursorStyle, HostApi, MacOptionAsMeta, PaneGrid, ProgramStatus } from '@dck/core'
+import type {
+  CursorStyle,
+  HostApi,
+  MacOptionAsMeta,
+  PaneGrid,
+  ProgramChild,
+  ProgramStatus,
+} from '@dck/core'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import type { Keymap } from '../platform/keymap.ts'
@@ -76,6 +83,8 @@ export interface SessionOptions {
   onInput?(): void
   // What the program in the terminal reports about itself (OSC 7501)
   onProgramStatus?(status: ProgramStatus): void
+  // One of its child records (a subagent, a task), reported the same way
+  onProgramChild?(child: ProgramChild): void
 }
 
 export async function createTerminalSession(options: SessionOptions): Promise<TerminalSession> {
@@ -161,6 +170,7 @@ export async function createTerminalSession(options: SessionOptions): Promise<Te
   const programStatus = attachProgramStatus(terminal.parser, {
     reply: (data) => api.pty.write(id, data),
     report: (status) => options.onProgramStatus?.(status),
+    child: (child) => options.onProgramChild?.(child),
   })
   terminal.onKey(() => options.onInput?.())
   terminal.onResize(({ cols, rows }) => api.pty.resize(id, cols, rows))

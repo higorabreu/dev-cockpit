@@ -5,6 +5,7 @@ import {
   createTranslator,
   type FinishedCommand,
   type SessionActivityInfo,
+  type Subagent,
   UNKNOWN_FOREGROUND,
 } from '@dck/core'
 import { describe, expect, it } from 'vitest'
@@ -18,7 +19,19 @@ const running: SessionActivityInfo = {
   agent: acme,
 }
 
-function draw(locale: 'en' | 'pt-BR' = 'en', waiting = 0, agents: Record<string, AgentState> = {}) {
+const noSubagents = {
+  subagents: () => [],
+  openSubagent: () => undefined,
+  now: () => 0,
+  render: () => undefined,
+}
+
+function draw(
+  locale: 'en' | 'pt-BR' = 'en',
+  waiting = 0,
+  agents: Record<string, AgentState> = {},
+  subagents: Record<string, readonly Subagent[]> = {},
+) {
   const calls: string[] = []
   const source: SessionsSource = {
     tabs: () => [
@@ -32,10 +45,15 @@ function draw(locale: 'en' | 'pt-BR' = 'en', waiting = 0, agents: Record<string,
     needsYou: () => false,
     finishedCount: () => waiting,
     select: (id) => void calls.push(`select ${id}`),
+    subagents: (id) => subagents[id] ?? [],
+    openSubagent: (tabId, key) => void calls.push(`open ${tabId} ${key}`),
+    now: () => 65_000,
+    render: () => void calls.push('render'),
   }
   const section = createSessionsSection(source, createTranslator(locale))
   const body = section.body()
   document.body.replaceChildren(body)
+  section.mount?.(body)
   return { body, calls, section }
 }
 
@@ -68,6 +86,7 @@ function stateText(
     needsYou: () => asks,
     finishedCount: () => (finished ? 1 : 0),
     select: () => undefined,
+    ...noSubagents,
   }
   const body = createSessionsSection(source, createTranslator(locale)).body()
   return body.querySelector('.sstate')?.textContent
@@ -176,5 +195,99 @@ describe('sessions section, agent text', () => {
     const shell: SessionActivityInfo = { cwd: '/home/ana/acme', process: 'bash', activity: 'idle' }
 
     expect(stateText(shell, 'en', undefined, true)).toBe('The agent needs you')
+  })
+})
+
+describe('sessions section, subagents', () => {
+  const explore: Subagent = {
+    key: 'hook:a1',
+    source: 'hook',
+    id: 'a1',
+    type: 'Explore',
+    task: 'List notes file',
+    state: 'working',
+    startedAt: 1000,
+    transcript: '/home/ana/.claude/projects/-home-ana-acme/s/subagents/agent-a1.jsonl',
+  }
+  const tests: Subagent = {
+    key: 'program:tests',
+    source: 'program',
+    id: 'tests',
+    type: 'Tests',
+    state: 'needs-you',
+    startedAt: 5000,
+  }
+
+  it('should give a row no chevron when its tab runs no subagent', () => {
+    const { body } = draw()
+
+    expect(body.querySelector('.schev')).toBeNull()
+  })
+
+  it('should give the row a folded chevron with the count when its agent runs subagents', () => {
+    // Act
+    const { body } = draw('pt-BR', 0, {}, { 'tab-1': [explore, tests] })
+
+    // Assert
+    const chevron = body.querySelector('.schev')
+    expect(chevron?.getAttribute('aria-expanded')).toBe('false')
+    expect(chevron?.getAttribute('aria-label')).toBe('Mostrar subagentes, 2 subagentes')
+    expect(chevron?.textContent).toBe('2')
+    expect(body.querySelector('.sub')).toBeNull()
+  })
+
+  it('should show each subagent with its type, task, state and time when the row unfolds', () => {
+    // Arrange
+    const { body, calls, section } = draw('en', 0, {}, { 'tab-1': [explore, tests] })
+
+    // Act
+    body.querySelector<HTMLElement>('.schev')?.click()
+    const open = section.body()
+    document.body.replaceChildren(open)
+    section.mount?.(open)
+
+    // Assert
+    const rows = [...open.querySelectorAll('.sub')].map((row) => [
+      row.tagName,
+      row.querySelector('.subglyph')?.getAttribute('aria-label'),
+      row.querySelector('.subtype')?.textContent,
+      row.querySelector('.subtask')?.textContent ?? '',
+      row.querySelector('.subtime')?.textContent,
+    ])
+    expect(calls).toEqual(['render'])
+    expect(rows).toEqual([
+      ['BUTTON', 'Working', 'Explore', 'List notes file', '1 min 4 s'],
+      ['DIV', 'Needs you', 'Tests', '', '1 min'],
+    ])
+    expect(open.querySelector('.schev')?.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('should open the subagent when its row is clicked', () => {
+    // Arrange
+    const { body, section, calls } = draw('en', 0, {}, { 'tab-1': [explore] })
+    body.querySelector<HTMLElement>('.schev')?.click()
+    const open = section.body()
+
+    // Act
+    open.querySelector<HTMLElement>('.sub')?.click()
+
+    // Assert
+    expect(calls).toEqual(['render', 'open tab-1 hook:a1'])
+  })
+
+  it('should fold and unfold with the arrow keys when the row has the focus', () => {
+    // Arrange
+    const { body, section } = draw('en', 0, {}, { 'tab-1': [explore] })
+    const key = (target: Element | null, name: string) =>
+      target?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }))
+
+    // Act
+    key(body.querySelector('.srow'), 'ArrowRight')
+    const unfolded = section.body().querySelectorAll('.sub').length
+    key(section.body().querySelector('.srow'), 'ArrowLeft')
+    const folded = section.body().querySelectorAll('.sub').length
+
+    // Assert
+    expect([unfolded, folded]).toEqual([1, 0])
   })
 })

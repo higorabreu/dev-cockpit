@@ -85,6 +85,8 @@ import { applyOpacity } from './settings/preferences.ts'
 import type { SettingsClient } from './settings/settings-client.ts'
 import { autoSaveOf, createSettingsFileTab } from './settings/settings-file-tab.ts'
 import { createSettingsView } from './settings/settings-view.ts'
+import { createSubagentTabs } from './subagents/subagent-tabs.ts'
+import { createSubagentView } from './subagents/subagent-view.ts'
 import { createNotice } from './tabs/notice.ts'
 import { createSessionWatcher } from './tabs/sessions-watcher.ts'
 import { createTabBar } from './tabs/tab-bar.ts'
@@ -352,7 +354,8 @@ export async function startApp(
   // its review
   const focusActive = () => {
     const id = state.activeId
-    if (id !== undefined && !fileTabs.focus(id)) tabViews.get(id)?.focusCurrent()
+    if (id === undefined || subagents.focus(id)) return
+    if (!fileTabs.focus(id)) tabViews.get(id)?.focusCurrent()
   }
 
   // With auto save off, a file with edits about to close or be replaced asks, from its tab, as a menu with
@@ -598,6 +601,8 @@ export async function startApp(
 
   // An agent's state reaches its tab from `dck agent signal` or from its own terminal (OSC 7501)
   function applyAgentStatus(tabId: string, status: ProgramStatus) {
+    // The agent left: whatever it ran is gone with it
+    if (status === 'ended') subagents.apply(tabId, { kind: 'clear' })
     if (status === 'idle') {
       attention.rest(tabId)
     } else {
@@ -607,6 +612,49 @@ export async function startApp(
     reviews.syncAgents()
     watchQuiet()
     showAttention()
+  }
+
+  // A subagent's view over its tab, read only; going back gives the keys to the tab again
+  const subagentView = createSubagentView({
+    i18n,
+    now: () => Date.now(),
+    back() {
+      subagents.close()
+      focusActive()
+    },
+  })
+  const subagents = createSubagentTabs({
+    api,
+    view: subagentView,
+    host: (tabId) => tabViews.get(tabId)?.element,
+    label: (tabId) => state.tabs.find((tab) => tab.id === tabId)?.label ?? '',
+    now: () => Date.now(),
+    onChange: () => panel.render(),
+  })
+
+  api.agent.onSubagent((signal) => {
+    const tabId = tabOfPty(signal.ptyId)
+    if (!tabId) return
+    subagents.apply(
+      tabId,
+      signal.running
+        ? {
+            kind: 'start',
+            id: signal.id,
+            ...(signal.type ? { type: signal.type } : {}),
+            ...(signal.task ? { task: signal.task } : {}),
+            ...(signal.transcript ? { transcript: signal.transcript } : {}),
+            at: Date.now(),
+          }
+        : { kind: 'stop', id: signal.id },
+    )
+  })
+
+  // The subagent opens over its tab, which comes to the front; a file over the tab steps aside
+  async function openSubagent(tabId: string, key: string) {
+    update(activateTab(state, tabId))
+    showPanes(tabId)
+    if (await subagents.open(tabId, key)) focusActive()
   }
 
   // The agent conversation each tab has open, from its hooks; only Claude Code's plugin sends hook events today
@@ -641,6 +689,8 @@ export async function startApp(
       for (const tab of state.tabs) {
         const info = watcher.get(tab.id)
         if (!info) continue
+        // Back at the shell's prompt: an agent that quit without a word ran no subagent anymore
+        if (info.activity === 'idle') subagents.apply(tab.id, { kind: 'clear' })
         const finished = attention.update(tab.id, info, isSeen(tab.id))
         if (finished) void announce({ kind: 'finished', ...finished })
       }
@@ -721,6 +771,24 @@ export async function startApp(
     history.focusSearch()
   }
 
+  const sessionsSection = createSessionsSection(
+    {
+      tabs: () => state.tabs,
+      activeId: () => state.activeId,
+      info: (id) => watcher.get(id),
+      agent: (id) => attention.agent(id),
+      finished: (id) => attention.finished(id),
+      needsYou: (id) => attention.attention(id) === 'needs-you',
+      finishedCount: () => attention.unseenIds().length,
+      select: (id) => update(activateTab(state, id)),
+      subagents: (id) => subagents.list(id),
+      openSubagent: (tabId, key) => void openSubagent(tabId, key),
+      now: () => Date.now(),
+      render: () => panel.render(),
+    },
+    i18n,
+  )
+
   const panel = createPanel({
     elements: {
       dock: elements.dock,
@@ -730,19 +798,7 @@ export async function startApp(
       split: elements.split,
     },
     sections: [
-      createSessionsSection(
-        {
-          tabs: () => state.tabs,
-          activeId: () => state.activeId,
-          info: (id) => watcher.get(id),
-          agent: (id) => attention.agent(id),
-          finished: (id) => attention.finished(id),
-          needsYou: (id) => attention.attention(id) === 'needs-you',
-          finishedCount: () => attention.unseenIds().length,
-          select: (id) => update(activateTab(state, id)),
-        },
-        i18n,
-      ),
+      sessionsSection,
       history,
       createGitSection(
         {
@@ -786,6 +842,7 @@ export async function startApp(
       if (containers) environment = containers
       if (expanded.includes('history')) history.wake()
       await watcher.poll()
+      sessionsSection.tick()
     },
   })
 
@@ -902,9 +959,11 @@ export async function startApp(
 
   function update(next: TabsState) {
     if (next === state) return
-    // Leaving a tab leaves its file: auto save writes it
-    if (state.activeId !== undefined && state.activeId !== next.activeId)
+    // Leaving a tab leaves its file, which auto save writes, and its subagent's view, which stops following
+    if (state.activeId !== undefined && state.activeId !== next.activeId) {
       fileTabs.flush(state.activeId)
+      if (subagents.shownOn(state.activeId)) subagents.close()
+    }
     state = next
     render()
   }
@@ -919,6 +978,7 @@ export async function startApp(
     for (const [path, tabId] of projectTabs) if (tabId === id) projectTabs.delete(path)
     namedTabs.delete(id)
     conversations.delete(id)
+    subagents.forget(id)
     fileTabs.forget(id)
   }
 
@@ -994,6 +1054,7 @@ export async function startApp(
         watchQuiet()
       },
       onProgramStatus: (status) => applyAgentStatus(id, status),
+      onProgramChild: (child) => subagents.apply(id, { kind: 'report', child, at: Date.now() }),
     })
     sessions.set(id, session)
     view.setTerminal({
@@ -1146,6 +1207,7 @@ export async function startApp(
       reviews.retranslate()
       for (const view of tabViews.values()) view.retranslate()
       fileTabs.retranslate()
+      subagentView.retranslate()
       showWorkWaiting(workWaiting)
       updateNotice.retranslate()
       quitCard.retranslate()

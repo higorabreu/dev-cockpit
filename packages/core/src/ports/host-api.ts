@@ -1,5 +1,5 @@
 import type { AboutLink } from '../about/about.ts'
-import type { AgentSignal } from '../attention/agent-signal.ts'
+import type { AgentSignal, SubagentSignal } from '../attention/agent-signal.ts'
 import type { Connector } from '../connectors/connector.ts'
 import type { DiffFile } from '../diff/diff.ts'
 import type { EditorConfigFile } from '../files/editorconfig.ts'
@@ -12,7 +12,7 @@ import type { SettingsFileLocation, SettingsFileState } from '../settings/settin
 import type { SavedTabs } from '../tabs/saved-tabs.ts'
 import type { ThemeFile, UserThemes } from '../themes/theme-file.ts'
 import type { UpdateState } from '../updates/updater.ts'
-import type { ConversationPage, ConversationQuery } from './agent-history.ts'
+import type { ConversationPage, ConversationQuery, TranscriptUpdate } from './agent-history.ts'
 import type { ConnectionFields, ConnectionStatus, DisabledConnector } from './connections.ts'
 import type { DiffOutcome, DiffRequest } from './diff-source.ts'
 import type { ComposeStatus } from './environment.ts'
@@ -171,6 +171,15 @@ export interface HostApi {
   readonly agent: {
     // A coding agent in one of the terminals said what it is doing
     onSignal(listener: (signal: AgentSignal) => void): Unsubscribe
+    // One of its subagents started or stopped
+    onSubagent(listener: (signal: SubagentSignal) => void): Unsubscribe
+  }
+  // A subagent's transcript followed live for its read-only view, only while the view is open
+  readonly subagents: {
+    // The follow's id, or undefined for a path that is not a subagent transcript of the agent's folder
+    follow(transcript: string): Promise<number | undefined>
+    unfollow(id: number): void
+    onUpdate(listener: (id: number, update: TranscriptUpdate) => void): Unsubscribe
   }
   // The coding agents' past conversations, read from their transcripts only when asked
   readonly history: {
@@ -297,6 +306,10 @@ export const hostChannels = {
   sessionActivity: 'session:activity',
   sessionInspect: 'session:inspect',
   agentSignal: 'agent:signal',
+  agentSubagent: 'agent:subagent',
+  subagentsFollow: 'subagents:follow',
+  subagentsUnfollow: 'subagents:unfollow',
+  subagentsUpdate: 'subagents:update',
   fileSearchList: 'file-search:list',
   fileSearchOthers: 'file-search:others',
   fileSearchExpand: 'file-search:expand',

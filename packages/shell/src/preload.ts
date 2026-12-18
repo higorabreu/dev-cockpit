@@ -4,6 +4,8 @@ import type {
   PtyExit,
   Settings,
   SettingsFileState,
+  SubagentSignal,
+  TranscriptUpdate,
   UpdateState,
   UserThemes,
   ViewSnapshot,
@@ -124,6 +126,13 @@ const api: HostApi = {
   },
   agent: {
     onSignal: (listener) => subscribe<[AgentSignal]>(hostChannels.agentSignal, listener),
+    onSubagent: (listener) => subscribe<[SubagentSignal]>(hostChannels.agentSubagent, listener),
+  },
+  subagents: {
+    follow: (transcript) => ipcRenderer.invoke(hostChannels.subagentsFollow, transcript),
+    unfollow: (id) => ipcRenderer.send(hostChannels.subagentsUnfollow, id),
+    onUpdate: (listener) =>
+      subscribe<[number, TranscriptUpdate]>(hostChannels.subagentsUpdate, listener),
   },
   history: {
     list: (query) => ipcRenderer.invoke(hostChannels.historyList, query),
