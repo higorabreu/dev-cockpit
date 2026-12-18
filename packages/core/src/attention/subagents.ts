@@ -5,7 +5,7 @@ export type SubagentState = 'working' | 'needs-you'
 
 // A subagent of the agent in a tab, while it runs: from the agent's hooks or from a program's child record
 export interface Subagent {
-  // Unique in its tab: hook ids and program record paths live apart
+  // Unique in its tab; a program record with a hook subagent's id updates that row instead
   readonly key: string
   readonly source: 'hook' | 'program'
   readonly id: string
@@ -47,12 +47,23 @@ function upsert(list: readonly Subagent[], next: Subagent): readonly Subagent[] 
 
 function report(list: readonly Subagent[], child: ProgramChild, at: number): readonly Subagent[] {
   const key = keyOf('program', child.id)
+  // Claude Code writes its subagent's record under the id its hooks send: one subagent, one row
+  const hook = list.find((item) => item.key === keyOf('hook', child.id))
   // A record at rest, done or cleared is no longer running; `clear` also takes the records beneath it
   if (child.status !== 'working' && child.status !== 'needs-you') {
     const beneath = `${key}/`
     return list.filter(
-      (item) => item.key !== key && !(child.status === 'ended' && item.key.startsWith(beneath)),
+      (item) =>
+        item.key !== key &&
+        item !== hook &&
+        !(child.status === 'ended' && item.key.startsWith(beneath)),
     )
+  }
+  if (hook) {
+    const state = child.status
+    return hook.state === state
+      ? list
+      : list.map((item) => (item === hook ? { ...hook, state } : item))
   }
   return upsert(list, {
     key,
@@ -63,6 +74,22 @@ function report(list: readonly Subagent[], child: ProgramChild, at: number): rea
     state: child.status,
     startedAt: at,
   })
+}
+
+function start(list: readonly Subagent[], event: Extract<SubagentEvent, { kind: 'start' }>) {
+  const program = list.find((item) => item.key === keyOf('program', event.id))
+  const next: Subagent = {
+    key: keyOf('hook', event.id),
+    source: 'hook',
+    id: event.id,
+    ...(event.type ? { type: event.type } : {}),
+    ...(event.task ? { task: event.task } : {}),
+    ...(event.transcript ? { transcript: event.transcript } : {}),
+    state: program?.state ?? 'working',
+    startedAt: program?.startedAt ?? event.at,
+  }
+  // The record can arrive first, as the hook goes through a command and the daemon: the row stays in place
+  return program ? list.map((item) => (item === program ? next : item)) : upsert(list, next)
 }
 
 // The subagents a tab shows after one event, in the order they started
@@ -80,15 +107,6 @@ export function subagentsAfter(
     case 'report':
       return report(list, event.child, event.at)
     case 'start':
-      return upsert(list, {
-        key: keyOf('hook', event.id),
-        source: 'hook',
-        id: event.id,
-        ...(event.type ? { type: event.type } : {}),
-        ...(event.task ? { task: event.task } : {}),
-        ...(event.transcript ? { transcript: event.transcript } : {}),
-        state: 'working',
-        startedAt: event.at,
-      })
+      return start(list, event)
   }
 }

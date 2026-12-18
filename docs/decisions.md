@@ -2322,6 +2322,14 @@ the agent's own files keeps idle cost at zero.
 **How to revert:** drop the two hooks, `signalSubagent` and the `agent.subagent` method, the `subagent`
 topic, the `agentSubagent` and `subagents*` host channels, `subagent-feed.ts`, `transcript-follow.ts`,
 `ui/src/subagents/` and the chevron in `sessions-section.ts`; `readProgramChild` can stay unused.
+**Since then:** Claude Code 2.1.353 writes an OSC 7501 child record for each of its subagents
+(`state=working:app=claude-code:id=<agent_id>:title=<description>`, then `state=clear:id=<agent_id>` when it
+ends), with the same id its `SubagentStart` hook sends, so one subagent showed twice. A record whose id
+matches a hook subagent now updates that row's state (a blocked child shows as needing the user) and a
+record at rest or cleared removes it; a hook that starts after the record takes the record's row in place.
+Records with no matching hook, such as another program's children, still show on their own. Matching by id
+was preferred over ignoring a tab's records while its agent reports through hooks (another terminal
+manager's rule), since it keeps the record's live state and needs no timer.
 
 ## D103. Codex reopens on its conversation through the terminal's program resume report
 

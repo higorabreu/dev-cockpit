@@ -94,14 +94,88 @@ describe('subagentsAfter', () => {
     expect(after.map((item) => item.id)).toEqual(['buildx', 'lint'])
   })
 
-  it('should keep hook and program subagents apart when their ids match', () => {
-    const list = subagentsAfter(start('a1'), {
+  it("should show one row with the program's state when a record has a hook subagent's id", () => {
+    // Arrange: Claude Code writes `id=<agent_id>:title=<description>` for the subagent its hook reported
+    const list = start('a190b57b67af9b14b', 1000)
+
+    // Act
+    const working = subagentsAfter(list, {
       kind: 'report',
-      child: { id: 'a1', status: 'working' },
+      child: { id: 'a190b57b67af9b14b', status: 'working', title: 'Current US president' },
+      at: 2000,
+    })
+    const blocked = subagentsAfter(working, {
+      kind: 'report',
+      child: { id: 'a190b57b67af9b14b', status: 'needs-you' },
+      at: 3000,
+    })
+
+    // Assert
+    expect(working).toBe(list)
+    expect(blocked).toEqual([{ ...list[0], state: 'needs-you' }])
+  })
+
+  it("should turn a program's row into the hook's when the hook starts after the record", () => {
+    // Arrange: the record reaches the terminal before the hook goes through the daemon
+    let list = subagentsAfter([], {
+      kind: 'report',
+      child: { id: 'tests', status: 'working' },
+      at: 1,
+    })
+    list = subagentsAfter(list, {
+      kind: 'report',
+      child: { id: 'a1', status: 'needs-you', title: 'List files' },
+      at: 10,
+    })
+
+    // Act
+    const after = subagentsAfter(list, {
+      kind: 'start',
+      id: 'a1',
+      type: 'Explore',
+      task: 'List files',
+      transcript: '/home/ana/.claude/projects/-home-ana-backend/s/subagents/agent-a1.jsonl',
+      at: 20,
+    })
+
+    // Assert
+    expect(after).toEqual([
+      list[0],
+      {
+        key: 'hook:a1',
+        source: 'hook',
+        id: 'a1',
+        type: 'Explore',
+        task: 'List files',
+        transcript: '/home/ana/.claude/projects/-home-ana-backend/s/subagents/agent-a1.jsonl',
+        state: 'needs-you',
+        startedAt: 10,
+      },
+    ])
+  })
+
+  it("should drop a hook subagent when the program's record with its id is cleared", () => {
+    // Act
+    const after = subagentsAfter(start('a1'), {
+      kind: 'report',
+      child: { id: 'a1', status: 'ended' },
       at: 2,
     })
 
-    expect(list.map((item) => item.key)).toEqual(['hook:a1', 'program:a1'])
+    // Assert
+    expect(after).toEqual([])
+  })
+
+  it('should keep a program record apart when no hook subagent has its id', () => {
+    // Act
+    const list = subagentsAfter(start('a1'), {
+      kind: 'report',
+      child: { id: 'review', status: 'working', title: 'Review' },
+      at: 2,
+    })
+
+    // Assert
+    expect(list.map((item) => item.key)).toEqual(['hook:a1', 'program:review'])
   })
 
   it('should forget every subagent when the agent itself ends', () => {
