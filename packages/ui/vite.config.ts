@@ -16,6 +16,8 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    // An inlined font is a data: URL, which the page's CSP (no font-src) blocks; other assets keep the default limit
+    assetsInlineLimit: (filePath) => (/\.(woff2?|ttf|otf)$/.test(filePath) ? false : undefined),
     rolldownOptions: {
       output: {
         // The terminal is the biggest chunk and stands alone; the app stays small and the size warning goes away without silencing it
