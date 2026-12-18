@@ -233,6 +233,27 @@ describe('history section', () => {
     expect(resumed).toEqual(['Task 2'])
   })
 
+  it('should clear the search and list everything again when a found conversation is opened', async () => {
+    // Arrange
+    const { section, body, queries, resumed, titles } = setup()
+    section.wake()
+    await vi.waitFor(() => expect(titles()).toHaveLength(3))
+    const input = body.querySelector<HTMLInputElement>('.hsearch')
+    if (!input) throw new Error('invariant: the search box is drawn')
+    input.value = '2'
+    input.dispatchEvent(new Event('input'))
+    await vi.waitFor(() => expect(titles()).toEqual(['Task 2']))
+
+    // Act
+    body.querySelector<HTMLButtonElement>('.hrow')?.click()
+
+    // Assert
+    expect(resumed).toEqual(['Task 2'])
+    expect(input.value).toBe('')
+    await vi.waitFor(() => expect(titles()).toHaveLength(3))
+    expect(queries.at(-1)?.search).toBe('')
+  })
+
   it('should name the agent and the folder, branch and age on each row when drawn', async () => {
     // Arrange
     const { section, body, titles } = setup()
