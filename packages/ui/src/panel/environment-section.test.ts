@@ -209,7 +209,7 @@ describe('createEnvironmentSection actions', () => {
       button.getAttribute('data-focus'),
     )
 
-    expect(targets).toEqual(['erow-acme-api-1-restart', 'erow-acme-api-1-stop'])
+    expect(targets).toEqual(['restart', 'stop'].map((kind) => `erow-acme-api-1-${kind}`))
   })
 
   it('should keep the Docker status as the tooltip of the name when the state text is covered', () => {
