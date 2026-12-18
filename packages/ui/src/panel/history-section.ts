@@ -6,7 +6,6 @@ import {
   type PastConversation,
   type Translator,
 } from '@dck/core'
-import { watchOverflow } from '../kit/scrollbar.ts'
 import { h } from './dom.ts'
 import { agoText } from './format.ts'
 import type { PanelSection } from './panel.ts'
@@ -44,7 +43,8 @@ export function createHistorySection(source: HistorySource, i18n: Translator) {
   let loading = false
   let loadedAt = Number.NEGATIVE_INFINITY
   let request = 0
-  let scrollTop = 0
+  // The panel's own list, the one scrollbar: the section grows inside it rather than scrolling itself
+  let scroller: HTMLElement | null = null
   let searchTimer: ReturnType<typeof setTimeout> | undefined
   const rows = new Map<number, HTMLElement>()
 
@@ -63,12 +63,11 @@ export function createHistorySection(source: HistorySource, i18n: Translator) {
   const allButton = h('button', { type: 'button', class: 'vbtn', 'data-focus': 'history-all' })
   const scopes = h('div', { class: 'hscope', role: 'group' }, folderButton, allButton)
   const space = h('div', { class: 'hspace' })
-  const list = h('div', { class: 'hlist scroll' }, space)
+  const list = h('div', { class: 'hlist' }, space)
   list.style.setProperty('--hist-row', `${HISTORY_ROW_PX}px`)
   const status = h('p', { class: 'muted hstatus', role: 'status' })
   const more = h('button', { type: 'button', class: 'vbtn hmore', 'data-focus': 'history-more' })
   const node = h('div', { class: 'hist' }, input, scopes, list, status, more)
-  watchOverflow(list)
 
   const items = () => page?.items ?? []
   const currentScope = (): Scope => (folder === undefined ? 'all' : (scope ?? 'folder'))
@@ -117,15 +116,24 @@ export function createHistorySection(source: HistorySource, i18n: Translator) {
     return element
   }
 
-  // Only the rows in view exist; a row still in view keeps its element, and with it the focus
-  function drawRows() {
+  // The part of the list inside the panel's view, in pixels from the list's top
+  function inView(): { top: number; height: number } {
+    if (!scroller) return { top: 0, height: window.innerHeight }
+    const top = scroller.getBoundingClientRect().top - list.getBoundingClientRect().top
+    return { top: Math.max(0, top), height: scroller.clientHeight }
+  }
+
+  // Only the rows in the panel's view exist (and `ensure`, a row about to take the focus); a row still in
+  // view keeps its element, and with it the focus
+  function drawRows(ensure?: number) {
     const all = items()
-    const height = list.clientHeight || HISTORY_ROW_PX * 8
-    const start = Math.max(0, Math.floor(list.scrollTop / HISTORY_ROW_PX) - OVERSCAN)
-    const end = Math.min(
-      all.length,
-      Math.ceil((list.scrollTop + height) / HISTORY_ROW_PX) + OVERSCAN,
-    )
+    const view = inView()
+    let start = Math.max(0, Math.floor(view.top / HISTORY_ROW_PX) - OVERSCAN)
+    let end = Math.min(all.length, Math.ceil((view.top + view.height) / HISTORY_ROW_PX) + OVERSCAN)
+    if (ensure !== undefined) {
+      start = Math.min(start, ensure)
+      end = Math.max(end, ensure + 1)
+    }
     for (const [index, element] of rows) {
       const conversation = all[index]
       const key = conversation && `history-${conversation.agent}-${conversation.id}`
@@ -176,8 +184,6 @@ export function createHistorySection(source: HistorySource, i18n: Translator) {
 
   function restart() {
     limit = HISTORY_PAGE
-    list.scrollTop = 0
-    scrollTop = 0
     void load()
   }
 
@@ -188,11 +194,8 @@ export function createHistorySection(source: HistorySource, i18n: Translator) {
       return
     }
     if (index >= all.length) return
-    const top = index * HISTORY_ROW_PX
-    if (top < list.scrollTop) list.scrollTop = top
-    else if (top + HISTORY_ROW_PX > list.scrollTop + list.clientHeight)
-      list.scrollTop = top + HISTORY_ROW_PX - list.clientHeight
-    drawRows()
+    drawRows(index)
+    // Focusing brings the row into the panel's view, and the scroll draws the rows around it
     rows.get(index)?.focus()
   }
 
@@ -206,10 +209,7 @@ export function createHistorySection(source: HistorySource, i18n: Translator) {
     event.preventDefault()
     focusRow(0)
   })
-  list.addEventListener('scroll', () => {
-    scrollTop = list.scrollTop
-    drawRows()
-  })
+  const onScroll = () => drawRows()
   list.addEventListener('keydown', (event) => {
     const index = Number((event.target as HTMLElement).dataset.index)
     if (Number.isNaN(index) || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return
@@ -258,8 +258,10 @@ export function createHistorySection(source: HistorySource, i18n: Translator) {
     body: () => h('div', { class: 'hslot' }),
     mount(body) {
       body.replaceChildren(node)
-      // Moving the list out of the page dropped its scroll
-      list.scrollTop = scrollTop
+      // Each redraw builds a new panel list, with the scroll it had
+      scroller?.removeEventListener('scroll', onScroll)
+      scroller = body.closest('.pscroll')
+      scroller?.addEventListener('scroll', onScroll, { passive: true })
       drawRows()
     },
     wake() {

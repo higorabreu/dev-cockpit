@@ -61,11 +61,16 @@ export function createAgentHistory(
     if (kept && kept.size === file.size && kept.mtimeMs === file.mtimeMs) return kept.found
     const reader = READERS[file.agent]
     const reachesEnd = file.size <= reader.headBytes
+    // Never more than the file holds: most transcripts are far smaller than a slice
     const [head, tail] = await Promise.all([
-      files.slice(file.path, 0, reader.headBytes),
+      files.slice(file.path, 0, Math.min(reader.headBytes, file.size)),
       reachesEnd
         ? undefined
-        : files.slice(file.path, Math.max(0, file.size - reader.tailBytes), reader.tailBytes),
+        : files.slice(
+            file.path,
+            Math.max(0, file.size - reader.tailBytes),
+            Math.min(reader.tailBytes, file.size),
+          ),
     ])
     if (!head) return undefined
     const summary = reader.read({

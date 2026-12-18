@@ -14,15 +14,8 @@
   color: var(--muted);
 }
 
-/* Reaches the panel's edges like the session rows; only the rows in view exist, each at its own place */
-.hlist {
-  max-height: min(calc(var(--hist-row) * 8), 50vh);
-  margin-inline: -8px;
-  padding: 0 8px;
-  overflow-x: hidden;
-  overflow-y: auto;
-}
-
+/* No scroll of its own: the panel's list is the one scrollbar, and only the rows in its view exist, each
+   at its own place, reaching the panel's edges like the session rows */
 .hlist[hidden],
 .hstatus[hidden],
 .hmore[hidden] {
