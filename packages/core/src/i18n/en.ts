@@ -408,11 +408,9 @@ export const en: Record<MessageKey, string> = {
   'settings.alwaysOnTop': 'Keep in front of other windows',
   'settings.alwaysOnTop.hint': 'Off, the window you click comes in front; F12 brings dck back.',
   'settings.restoreTabs': 'Reopen the tabs on start',
-  'settings.restoreTabs.hint':
-    'Each tab returns in its folder; of its programs, only an agent conversation comes back (below).',
+  'settings.restoreTabs.hint': 'Each tab returns in its folder, with its name.',
   'settings.resumeAgents': 'Resume agent conversations',
-  'settings.resumeAgents.hint':
-    'A tab that had Claude Code open returns on the same conversation. A conversation you ended does not come back.',
+  'settings.resumeAgents.hint': 'A tab returns to its agent conversation unless you ended it.',
   'settings.group.shortcuts': 'Shortcuts',
   'settings.toggleWindow': 'Show and hide the window',
   'settings.toggleWindow.hint': 'Works in any program.',
@@ -512,8 +510,7 @@ export const en: Record<MessageKey, string> = {
   'settings.notifyAfter': 'Notify a long command after',
   'settings.notifyAfter.unit': 'seconds',
   'settings.agentConnect': 'Connect agents automatically',
-  'settings.agentConnect.hint':
-    'Claude Code started in a tab shows what it is doing, with nothing to install. Applies to new tabs.',
+  'settings.agentConnect.hint': 'The tab shows what its agent is doing. Applies to new tabs.',
   'settings.ref.opacityUp': 'Raise opacity',
   'settings.ref.opacityDown': 'Lower opacity',
   'settings.ref.fontBigger': 'Bigger font',
