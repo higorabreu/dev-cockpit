@@ -63,10 +63,18 @@ const viewRequestSchema = z.object({
   maxAgeMs: z.number().int().nonnegative().optional(),
 })
 
+// The mascot drawn by the window: a PNG small enough to cross the bridge on every notification
+const NOTIFICATION_ICON_MAX = 256_000
+
 const notificationSchema = z.object({
   title: z.string().max(200),
   body: z.string().max(500),
   tabId: z.string().max(100),
+  icon: z
+    .string()
+    .max(NOTIFICATION_ICON_MAX)
+    .regex(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/)
+    .optional(),
 })
 
 // Only addresses from the origin of a connected account; the data comes from the server, so it is not trusted

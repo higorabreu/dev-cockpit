@@ -49,6 +49,7 @@ import {
   ipcMain,
   Menu,
   Notification,
+  nativeImage,
   protocol,
   screen,
   session,
@@ -428,8 +429,11 @@ app.whenReady().then(async () => {
     notifier: createElectronNotifier(
       {
         isSupported: () => Notification.isSupported(),
-        create(options) {
-          const notification = new Notification(options)
+        create({ icon, ...text }) {
+          const notification = new Notification({
+            ...text,
+            ...(icon ? { icon: nativeImage.createFromDataURL(icon) } : {}),
+          })
           return {
             on(event, listener) {
               if (event === 'click') notification.on('click', listener)

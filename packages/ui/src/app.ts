@@ -64,6 +64,7 @@ import { setFullHeight } from './kit/layout-mode.ts'
 import { showRailDot } from './kit/rail-dot.ts'
 import { translateStatic } from './kit/static-text.ts'
 import { setTipRegion } from './kit/tooltip.ts'
+import { createMascotIcons, drawPng } from './mascot/mascot-icon.ts'
 import { createEnvironmentSection } from './panel/environment-section.ts'
 import { displayPath } from './panel/format.ts'
 import { createGitSection } from './panel/git-section.ts'
@@ -525,6 +526,7 @@ export async function startApp(
   let environment: ComposeStatus | undefined
   let autoOpened = false
 
+  const mascotIcons = createMascotIcons(drawPng)
   const attention = createAttentionTracker({
     clock: { now: () => Date.now() },
     notifyAfterMs: () => settings.current().system.notifyAfterSeconds * 1000,
@@ -556,13 +558,19 @@ export async function startApp(
   // Seen means the active tab in a focused window; otherwise the notice stays pending
   const isSeen = (tabId: string) => tabId === state.activeId && document.hasFocus()
 
-  function announce(event: AgentEvent) {
+  async function announce(event: AgentEvent) {
     const tab = state.tabs.find((candidate) => candidate.id === event.tabId)
     if (!event.notify || !tab) return
+    // The tab's mascot with the face of what happened; without it the system shows the app's icon
+    const icon = await mascotIcons.icon(
+      event.kind === 'needs-you' ? 'needs-you' : 'done',
+      tab.helmet ?? helmetColors[0],
+    )
     api.notifications.show({
       title: i18n.t('notify.title'),
       body: notificationText(event, tab.label, i18n.t),
       tabId: tab.id,
+      ...(icon ? { icon } : {}),
     })
   }
 
@@ -618,7 +626,7 @@ export async function startApp(
       attention.rest(tabId)
     } else {
       const event = attention.signal(tabId, status, isSeen(tabId))
-      if (event) announce(event)
+      if (event) void announce(event)
     }
     reviews.syncAgents()
     watchQuiet()
@@ -646,7 +654,7 @@ export async function startApp(
         if (!info) continue
         connectHint.update(tab.id, info.activity === 'agent' ? info.agent : undefined)
         const finished = attention.update(tab.id, info, isSeen(tab.id))
-        if (finished) announce({ kind: 'finished', ...finished })
+        if (finished) void announce({ kind: 'finished', ...finished })
       }
       reviews.syncAgents()
       showAttention()

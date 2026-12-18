@@ -130,6 +130,11 @@ export function mascotInner(state: MascotState, helmet: HelmetColor, clipId: str
   )
 }
 
-// A standalone document, for the notification image
-export const mascotDocument = (state: MascotState, helmet: HelmetColor, size: number) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MASCOT_VIEWBOX}" width="${size}" height="${Math.round((size * 62) / 76)}">${mascotInner(state, helmet, 'mclip')}</svg>`
+// A standalone document, for the notification image; the rim keeps a pale helmet on a pale notification
+export const mascotDocument = (
+  state: MascotState,
+  helmet: HelmetColor,
+  size: number,
+  rim?: string,
+) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MASCOT_VIEWBOX}" width="${size}" height="${Math.round((size * 62) / 76)}">${mascotInner(state, helmet, 'mclip').replace('class="mhelmet"', rim ? `class="mhelmet" stroke="${rim}" stroke-width="1.6"` : 'class="mhelmet"')}</svg>`

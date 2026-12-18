@@ -527,6 +527,27 @@ describe('registerHostBridge clipboard and window', () => {
     expect(notified).toEqual([])
   })
 
+  it('should pass the mascot along when the notification carries a PNG', () => {
+    const { call, notified } = setup()
+    const icon = 'data:image/png;base64,iVBORw0KGgo='
+
+    call(hostChannels.notificationsShow, { title: 'Dev Cockpit', body: 'b', tabId: 'tab-2', icon })
+
+    expect(notified).toEqual([{ title: 'Dev Cockpit', body: 'b', tabId: 'tab-2', icon }])
+  })
+
+  it.each([
+    { kind: 'another type', icon: 'data:image/svg+xml;base64,PHN2Zz4=' },
+    { kind: 'a file address', icon: 'file:///home/ana/acme.png' },
+    { kind: 'an oversized image', icon: `data:image/png;base64,${'A'.repeat(300_000)}` },
+  ])('should ignore the notification when its icon is $kind', ({ icon }) => {
+    const { call, notified } = setup()
+
+    call(hostChannels.notificationsShow, { title: 't', body: 'b', tabId: 'tab-2', icon })
+
+    expect(notified).toEqual([])
+  })
+
   it('should read the environment of the session when the interface asks for it', async () => {
     const { call, ptyHost } = setup()
     const id = await call(hostChannels.ptyCreate, { cols: 80, rows: 24 })

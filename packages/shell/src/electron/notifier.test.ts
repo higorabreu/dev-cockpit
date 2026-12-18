@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createElectronNotifier, type NotificationHandle } from './notifier.ts'
 
 function setup(supported = true) {
-  const created: Array<{ title: string; body: string }> = []
+  const created: Array<{ title: string; body: string; icon?: string }> = []
   const handlers = new Map<string, () => void>()
   let shown = 0
   const clicked: string[] = []
@@ -33,6 +33,15 @@ describe('createElectronNotifier', () => {
 
     expect(created).toEqual([{ title: 'Dev Cockpit', body: 'frontend: pnpm terminou' }])
     expect(shown()).toBe(1)
+  })
+
+  it('should hand the icon to the system when the notification has one', () => {
+    const { notifier, created } = setup()
+    const icon = 'data:image/png;base64,iVBORw0KGgo='
+
+    notifier.notify({ title: 't', body: 'b', tabId: 'tab-3', icon })
+
+    expect(created).toEqual([{ title: 't', body: 'b', icon }])
   })
 
   it('should report the tab when the notification is clicked', () => {
