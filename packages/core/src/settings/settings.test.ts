@@ -42,7 +42,7 @@ describe('parseSettings', () => {
       shortcuts: { toggleWindow: 'F12', holdTrigger: null, keys: {} },
       projects: { root: null, depth: 2 },
       connections: {},
-      system: { notifyAfterSeconds: 30, agentConnectHint: true, updates: 'off' },
+      system: { notifyAfterSeconds: 30, agentConnect: true, updates: 'off' },
       review: { layout: 'auto', sideRatio: 0.5, stackedRatio: 0.5, bases: {} },
       files: { autoSave: true, autoMerge: true, openPathsInCockpit: true },
       extensions: { disabled: [] },
@@ -128,11 +128,15 @@ describe('parseSettings', () => {
     expect(parseSettings({ projects: { root: '   ' } }).projects.root).toBeNull()
   })
 
-  it('should keep the agent connect hint on unless it was turned off when reading', () => {
-    expect(parseSettings({ system: { agentConnectHint: false } }).system.agentConnectHint).toBe(
-      false,
+  it('should keep agents connecting on their own unless it was turned off when reading', () => {
+    expect(parseSettings({ system: { agentConnect: false } }).system.agentConnect).toBe(false)
+    expect(parseSettings({ system: { agentConnect: 'no' } }).system.agentConnect).toBe(true)
+  })
+
+  it('should drop the old connect hint switch when reading a file that still has it', () => {
+    expect(parseSettings({ system: { agentConnectHint: false } }).system).not.toHaveProperty(
+      'agentConnectHint',
     )
-    expect(parseSettings({ system: { agentConnectHint: 'no' } }).system.agentConnectHint).toBe(true)
   })
 
   it('should keep saving and merging files on unless a boolean turned them off when reading', () => {

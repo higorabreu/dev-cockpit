@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { mkdirSync, openSync, readFileSync, watch, writeFileSync } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { basename, dirname, join } from 'node:path'
+import { basename, delimiter, dirname, join } from 'node:path'
 import { createComposeInspector } from '@dck/adapter-docker-cli'
 import { createGitHubReleaseSource } from '@dck/adapter-github'
 import { createJsoncSettingsText } from '@dck/adapter-jsonc'
@@ -56,6 +56,7 @@ import {
   Tray,
 } from 'electron'
 import { transcriptSources } from './agent-history/transcript-sources.ts'
+import { agentEnvironment, cockpitCli } from './agents/agent-environment.ts'
 import { createConnectorConnections } from './connections/connector-connections.ts'
 import { launchDaemon } from './daemon/daemon-launcher.ts'
 import { type DaemonLink, startDaemonLink } from './daemon/daemon-link.ts'
@@ -354,6 +355,12 @@ app.whenReady().then(async () => {
     agents: agentProfiles,
   })
   const savedTabs = createSavedTabsFile(join(app.getPath('userData'), 'open-tabs.json'), logger)
+  const agentCli = cockpitCli({
+    packaged: app.isPackaged,
+    execPath: process.execPath,
+    resourcesPath: process.resourcesPath,
+    repository: join(__dirname, '..', '..', '..'),
+  })
   const bridge = registerHostBridge({
     ipcMain: ipc,
     ptyHost: createNodePtyHost(),
@@ -414,7 +421,14 @@ app.whenReady().then(async () => {
     review: createGitDiffSource(),
     reviewNotes: createGitReviewNotes(),
     sessions: sessionInspector,
-    agents: agentProfiles,
+    agentEnvironment: () =>
+      agentEnvironment({
+        enabled: settingsStore.get().settings.system.agentConnect,
+        pluginDir: join(__dirname, 'integrations', 'claude-code'),
+        cli: agentCli,
+        inherited: process.env.CLAUDE_CODE_PLUGIN_DIRS,
+        delimiter,
+      }),
 
     environment: createEnvironmentInspector({
       processes: platform.processes,

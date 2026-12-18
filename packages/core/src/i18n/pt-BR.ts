@@ -18,9 +18,6 @@ export const ptBR = {
   'sessions.finishedUnknown': 'Terminou em {duration}',
   'sessions.needsYou': 'O agente precisa de você',
   'sessions.new': 'novo',
-  'sessions.connect.hint': 'Conecte e veja quando ele precisa de você',
-  'sessions.connect.action': 'Conectar',
-  'sessions.connect.dismiss': 'Agora não',
 
   'history.label': 'Conversas anteriores',
   'history.search': 'Buscar conversas',
@@ -109,7 +106,6 @@ export const ptBR = {
   'menu.cat.system': 'Sistema',
   'menu.agent.start': 'Iniciar agente',
   'menu.agent.resume': 'Retomar conversa',
-  'menu.agent.connect': 'Conectar ao cockpit',
   'menu.system.fullHeight': 'Altura total',
   'menu.system.panel': 'Painel lateral',
   'menu.system.theme': 'Tema claro ou escuro',
@@ -511,9 +507,9 @@ export const ptBR = {
   'settings.autostart': 'Iniciar com o sistema',
   'settings.notifyAfter': 'Avisar comando longo após',
   'settings.notifyAfter.unit': 'segundos',
-  'settings.agentConnectHint': 'Sugerir conectar o agente',
-  'settings.agentConnectHint.hint':
-    'Em Sessões, para agentes que não informam o que estão fazendo.',
+  'settings.agentConnect': 'Conectar agentes automaticamente',
+  'settings.agentConnect.hint':
+    'O Claude Code aberto numa aba mostra o que está fazendo, sem instalar nada. Vale para abas novas.',
   'settings.ref.opacityUp': 'Aumentar a opacidade',
   'settings.ref.opacityDown': 'Diminuir a opacidade',
   'settings.ref.fontBigger': 'Fonte maior',

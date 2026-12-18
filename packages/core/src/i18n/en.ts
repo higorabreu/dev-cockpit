@@ -19,9 +19,6 @@ export const en: Record<MessageKey, string> = {
   'sessions.finishedUnknown': 'Finished in {duration}',
   'sessions.needsYou': 'The agent needs you',
   'sessions.new': 'new',
-  'sessions.connect.hint': 'Connect it to see when it needs you',
-  'sessions.connect.action': 'Connect',
-  'sessions.connect.dismiss': 'Not now',
 
   'history.label': 'Past conversations',
   'history.search': 'Search conversations',
@@ -110,7 +107,6 @@ export const en: Record<MessageKey, string> = {
   'menu.cat.system': 'System',
   'menu.agent.start': 'Start agent',
   'menu.agent.resume': 'Resume conversation',
-  'menu.agent.connect': 'Connect to the cockpit',
   'menu.system.fullHeight': 'Full height',
   'menu.system.panel': 'Side panel',
   'menu.system.theme': 'Light or dark theme',
@@ -511,9 +507,9 @@ export const en: Record<MessageKey, string> = {
   'settings.autostart': 'Start with the system',
   'settings.notifyAfter': 'Notify a long command after',
   'settings.notifyAfter.unit': 'seconds',
-  'settings.agentConnectHint': 'Suggest connecting the agent',
-  'settings.agentConnectHint.hint':
-    'In Sessions, for agents that do not report what they are doing.',
+  'settings.agentConnect': 'Connect agents automatically',
+  'settings.agentConnect.hint':
+    'Claude Code started in a tab shows what it is doing, with nothing to install. Applies to new tabs.',
   'settings.ref.opacityUp': 'Raise opacity',
   'settings.ref.opacityDown': 'Lower opacity',
   'settings.ref.fontBigger': 'Bigger font',
