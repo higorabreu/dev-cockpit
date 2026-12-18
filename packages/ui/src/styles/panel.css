@@ -310,6 +310,82 @@
   color: var(--muted);
 }
 
+/* The arc of something in progress turns while it grows and shrinks (D106); at rest, a still arc.
+   Stepped to about 23 frames a second: at 14 px it looks the same and costs half the repaints */
+.garc {
+  transform-origin: 8px 8px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .garc {
+    animation: glyph-turn var(--motion-busy) steps(32) infinite;
+  }
+
+  .garc circle {
+    animation: glyph-breathe var(--motion-busy) steps(4) infinite;
+  }
+}
+
+/* Nothing turns while the panel is closed */
+#dock[data-open="false"] .garc,
+#dock[data-open="false"] .garc circle {
+  animation: none;
+}
+
+@keyframes glyph-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* An ease in and out written as eight straight pieces, since the steps take the place of the easing */
+@keyframes glyph-breathe {
+  0% {
+    stroke-dasharray: 15 100;
+    stroke-dashoffset: 0;
+  }
+
+  12.5% {
+    stroke-dasharray: 22.7 100;
+    stroke-dashoffset: -1.9;
+  }
+
+  25% {
+    stroke-dasharray: 45 100;
+    stroke-dashoffset: -7.5;
+  }
+
+  37.5% {
+    stroke-dasharray: 67.3 100;
+    stroke-dashoffset: -13.1;
+  }
+
+  50% {
+    stroke-dasharray: 75 100;
+    stroke-dashoffset: -15;
+  }
+
+  62.5% {
+    stroke-dasharray: 67.3 100;
+    stroke-dashoffset: -26;
+  }
+
+  75% {
+    stroke-dasharray: 45 100;
+    stroke-dashoffset: -57.5;
+  }
+
+  87.5% {
+    stroke-dasharray: 22.7 100;
+    stroke-dashoffset: -89;
+  }
+
+  100% {
+    stroke-dasharray: 15 100;
+    stroke-dashoffset: -100;
+  }
+}
+
 .stext {
   flex: 1;
   min-width: 0;

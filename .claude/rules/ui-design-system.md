@@ -51,8 +51,10 @@ paths:
   a tab switch, on the terminal <-> file toggle, on the window's show and hide (the hotkey's budget) or on
   the terminal's text. A pane that resizes a terminal keeps its grid and fits once at the end. All of it
   inside `@media (prefers-reduced-motion: no-preference)` (D92, `styles/motion.test.ts`). The session mascot
-  is the one exception (D98): a short gesture when its state changes and, only while an agent works, a slow
+  is one exception (D98): a short gesture when its state changes and, only while an agent works, a slow
   bob and a glance, on the svg's transform with the `--motion-mascot-*` tokens, stopped while the panel is
-  closed or the window hidden.
+  closed or the window hidden. The arc of something in progress (the `busy` and `starting` glyph) is the
+  other (D106): it turns while it grows and shrinks, on its transform and stroke with `--motion-busy`, only
+  while it is on screen, stopped while the panel is closed or the window hidden.
 - Styles for a feature go in its file in `ui/src/styles/`, imported in order by `styles/index.css`.
 - Components are keyboard accessible with the shortcut visible beside the action (see the accessibility rule).

@@ -109,6 +109,40 @@ describe('motion', () => {
     expect(ungated).toEqual([])
   })
 
+  it('should turn the arc of something in progress only when the system allows motion', () => {
+    // Arrange
+    const arc = rules.filter(
+      (rule) =>
+        /\.garc/.test(rule.selector) &&
+        moving(rule).some((line) => line.value !== 'none') &&
+        !rule.context.startsWith('@keyframes'),
+    )
+
+    // Act
+    const ungated = arc
+      .filter((rule) => rule.context !== NO_PREFERENCE)
+      .map((rule) => rule.selector)
+
+    // Assert
+    expect(arc.length).toBeGreaterThan(0)
+    expect(ungated).toEqual([])
+  })
+
+  it('should stop the arc of something in progress when the panel is closed', () => {
+    // Arrange
+    const closed = rules.filter((rule) => rule.selector.includes('#dock[data-open="false"] .garc'))
+
+    // Act
+    const stopped = closed.filter((rule) =>
+      rule.declarations.some((line) => line.property === 'animation' && line.value === 'none'),
+    )
+
+    // Assert
+    expect(stopped.map((rule) => rule.selector)).toEqual([
+      '#dock[data-open="false"] .garc,\n#dock[data-open="false"] .garc circle',
+    ])
+  })
+
   it('should move only opacity, transform and the size of what opens when the surfaces open and close', () => {
     // Arrange
     const allowed = /^(opacity|transform|visibility|grid-template-rows|width|flex-basis)$/
@@ -140,6 +174,11 @@ describe('motion', () => {
     const others = frames.flatMap((rule) =>
       rule.declarations
         .filter((line) => !/^(opacity|transform|grid-template-rows)$/.test(line.property))
+        // The arc of something in progress grows and shrinks on its stroke (D106)
+        .filter(
+          (line) =>
+            !(rule.context === '@keyframes glyph-breathe' && /^stroke-dash/.test(line.property)),
+        )
         .map((line) => `${rule.file} ${rule.context} ${line.property}`),
     )
 
