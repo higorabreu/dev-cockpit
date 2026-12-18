@@ -2388,3 +2388,19 @@ the log with its project and service.
 **How to revert:** drop `ComposeControl`, `compose-actions.ts` in `core/src/environment`,
 `compose-control.ts` in the adapter, the `environment:act` channel and the `DCK-DKR-*` codes, and draw the
 rows of `environment-section.ts` without buttons or menu; the section is read-only again, as D21 had it.
+
+## D106. The arc of something in progress turns
+
+**Decision:** the glyph of something in progress (`busy` and `starting`: a subagent at work, a Docker action
+running, a container coming up) turns while its arc grows and shrinks, one cycle per `--motion-busy`
+(1400 ms). It is a circle drawn three quarters from the top, so at rest, under `prefers-reduced-motion:
+reduce`, it is the same still arc as before. The turn is on the arc's transform and the breath on its
+stroke (`stroke-dasharray`, `stroke-dashoffset`), the one keyframe allowed to change something other than
+opacity, transform or a size; it runs only inside `prefers-reduced-motion: no-preference`, stops while the
+panel is closed, and Chromium stops it with the window hidden. The arc shows only while work runs, so at rest
+nothing moves. Together with the mascot (D98) it is the only motion that is not something opening or closing.
+**Reason:** approved by the maintainer on 2026-12-18, variant B of three prototypes (a plain turn, a turn
+with a growing arc, a stepped turn): a still arc read as a state that might be stuck.
+**How to revert:** give `busy` and `starting` back the arc path in `ui/src/panel/glyphs.ts`; drop the
+`.garc` rules and the `glyph-turn` and `glyph-breathe` keyframes in `styles/panel.css`, the `busy` motion
+token, their checks in `styles/motion.test.ts` and the exception in `.claude/rules/ui-design-system.md`.
