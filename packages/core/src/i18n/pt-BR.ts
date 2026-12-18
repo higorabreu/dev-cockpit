@@ -19,7 +19,7 @@ export const ptBR = {
   'sessions.needsYou': 'O agente precisa de você',
   'sessions.new': 'novo',
 
-  'history.label': 'Conversas anteriores',
+  'history.label': 'Histórico',
   'history.search': 'Buscar conversas',
   'history.searchIn': 'Buscar em {folder}',
   'history.searchAll': 'Buscar em todas as pastas',
@@ -55,7 +55,7 @@ export const ptBR = {
   'git.pushTip': 'Commits locais que ainda faltam enviar para {upstream}',
   'git.ticketTip': 'Abrir {key} no Jira',
 
-  'env.label': 'Ambiente',
+  'env.label': 'Docker',
   'env.summary.one': '{count} container',
   'env.summary.other': '{count} containers',
   'env.none': 'Nenhum arquivo compose encontrado',
