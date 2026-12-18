@@ -2308,8 +2308,9 @@ to `attachLinks` and `attachPaths`.
 sends the subagent's id, type, the description from its `agent-<id>.meta.json` and its transcript path
 over the daemon's new `subagent` topic (protocol 6). OSC 7501 child records (a report with an `id`) are
 kept as children of the tab instead of dropped. The window keeps the running children per tab
-(`subagentsAfter` in `core/src/attention`); a session row with children gets a chevron, folded by default,
-and the children leave on stop, when the agent ends or when the shell returns to idle, not on the parent's
+(`subagentsAfter` in `core/src/attention`); a session row with children is folded by default and shows their
+count before its folder, with a toggle that takes the folder's place on hover, on keyboard focus or while open
+(as Orca does, so every row keeps its folder in one column); the children leave on stop, when the agent ends or when the shell returns to idle, not on the parent's
 `Stop` (subagents run in the background). A click on a child with a transcript opens a read-only view over
 the tab, served by the shell's main process through the `TranscriptFollower` port: it accepts only a
 subagent transcript under Claude Code's projects folder, reads the last 256 KB once and then only appended

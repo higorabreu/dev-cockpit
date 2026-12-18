@@ -143,10 +143,10 @@ beneath it. A program that asks with
 
 ## Subagents
 
-A session row in the side panel's Sessions with running subagents gets a chevron with their count, folded
-by default. Unfolded, each child shows its type, what it was asked (when known), its state and how long it
+A session row in the side panel's Sessions with running subagents is folded by default and shows their
+count before its folder; on hover or keyboard focus a toggle takes the folder's place. Unfolded, each child shows its type, what it was asked (when known), its state and how long it
 has run. A child appears when it starts and leaves when it stops; all of them leave when the agent ends or
-the tab's shell returns to idle. Right and Left on the row or the chevron unfold and fold it.
+the tab's shell returns to idle. Right and Left on the row or the toggle unfold and fold it.
 
 From Claude Code, `SubagentStart` and `SubagentStop` run `bin/signal subagent`, which calls `dck agent
 signal subagent`. It keeps `agent_id` and `agent_type` (events with an empty type are Claude Code's own

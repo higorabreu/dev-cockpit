@@ -117,7 +117,7 @@ Acceptance criteria:
 ## Phase 3: subagents (done, D102)
 
 - [x] Keep OSC 7501 child records as children of the tab; add `SubagentStart` and `SubagentStop` to the plugin.
-- [x] A session row with subagents gets a chevron; children show type, what they do, state and elapsed time.
+- [x] A session row with subagents gets a count and a toggle; children show type, what they do, state and elapsed time.
 - [x] A click opens a read-only, live view of the subagent's transcript over the tab; the parent row goes back.
 - Done as: `subagentSignal` in `cli/src/hook-input.ts` (the task from Claude Code's `agent-<id>.meta.json`),
   `subagentsAfter` and `readProgramChild` in `core/src/attention`, the `TranscriptFollower` port with

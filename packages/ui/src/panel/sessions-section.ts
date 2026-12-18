@@ -122,15 +122,14 @@ export function createSessionsSection(
       'button',
       {
         type: 'button',
-        class: 'schev',
-        'data-focus': `schev-${tabId}`,
+        class: 'subtoggle',
+        'data-focus': `subtoggle-${tabId}`,
         'aria-expanded': String(open),
         'aria-controls': `subs-${tabId}`,
         'aria-label': `${action}, ${i18n.plural('sessions.subagents.count', count)}`,
         'data-tip': action,
       },
-      h('span', { class: 'schev-count' }, String(count)),
-      icon(CHEVRON, 10, 'schev-icon'),
+      icon(CHEVRON, 12, 'subtoggle-icon'),
     )
     button.addEventListener('click', () => toggle(tabId))
     button.addEventListener('keydown', (event) => {
@@ -267,6 +266,18 @@ export function createSessionsSection(
                     : describe(i18n, info, source.agent(tab.id)),
               ),
             ),
+            // Folded, the count sits before the folder; the toggle takes the folder's place on hover
+            subagents.length > 0 &&
+              !unfolded.has(tab.id) &&
+              h(
+                'span',
+                {
+                  class: 'subcount',
+                  'aria-hidden': 'true',
+                  'data-tip': i18n.plural('sessions.subagents.count', subagents.length),
+                },
+                `+${subagents.length}`,
+              ),
             asks || done
               ? h('span', { class: 'new' }, i18n.t('sessions.new'))
               : info && h('span', { class: 'smeta' }, folder(info.cwd)),
@@ -283,8 +294,7 @@ export function createSessionsSection(
           return h(
             'div',
             { class: 'sitem' },
-            row,
-            chevron(tab.id, subagents.length),
+            h('div', { class: 'shost' }, row, chevron(tab.id, subagents.length)),
             open && subagentList(tab.id, tab.label, subagents),
           )
         })
