@@ -2547,10 +2547,10 @@ A running window does not pick an install up until a point it consumes accepts i
 **How to revert:** revert the commits of the plan; an installed folder is plain data the loader already
 listed before, and deleting `extensions/` takes everything out.
 
-## D112. Code extensions run in one extension host that the daemon starts on demand (proposed)
+## D112. Code extensions run in one extension host that the daemon starts on demand
 
-**Status:** proposed; the open questions of [plans/extension-host.md](../plans/extension-host.md) are
-decided by the maintainer before its step 2.
+**Status:** approved by the maintainer on 2026-12-19, with the recommendation of each open question of
+[plans/extension-host.md](../plans/extension-host.md).
 **Decision:** phase 3 of the extensions plan, refining D35. An extension's code (`main`, a bundled
 JavaScript file, only from the `installed` source) runs in one shared extension host process, a child of
 the daemon with the daemon's binary, started on the first call for a connector of an approved, enabled

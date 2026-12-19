@@ -1,6 +1,7 @@
 # Extension host: code extensions in a process of their own
 
-**Status:** Proposed (D112). The open questions at the end are decided by the maintainer before step 2.
+**Status:** Approved (D112), step 1 done. The maintainer accepted the recommendation of every open question
+on 2026-12-19.
 
 ## Goal
 
@@ -54,7 +55,7 @@ The RSS is mostly the Electron binary's shared pages; with the cockpit running t
 the window and the daemon, so its PSS can only be lower than measured here. A host that ran for every user
 would not fit in the 28 MB left; a host that runs only for a code extension does.
 
-## Decisions (proposed)
+## Decisions
 
 ### Process model
 
@@ -313,7 +314,7 @@ catch an extension that reaches further than it said; they do not stop one that 
   difference from Orca, which binds consent to the package's content.
 - **`dck ext approve <id>`** shows what is asked and what grew since the last approval, and asks
   `Allow acme.tracker to run code? [y/N]`; `--yes` answers it for scripts.
-- **Install and `--yes`** (open question 8): on a terminal, a code extension asks one question that covers
+- **Install and `--yes`** (question Q8): on a terminal, a code extension asks one question that covers
   both writing and running, after the summary with its permissions. `--yes` alone installs it and leaves it
   in `needs approval` (exit 0, with a line naming `dck ext approve`); `--approve` implies `--yes` and also
   records the approval. Without a terminal and without either flag the command exits 64, as D111 does. A
@@ -333,7 +334,7 @@ Electron's Node and an addon built for another ABI fails at load. The refusal's 
 ### Versioning
 
 - The manifest's `apiVersion` is the major of both the manifest and the API; the app supports exactly one
-  (open question 5), and a different one is `DCK-EXT-003`, as today. The API package's semver major equals
+  (question Q5), and a different one is `DCK-EXT-003`, as today. The API package's semver major equals
   it.
 - Additions are minors: a new method or field, never a changed one. An extension that needs a minor raises
   its `engines.dck` to the release that shipped it (the pattern of VS Code's `engines.vscode` and of
@@ -351,14 +352,14 @@ Electron's Node and an addon built for another ABI fails at load. The refusal's 
   connector it belongs to; it is never in the host's environment, arguments or logs.
 - Node's permission model is not used in version 1. Node itself says it "does not protect against
   malicious code", and `--allow-net` is all or nothing; limiting file writes and child processes as a
-  seat belt is a later spike (open question 6).
+  seat belt is a later spike (question Q6).
 - Signing and a curated index belong to phase 5.
 
 ### Licensing note
 
 An extension is a separate process that talks to the cockpit over a protocol, so it is generally not a
 derivative work of the AGPL core and its author may choose any license. The API package, which authors
-import for its types, is proposed under MIT (open question 2) so that importing it raises no question. This
+import for its types, is under MIT (question Q2) so that importing it raises no question. This
 is not legal advice; `docs/extensions.md` states it and it is reviewed before anyone relies on it.
 
 ## Performance budgets
@@ -367,7 +368,7 @@ is not legal advice; `docs/extensions.md` states it and it is reviewed before an
 | --- | --- | --- |
 | No enabled code extension | No host process; idle memory and cold start within the run's noise of `main` | `measure.cjs` idle phase counts host processes; `supervisor.test.ts` spawns nothing without a call |
 | Daemon at rest | PSS within 2 MB of `main`; `daemon.cjs` grows at most 40 KB | `measure.cjs` idle and size phases |
-| Host at rest, one connector active | At most 40 MB PSS, reported apart from the 350 MB idle budget (open question 3) | A `host` row in `measure.cjs`, found by its `--dck-extension-host` argument |
+| Host at rest, one connector active | At most 40 MB PSS, reported apart from the 350 MB idle budget (question Q3) | A `host` row in `measure.cjs`, found by its `--dck-extension-host` argument |
 | Host start | Spawn to `host.initialize` answered under 150 ms | Timing in the supervisor's log line; `host-process.test.ts` bounds it loosely for CI |
 | Activation | Under 100 ms for the example extension | Same log line |
 | A 1000-item list across the process boundary | Under 10 ms p95 over the in-process path, validation included | A `host` phase in `measure.cjs`: 100 round trips of the example's 1000-item fixture, against the same list in process |
@@ -390,7 +391,7 @@ New codes are named here by meaning and numbered when built, after the last code
 
 The `CON` texts name no service ("The service rejected the token") because catalog error messages take no
 parameter; they show under the connector's own name. Built-in connectors keep their `GLB`, `GHB` and `JRA`
-codes (open question 4).
+codes (question Q4).
 
 ## Acceptance criteria
 
@@ -427,7 +428,7 @@ Each step is one PR, useful on its own, gated and measured where it touches a bu
 
 ### Step 1: this design
 
-- [x] XH-T1. `plans/extension-host.md`, D112 (proposed), the phase 3 row and sketch of
+- [x] XH-T1. `plans/extension-host.md`, D112, the phase 3 row and sketch of
   `plans/extensions.md` point here.
 
 ### Step 2: account checks move to the daemon
@@ -500,7 +501,7 @@ per task.
 ### Later, each on a real need
 
 - The API minors (`secrets`, `settings`, `storage`, `http.post`).
-- The Node permission model spike (open question 6).
+- The Node permission model spike (question Q6).
 - Several hosts, if a shared host's crashes cannot be told apart in practice.
 - `dck ext dev` and `dck ext update` come with the install work (D111), which reads `.dck-source.json`;
   an update re-checks the approval as above.
@@ -513,9 +514,11 @@ per task.
 - Extensions in another language over stdio; the protocol allows it later.
 - Connectors with an account shape other than an address, an optional e-mail and a token (OAuth).
 
-## Open questions
+## Decided questions
 
-| Id | Question | Recommendation | Consequence |
+Decided by the maintainer on 2026-12-19: each recommendation below holds.
+
+| Id | Question | Decision | Consequence |
 | --- | --- | --- | --- |
 | Q1 | Does API version 1 keep only what the three connectors use (`http.get`, `log`, `connectors`, the token per call), with secrets, settings, storage and POST as later minors? | Yes (D5, simple) | An extension needing one of those waits for its minor |
 | Q2 | The API package's published name and license? | `@devcockpit/extension-api` on npm (the scope D77 owns), `@dck/extension-api` in the workspace; MIT | Authors import its types without an AGPL question |
