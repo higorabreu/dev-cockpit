@@ -2419,3 +2419,23 @@ with a growing arc, a stepped turn): a still arc read as a state that might be s
 **How to revert:** give `busy` and `starting` back the arc path in `ui/src/panel/glyphs.ts`; drop the
 `.garc` rules and the `glyph-turn` and `glyph-breathe` keyframes in `styles/panel.css`, the `busy` motion
 token, their checks in `styles/motion.test.ts` and the exception in `.claude/rules/ui-design-system.md`.
+
+## D107. Notifications can sound with the cockpit's own tones
+
+**Decision:** two settings turn each kind of notification off on its own (`system.notifyNeedsYou`,
+`system.notifyFinished`, both on), and `system.notificationSound` picks the sound: the cockpit's own (`dck`,
+the default), the system's (`system`, what notifications had before) or none (`none`). The cockpit's tones are
+two notes a fourth apart struck like a wooden bar in a small room, synthesized with Web Audio when a
+notification plays and closed after it, so there is no audio file and nothing held at rest: rising when an
+agent needs the user, like a question, and falling when a long task finishes. With them the system
+notification is silent. Several notifications within five seconds sound once (`createSoundGate`), and a tab
+the user is looking at neither notifies nor sounds, as before. Picking the cockpit's tones plays the rising
+one as a preview.
+**Reason:** approved by the maintainer on 2026-12-19 (option B; of the prototypes, the wooden rising and
+falling pair). Orca, the reference looked at, has only a sound with its notifications; the tones are the
+cockpit's own, not copied files. A custom sound file and a volume control were left out: more input to
+validate for little gain. The cockpit's tones are the default because the system's sound is often none on
+Linux, so a notification went unheard.
+**How to revert:** drop the three keys from `settingsSchema`, their rows in `ui/src/settings/settings-view.ts`
+and their text; `ui/src/sound/` and `core/src/attention/notification-sound.ts`; the `silent` field of
+`TabNotification` and its handling in the host bridge and the Electron notifier.

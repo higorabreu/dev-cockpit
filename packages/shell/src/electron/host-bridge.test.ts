@@ -558,6 +558,14 @@ describe('registerHostBridge clipboard and window', () => {
     expect(notified).toEqual([{ title: 'Dev Cockpit', body: 'b', tabId: 'tab-2', icon }])
   })
 
+  it('should pass the wish for no system sound along when the notification is silent', () => {
+    const { call, notified } = setup()
+
+    call(hostChannels.notificationsShow, { title: 't', body: 'b', tabId: 'tab-2', silent: true })
+
+    expect(notified).toEqual([{ title: 't', body: 'b', tabId: 'tab-2', silent: true }])
+  })
+
   it.each([
     { kind: 'another type', icon: 'data:image/svg+xml;base64,PHN2Zz4=' },
     { kind: 'a file address', icon: 'file:///home/ana/acme.png' },

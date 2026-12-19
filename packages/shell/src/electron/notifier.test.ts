@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createElectronNotifier, type NotificationHandle } from './notifier.ts'
 
 function setup(supported = true) {
-  const created: Array<{ title: string; body: string; icon?: string }> = []
+  const created: Array<{ title: string; body: string; icon?: string; silent?: boolean }> = []
   const handlers = new Map<string, () => void>()
   let shown = 0
   const clicked: string[] = []
@@ -42,6 +42,14 @@ describe('createElectronNotifier', () => {
     notifier.notify({ title: 't', body: 'b', tabId: 'tab-3', icon })
 
     expect(created).toEqual([{ title: 't', body: 'b', icon }])
+  })
+
+  it('should ask the system for no sound when the notification is silent', () => {
+    const { notifier, created } = setup()
+
+    notifier.notify({ title: 't', body: 'b', tabId: 'tab-3', silent: true })
+
+    expect(created).toEqual([{ title: 't', body: 'b', silent: true }])
   })
 
   it('should report the tab when the notification is clicked', () => {

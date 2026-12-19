@@ -89,6 +89,7 @@ function openShortcuts(
       themes: fixedThemes(noUserThemes('/home/ana/.config/dck/themes')),
       openThemeFile: async () => true,
       previewOpacity: () => undefined,
+      previewChime: () => undefined,
       keymap,
     },
   )

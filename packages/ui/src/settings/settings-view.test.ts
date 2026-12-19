@@ -138,6 +138,7 @@ function open(
   document.body.append(overlay)
   const settings = fakeSettings(locked, initial, file)
   let closed = false
+  const chimes: string[] = []
   const view = createSettingsView(
     { overlay, body },
     {
@@ -151,6 +152,7 @@ function open(
       themes: fixedThemes(noUserThemes('/home/ana/.config/dck/themes')),
       openThemeFile: async () => true,
       previewOpacity: () => undefined,
+      previewChime: (chime) => void chimes.push(chime),
       keymap: createKeymap(keyboard),
     },
   )
@@ -172,6 +174,7 @@ function open(
     emitFile: settings.emitFile,
     opens: settings.opens,
     isClosed: () => closed,
+    chimes,
   }
 }
 
@@ -315,6 +318,62 @@ describe('settings view selects', () => {
     expect(body.querySelector(`#${labelId}`)?.textContent).toBe('Review layout')
     expect(shown).toBe('Side by side')
     expect(patches).toEqual([{ review: { layout: 'auto' } }])
+    view.close()
+  })
+
+  it('should save the notification sound and play the rising tone when the cockpit sounds are picked', async () => {
+    const initial = {
+      ...defaultSettings,
+      system: { ...defaultSettings.system, notificationSound: 'none' },
+    }
+    const { combobox, page, patches, chimes, view } = open([], api, initial as Settings)
+    page('system')
+    const sound = combobox('system.notificationSound')
+    sound.focus()
+
+    press(sound, 'Enter')
+    press(sound, 'Home')
+    press(sound, 'Enter')
+    await settle()
+
+    expect(patches).toEqual([{ system: { notificationSound: 'dck' } }])
+    expect(chimes).toEqual(['ask'])
+    expect(sound.closest('[data-setting]')?.querySelector('.shint')).toBeNull()
+    view.close()
+  })
+
+  it('should play no tone when the system sound is picked', async () => {
+    const { combobox, page, patches, chimes, view } = open()
+    page('system')
+    const sound = combobox('system.notificationSound')
+    sound.focus()
+
+    press(sound, 'Enter')
+    press(sound, 'ArrowDown')
+    press(sound, 'Enter')
+    await settle()
+
+    expect(patches).toEqual([{ system: { notificationSound: 'system' } }])
+    expect(chimes).toEqual([])
+    view.close()
+  })
+
+  it('should save each notice on its own when its box is cleared', async () => {
+    const { body, page, patches, view } = open()
+    page('system')
+    const needsYou = body.querySelector<HTMLInputElement>(
+      '[data-focus="set-system.notifyNeedsYou"]',
+    )
+    const finished = body.querySelector<HTMLInputElement>(
+      '[data-focus="set-system.notifyFinished"]',
+    )
+
+    needsYou?.click()
+    await settle()
+
+    expect(needsYou?.checked).toBe(false)
+    expect(finished?.checked).toBe(true)
+    expect(patches).toEqual([{ system: { notifyNeedsYou: false } }])
     view.close()
   })
 
