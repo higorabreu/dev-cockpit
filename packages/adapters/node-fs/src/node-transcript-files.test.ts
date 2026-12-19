@@ -61,8 +61,9 @@ describe('createNodeTranscriptFiles', () => {
   })
 })
 
-const until = async (check: () => boolean) => {
-  for (let n = 0; n < 100 && !check(); n++) await new Promise((resolve) => setTimeout(resolve, 20))
+const until = async (check: () => boolean, tries = 100) => {
+  for (let n = 0; n < tries && !check(); n++)
+    await new Promise((resolve) => setTimeout(resolve, 20))
 }
 
 describe('createNodeTranscriptFiles, following one file', () => {
@@ -88,9 +89,11 @@ describe('createNodeTranscriptFiles, following one file', () => {
       changes++
     })
 
-    // Act
-    await appendFile(path, '{}\n')
-    await until(() => changes > 0)
+    // Act: macOS may miss a write made before its watch stream starts, so write until one is seen
+    for (let n = 0; n < 100 && changes === 0; n++) {
+      await appendFile(path, '{}\n')
+      await until(() => changes > 0, 1)
+    }
     stop()
     const seen = changes
     await appendFile(path, '{}\n')
