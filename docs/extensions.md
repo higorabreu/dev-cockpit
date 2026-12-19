@@ -76,7 +76,8 @@ A point can also limit the sources whose extensions may contribute to it. A decl
 source refuses the whole extension (`DCK-EXT-002`), with the point and the allowed sources in the detail.
 
 One point is registered: `connectors`. Any other key in `contributes` is refused as unknown; `themes` and
-`sections` are the next candidates.
+`sections` are candidates; today a theme is a file in the `themes` folder beside `settings.json`,
+outside the loader (D93).
 
 ### `connectors`
 

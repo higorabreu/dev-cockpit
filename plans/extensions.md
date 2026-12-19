@@ -120,7 +120,7 @@ for a failed check.
 | **0. Foundation** | Manifest v1, a contribution point registry, extension sources with precedence, the extensions folder, `dck ext list`, the built-in extension | Pure `core` plus a files adapter |
 | **1. Harness** | The `standards` contribution point: standards files, `.dck/`, `dck init`, `dck standards`, `dck render`, `dck check`, built-in examples | Phase 0 |
 | **1b. Packs** | `dck ext install\|enable\|disable\|remove\|dev`, from a folder, a git URL or npm (D77), and packs as the first installable extension kind | Phase 1 |
-| 2. Agent tools | Harness and project context as MCP tools (the old M2-T13), so an agent queries the same engine | An MCP server, planned in the roadmap |
+| 2. Agent tools | Project context as MCP tools (the old M2-T13), so an agent queries the same engine; the harness part went with D36 | An MCP server, milestone 4 of the roadmap |
 | 3. Connectors | An **extension host** (a dedicated Node process) that loads JavaScript or TypeScript extensions written against a dck API, permissions shown and approved at install, GitLab and Jira as the two reference connectors | The provider-neutral refactor of the core ports |
 | 4. Interface | Declarative contributions (panel sections, hold menu items, settings fields, themes as token overrides) drawn by the host | Phase 3 |
 | 5. Sharing | A curated index in a repository (id, repository, pinned hash), then possibly a store with signing | Phase 3 |
@@ -181,11 +181,8 @@ A **pack** is an extension whose only contribution is `standards`, so the manife
 
 ### Later phases, sketched
 
-- **Provider-neutral core (before phase 3).** Today about a hundred references to GitLab sit in the shell,
-  the ui, the daemon and the core: `GitLabConnection` is a core port, `connections.gitlab` is fixed in the
-  settings schema, `createGitLabViews` is fixed in the daemon, and the views and `HostApi` channels are
-  specific to merge requests. They become a connection and a view per provider id, and Jira is built in the
-  repository as the second real connector (M2-T7) on that shape.
+- **Provider-neutral core (done with `plans/connectors.md`, D41).** GitLab, Jira and GitHub are built-in
+  connectors behind one connection and view shape per provider id; no provider port is left in the core.
 - **Extension host (decided, D35).** The VS Code model: extensions are JavaScript or TypeScript modules written
   against an API package (`@dck/extension-api`) and loaded by **a dedicated Node process**, the extension
   host, separate from the window and from the daemon. The host talks to the rest of the product over
@@ -228,6 +225,11 @@ scanning and search, and system notifications.
 | F1 | A valid manifest loads; an invalid one is reported with its path and field and the others still load; an unknown contribution point, or an entry that needs code, is refused with a clear message | Test |
 | F2 | Extensions from the four sources are found, ordered by precedence, with the shadowed ones listed, and a disabled extension contributes nothing | Test |
 | F3 | The built-in extension goes through the same registry as an installed one and shows in `dck ext list` with its source | Test |
+
+Criteria C1 to C9 belonged to the harness and the packs, dropped with them (D36); kept as the record.
+
+| Id | Criterion | Verification |
+| --- | --- | --- |
 | C1 | With no standard anywhere, the app and the CLI behave as before, and `dck render` says there is nothing to render | Test |
 | C2 | The user enables a built-in example and changes one field in their own file; `render` and `check` apply the change without editing the original | Test |
 | C3 | `dck check branch` exits 0 when the current branch matches, and non-zero with the failing rule and its message otherwise; nothing is printed on success | Test with a fake git |
@@ -261,7 +263,7 @@ Phase 0, the foundation:
   folder is `dev-cockpit` on Linux and set by the window itself, and the settings store reads the file again
   before it saves, so an edit made by the CLI survives.
 
-Phase 1, the harness (the `standards` contribution point):
+Phase 1, the harness (the `standards` contribution point), dropped (D36):
 
 - [ ] EXT-T4. `core`: the standard schema, the rule kinds, `{variable}` expansion, per-field replacement, and
   pure `render` and `check` functions. A new error domain `STD`. Tests for every rule kind and for
@@ -275,7 +277,7 @@ Phase 1, the harness (the `standards` contribution point):
 - [ ] EXT-T8. `docs/harness.md`: the file format reference, the rule kinds, precedence, and recipes for a git
   `commit-msg` hook and a CI step. (C8)
 
-Phase 1b, packs:
+Phase 1b, packs, dropped (D36); installing from a folder, a git URL or npm comes back on its own (D77):
 
 - [ ] EXT-T9. The extensions folder lifecycle: `dck ext install` from a folder or a git URL with an approval
   step, `enable`, `disable`, `remove` and `dev`. (C7)
@@ -294,7 +296,7 @@ Decided with the maintainer on 2026-11-12:
 | Q3 | Which `applies` values are built in? | `branch`, `commit`, `pr`, `review` and `code-style` get dedicated handling (for example `dck check branch` reads the current branch); any other name is a free application rendered and checked by name |
 | D35 | How does extension code run (phase 3)? | In a dedicated extension host process with a JavaScript API, separate from the window (the VS Code model) |
 
-Still open, with a proposal:
+Left open when the harness was dropped (D36), so no longer asked:
 
 | Id | Question | Proposal |
 | --- | --- | --- |

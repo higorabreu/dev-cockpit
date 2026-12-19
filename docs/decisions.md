@@ -17,6 +17,10 @@ runs on Linux.
 **Decision:** the core runs as a daemon; the window, the CLI and the MCP server are its clients.
 **Reason:** the MCP server is started by the Claude CLI and the app may be closed. It also makes the
 shell replaceable.
+**Since then:** the daemon holds what must outlive the window: the connector views and their cache
+(D41), the agents' signals and subagent reports relayed to the window (D37, D102) and the toggle. The
+rest (PTY, git, files, Docker, projects, themes) runs in the shell, which composes the adapters in its own
+process. The MCP server is still planned (roadmap) and will be a client of the daemon.
 
 ## D3. Electron, with a performance budget and a replacement criterion
 
@@ -80,6 +84,10 @@ Hat's Cockpit on Linux.
 
 **Decision:** `packages/design/tokens.json` as the source, Radix UI for accessibility and Tailwind for
 styling. A calm, dense direction, without an AI look. Terminal and panel share the palette.
+**Reverted on 2026-12-19:** Radix UI and Tailwind are dropped. The interface stayed plain TypeScript on
+the DOM with plain CSS over the generated tokens, with no framework, and Radix needs React; the
+accessibility they were for comes from the design system's own components and the contrast checks. The
+tokens as the single source and the direction stand.
 
 ## D11. The "review comment becomes a rule" loop leaves the roadmap
 
@@ -178,6 +186,8 @@ system-specific, such as the secret store (libsecret on Linux).
 window depend on Electron, not on Linux. This way, replacing the shell with Tauri replaces a single adapter.
 **Rule:** logic (like the `DockController`) lives in `core` and is tested with fakes; the adapter only
 translates the port to the technology's API.
+**Since then:** there is no `packages/adapters/electron`: the code that only exists inside Electron lives in
+`shell/src/electron/`, since only the shell runs Electron.
 
 ## D19. Errors and protocol: adopted standards
 
