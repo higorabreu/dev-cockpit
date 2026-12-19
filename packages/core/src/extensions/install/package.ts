@@ -80,9 +80,8 @@ export function checkPackage(
     // A folder entry may end with a slash
     const path = entry.kind === 'directory' ? entry.path.replace(/\/$/, '') : entry.path
     const shown = JSON.stringify(path)
-    if (entry.kind === 'link' || entry.kind === 'other') {
-      return unsafe(`${shown} is a link or a special file`)
-    }
+    if (entry.kind === 'link') return unsafe(`${shown} is a link`)
+    if (entry.kind === 'other') return unsafe(`${shown} is a special file`)
     const problem = pathProblem(path)
     if (problem !== undefined) return unsafe(`${shown} has ${problem}`)
     for (const parent of parentsOf(path)) folderKeys.add(foldKey(parent))

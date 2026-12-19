@@ -250,7 +250,7 @@ describe('dck ext install from a folder', () => {
     const result = await run(['install', './nord', '--yes'])
 
     expect(result.code).toBe(EXIT.failed)
-    expect(result.err).toBe('Unsafe extension package: "passwd" is a link or a special file\n')
+    expect(result.err).toBe('Unsafe extension package: "passwd" is a link\n')
     expect(await readdir(join(root, 'config'))).toEqual([])
   })
 

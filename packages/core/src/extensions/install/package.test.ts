@@ -65,13 +65,14 @@ describe('checkPackage', () => {
     const result = checkPackage([file(MANIFEST_FILE, '{}'), { kind: 'link', path: 'secrets' }])
 
     expect(codeOf(result)).toBe('DCK-EXT-006')
-    expect(detailOf(result)).toContain('"secrets" is a link or a special file')
+    expect(detailOf(result)).toContain('"secrets" is a link')
   })
 
   it('should refuse a device or a pipe when the package holds one', () => {
     const result = checkPackage([{ kind: 'other', path: 'fifo' }])
 
     expect(codeOf(result)).toBe('DCK-EXT-006')
+    expect(detailOf(result)).toContain('"fifo" is a special file')
   })
 
   it('should refuse two files when their names differ only in case', () => {
