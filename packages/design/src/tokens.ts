@@ -81,8 +81,36 @@ export interface ThemeTokens {
   readonly terminal: TerminalPalette
 }
 
+// The session mascot's art: fixed like the logo's, the same in every theme, so the face that carries the state
+// always sits on the same dark visor
+export interface MascotPalette {
+  readonly visor: string
+  readonly glass: string
+  readonly shine: string
+  readonly face: {
+    readonly working: string
+    readonly needsYou: string
+    readonly yourTurn: string
+    readonly done: string
+    readonly quiet: string
+    readonly shell: string
+  }
+  // In the order a new tab takes them: neighbors stay easy to tell apart
+  readonly helmet: {
+    readonly white: string
+    readonly lilac: string
+    readonly coral: string
+    readonly blue: string
+    readonly teal: string
+    readonly pink: string
+    readonly sand: string
+    readonly graphite: string
+  }
+}
+
 export interface Tokens {
   readonly themes: Readonly<Record<ThemeName, ThemeTokens>>
+  readonly mascot: MascotPalette
   readonly mix: {
     readonly sectorIdle: number
     readonly sectorSelected: number
@@ -107,7 +135,19 @@ export interface Tokens {
     readonly header: number
   }
   readonly radius: { readonly small: string; readonly medium: string; readonly large: string }
-  readonly motion: { readonly fast: string; readonly normal: string; readonly easing: string }
+  readonly motion: {
+    readonly fast: string
+    readonly normal: string
+    readonly easing: string
+    // The session mascot: its glass sliding, a gesture on a new state, and its slow motion while it works
+    // (a bob, a glance with a blink)
+    readonly mascotVisor: string
+    readonly mascotGesture: string
+    readonly mascotBob: string
+    readonly mascotLook: string
+    // One turn of the arc of something in progress, while it grows and shrinks (D106)
+    readonly busy: string
+  }
 }
 
 export const tokens: Tokens = tokensJson

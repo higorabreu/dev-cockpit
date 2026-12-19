@@ -19,6 +19,7 @@ export const SHORTCUT_IDS = [
   'projects',
   'fileSearch',
   'views',
+  'history',
   'panel',
   'settings',
   'theme',

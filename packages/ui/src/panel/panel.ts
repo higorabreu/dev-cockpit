@@ -13,6 +13,9 @@ export interface PanelSection {
   // How many things wait for the user; above zero the rail button gets a dot
   waiting(): number
   body(): HTMLElement
+  // A body that keeps its own DOM (a search box, a scrolled list): `body` gives a fixed placeholder, so the
+  // redraw leaves it alone, and the section puts its node back into each new body here
+  mount?(body: HTMLElement): void
 }
 
 export interface PanelElements {
@@ -176,6 +179,10 @@ export function createPanel(options: PanelOptions) {
     // The list is rebuilt on every change; without saving, the scroll returns to the top
     const scrolled = panel.querySelector('.pscroll')?.scrollTop ?? 0
     panel.replaceChildren(content)
+    for (const section of options.sections) {
+      const body = panel.querySelector<HTMLElement>(`#sec-${section.id} .body`)
+      if (body) section.mount?.(body)
+    }
     const scroller = panel.querySelector('.pscroll')
     if (scroller) scroller.scrollTop = scrolled
     settleEnter()
@@ -345,5 +352,7 @@ export function createPanel(options: PanelOptions) {
       render()
     },
     refresh: () => void refresh(),
+    // Opens the panel and the section, and brings it into view
+    reveal: focusSection,
   }
 }

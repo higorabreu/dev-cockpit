@@ -44,7 +44,7 @@ export function contrastChecks(tokens: Tokens, theme: ThemeName): readonly Contr
   const selectedLine = (base: Shade) => mixed(tokens.mix.lineSelected, base)
   const terminalSelected = (percent: number) => mixed(percent, bg)
 
-  const pairs: ReadonlyArray<readonly [string, Shade, Shade, number]> = [
+  const pairs: readonly Pair[] = [
     ['primary text on the window', fg, bg, TEXT],
     // Reverse video (pager and editor status lines) swaps them: the window color on a cell of text color
     ['reverse video in the terminal', bg, fg, TEXT],
@@ -145,15 +145,70 @@ export function contrastChecks(tokens: Tokens, theme: ThemeName): readonly Contr
     ),
   )
 
-  return [...pairs, ...ansi, ...code].map(([name, foreground, background, minimum]) => {
-    const ratio = contrastRatio(foreground.rgb, background.rgb)
-    return {
-      name,
-      foreground: foreground.ref,
-      background: background.ref,
-      ratio,
-      minimum,
-      passes: ratio >= minimum,
-    }
+  return [...pairs, ...ansi, ...code].map(measure)
+}
+
+type Pair = readonly [string, Shade, Shade, number]
+
+function measure([name, foreground, background, minimum]: Pair): ContrastCheck {
+  const ratio = contrastRatio(foreground.rgb, background.rgb)
+  return {
+    name,
+    foreground: foreground.ref,
+    background: background.ref,
+    ratio,
+    minimum,
+    passes: ratio >= minimum,
+  }
+}
+
+// Shares of the glass and of the state's tint over the face while the visor is down (the art's opacities)
+export const MASCOT_GLASS = 0.45
+export const MASCOT_TINT = 0.16
+
+// The mascot's art is the same in every theme: its face carries the state on the visor, and its helmet edge
+// meets the panel of the built-in dark and light themes (the light one draws the control border around it)
+export function mascotContrastChecks(tokens: Tokens): readonly ContrastCheck[] {
+  const { mascot } = tokens
+  const shade = (ref: string, hex: string): Shade => ({ ref, rgb: parseHex(hex) })
+  const visor = shade('mascot.visor', mascot.visor)
+  const glass = shade('mascot.glass', mascot.glass)
+  const faces = Object.entries(mascot.face).map(([name, hex]) => shade(`mascot.face.${name}`, hex))
+  const helmets = Object.entries(mascot.helmet).map(([name, hex]) =>
+    shade(`mascot.helmet.${name}`, hex),
+  )
+  // What shows through the glass: the glass over the color, then the state's tint over both
+  const behindGlass = (color: Shade, tint: Shade): Shade => ({
+    ref: `${color.ref} behind the glass`,
+    rgb: mix(tint.rgb, mix(glass.rgb, color.rgb, MASCOT_GLASS), MASCOT_TINT),
   })
+  const working = shade('mascot.face.working', mascot.face.working)
+  const dark = tokens.themes.dark.color
+  const light = tokens.themes.light.color
+  const pairs: Pair[] = [
+    ...faces.map((face): Pair => [`${face.ref} on the visor`, face, visor, GRAPHIC]),
+    // The visor closes over the working face; the quiet one's stops above its eyes
+    [
+      'working face behind the glass',
+      behindGlass(working, working),
+      behindGlass(visor, working),
+      GRAPHIC,
+    ],
+    ...helmets.map((helmet): Pair => [`${helmet.ref} around the visor`, helmet, visor, GRAPHIC]),
+    ...helmets.map(
+      (helmet): Pair => [
+        `${helmet.ref} on the dark panel`,
+        helmet,
+        shade('dark colors.surface', dark.surface),
+        GRAPHIC,
+      ],
+    ),
+    [
+      'helmet edge on the light panel',
+      shade('light colors.controlLine', light.controlLine),
+      shade('light colors.surface', light.surface),
+      GRAPHIC,
+    ],
+  ]
+  return pairs.map(measure)
 }
