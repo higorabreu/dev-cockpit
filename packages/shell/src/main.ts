@@ -715,7 +715,8 @@ app.whenReady().then(async () => {
   // installed extension applies at the next start or the next change here
   const stopWatchingExtensions = watchFolder({
     folder: extensionsFolder,
-    relevant: () => true,
+    // A hidden name is the installer's staging, never an extension
+    relevant: (name) => !name.startsWith('.'),
     watch: (folder, listener) => watch(folder, listener),
     onChange: () => void extensionThemes.reload(),
     scheduler: {
