@@ -3,8 +3,7 @@ import type { Logger } from '../ports/logger.ts'
 const PROFILE = /^[A-Za-z0-9._-]{1,64}$/
 
 export type ProfileCheck =
-  | { readonly kind: 'valid'; readonly profile: string | undefined }
-  | { readonly kind: 'invalid' }
+  { readonly kind: 'valid'; readonly profile: string | undefined } | { readonly kind: 'invalid' }
 
 // The profile prefixes every keyring key, so a bad one stops the boot instead of being refused there later
 export function checkProfile(value: string | undefined, logger: Logger): ProfileCheck {

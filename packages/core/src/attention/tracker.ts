@@ -41,8 +41,7 @@ interface TabState {
 }
 
 type Unseen =
-  | { readonly kind: 'finished'; readonly command: FinishedCommand }
-  | { readonly kind: 'needs-you' }
+  { readonly kind: 'finished'; readonly command: FinishedCommand } | { readonly kind: 'needs-you' }
 
 const DEFAULT_MARK_AFTER_MS = 3000
 const DEFAULT_NOTIFY_AFTER_MS = 30_000
