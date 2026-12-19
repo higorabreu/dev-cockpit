@@ -9,6 +9,7 @@ import {
   MAX_TAB_NAME,
   openTab,
   paintTab,
+  projectTabLabel,
   renameTab,
   reorderTabs,
   stepTab,
@@ -228,5 +229,31 @@ describe('paintTab', () => {
 
     expect(paintTab(painted, 'a', 'coral')).toBe(painted)
     expect(paintTab(painted, 'missing', 'blue')).toBe(painted)
+  })
+})
+
+describe('projectTabLabel', () => {
+  it('should keep the project name when the project has no tab yet', () => {
+    const labels = ['notes']
+
+    const label = projectTabLabel(labels, 'acme-api', false)
+
+    expect(label).toBe('acme-api')
+  })
+
+  it('should number the new tab when the project is already open', () => {
+    const labels = ['acme-api', 'notes']
+
+    const label = projectTabLabel(labels, 'acme-api', true)
+
+    expect(label).toBe('acme-api(2)')
+  })
+
+  it('should take the next free number when the project is open in several tabs', () => {
+    const labels = ['acme-api', 'acme-api(2)']
+
+    const label = projectTabLabel(labels, 'acme-api', true)
+
+    expect(label).toBe('acme-api(3)')
   })
 })
