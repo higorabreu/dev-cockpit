@@ -3,6 +3,37 @@
 Newest first. Generated from Conventional Commits by release-please. The 0.1.0 entry at the end was
 written by hand for a private build, before the first public release.
 
+## [0.17.0](https://github.com/higorabreu/dev-cockpit/compare/v0.16.0...v0.17.0) (2026-12-19)
+
+
+### Features
+
+* a mascot shows each session state in the sidebar and in notifications ([#152](https://github.com/higorabreu/dev-cockpit/issues/152)) ([02950de](https://github.com/higorabreu/dev-cockpit/commit/02950deb033133e5606c9ab99397a863880d623a))
+* a session row lists its subagents and follows one live ([#161](https://github.com/higorabreu/dev-cockpit/issues/161)) ([c698d74](https://github.com/higorabreu/dev-cockpit/commit/c698d74d5f69b15b8a85b3b9303a64430ce92071))
+* a tab that had Claude Code reopens on the same conversation ([#156](https://github.com/higorabreu/dev-cockpit/issues/156)) ([943fdfe](https://github.com/higorabreu/dev-cockpit/commit/943fdfe75d8f220005d1799f77d9c937955f35b5))
+* a tab that had Codex reopens on the same conversation ([#163](https://github.com/higorabreu/dev-cockpit/issues/163)) ([308f635](https://github.com/higorabreu/dev-cockpit/commit/308f635b3220a75aa16279902e543b4c7be45040))
+* Claude Code connects by itself in every cockpit terminal ([#153](https://github.com/higorabreu/dev-cockpit/issues/153)) ([450dbd8](https://github.com/higorabreu/dev-cockpit/commit/450dbd8f7984a58402073579ad39a2aa4f5f0af5))
+* give the logo the session mascot's visor ([#148](https://github.com/higorabreu/dev-cockpit/issues/148)) ([72da29a](https://github.com/higorabreu/dev-cockpit/commit/72da29a8bb76b646fa51f6e37b037a36e7f5adcb))
+* past agent conversations in the side panel, resumed in a new tab ([#151](https://github.com/higorabreu/dev-cockpit/issues/151)) ([2d2cc89](https://github.com/higorabreu/dev-cockpit/commit/2d2cc89732deb25b7b1e6dea85ff6406910df5c7))
+* restart, stop and start containers and run Compose Up and Down from the Docker section ([#167](https://github.com/higorabreu/dev-cockpit/issues/167)) ([b66321d](https://github.com/higorabreu/dev-cockpit/commit/b66321d9fb5cf70eb5b8d8b862bd2f62f6d4af44))
+* the past conversations filter lives in the search box ([#154](https://github.com/higorabreu/dev-cockpit/issues/154)) ([5f284c0](https://github.com/higorabreu/dev-cockpit/commit/5f284c0046fa063765b6f8bb6e8becd533e193c5))
+* **ui:** name the side sections Docker and History ([#155](https://github.com/higorabreu/dev-cockpit/issues/155)) ([abc168d](https://github.com/higorabreu/dev-cockpit/commit/abc168d4f48b72ea165b6d3055181deb45c9bb3a))
+* **ui:** show the ports a compose container publishes in the Docker section ([#169](https://github.com/higorabreu/dev-cockpit/issues/169)) ([fd5535e](https://github.com/higorabreu/dev-cockpit/commit/fd5535e9dd84fe4e426ada06c6a85066ddf243c9))
+* **ui:** turn the arc of something in progress while it grows and shrinks ([#168](https://github.com/higorabreu/dev-cockpit/issues/168)) ([1c678c2](https://github.com/higorabreu/dev-cockpit/commit/1c678c2f520a2e331b1c7be5df6d437d8931d390))
+
+
+### Bug Fixes
+
+* open one more tab when the picked project is already open ([#149](https://github.com/higorabreu/dev-cockpit/issues/149)) ([daa9ea3](https://github.com/higorabreu/dev-cockpit/commit/daa9ea3ecc6f48d379fd81d08edfa37c75595b78))
+* show a Claude Code subagent once when its terminal record shares the hook's id ([#164](https://github.com/higorabreu/dev-cockpit/issues/164)) ([48a4beb](https://github.com/higorabreu/dev-cockpit/commit/48a4bebf1b8abd16650302c48833a549dfea809f))
+* **ui:** clear the History search once a found conversation opens ([#166](https://github.com/higorabreu/dev-cockpit/issues/166)) ([dc74897](https://github.com/higorabreu/dev-cockpit/commit/dc74897fafc90efc403bfabfde8cd731e14ecd95))
+* **ui:** formal wording for the empty menu and the keep-in-front hint ([#159](https://github.com/higorabreu/dev-cockpit/issues/159)) ([11e55dd](https://github.com/higorabreu/dev-cockpit/commit/11e55dd5ec5c293bb863eca773d4e6a0ff317303))
+* **ui:** open a Ctrl+clicked link once inside an agent's TUI ([#160](https://github.com/higorabreu/dev-cockpit/issues/160)) ([fafe8ac](https://github.com/higorabreu/dev-cockpit/commit/fafe8acab1ce5c485f0e4bab36672b9a157e5315))
+* **ui:** paste once on a right or middle click inside an agent ([#162](https://github.com/higorabreu/dev-cockpit/issues/162)) ([27696f6](https://github.com/higorabreu/dev-cockpit/commit/27696f69129f2e27be22bca6685b276446adc968))
+* **ui:** put the subagent toggle in the folder's slot, as a count at rest ([#165](https://github.com/higorabreu/dev-cockpit/issues/165)) ([5d23064](https://github.com/higorabreu/dev-cockpit/commit/5d2306411a9dda95fa39ed4f061550699bddcf40))
+* **ui:** the agent hints name no agent and fit one line ([#157](https://github.com/higorabreu/dev-cockpit/issues/157)) ([8af2d79](https://github.com/higorabreu/dev-cockpit/commit/8af2d79277ec80c5e808db600b556ee422a7ed2b))
+* **ui:** the folder filter reads "Nesta pasta", and interface text stays formal ([#158](https://github.com/higorabreu/dev-cockpit/issues/158)) ([e31d835](https://github.com/higorabreu/dev-cockpit/commit/e31d835fe4e6f9a22825c75e4e9c93decf9744dc))
+
 ## [0.16.0](https://github.com/higorabreu/dev-cockpit/compare/v0.15.0...v0.16.0) (2026-12-14)
 
 
