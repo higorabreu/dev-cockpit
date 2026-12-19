@@ -2453,3 +2453,38 @@ away the simplest path, dropping a file in a folder, and wait on the installer. 
 adds the extension path where it pays off.
 **How to revert:** nothing is built yet; drop the `themes` point from `docs/extensions.md` and the line in
 `plans/themes.md`.
+
+## D110. Installed extensions bring color themes beside the user's folder
+
+**Decision:** the `themes` contribution point ([plans/theme-extensions.md](../plans/theme-extensions.md)),
+as D108 announced. `contributes.themes` lists 1 to 20 `{ "path" }` entries, each a theme file of D93's format
+inside the extension's folder, relative and lexically confined (each name starts with a letter or a digit,
+`/` between folders, `.json`); the file must give its own `name` and `type`. **Only installed extensions may
+contribute** (`DCK-EXT-002` otherwise): the built-in themes stay bundled in the window for the first paint,
+the global folder's `themes` is the user's own and stays outside the loader (so disabling `dck.global` never
+hides it), and a cloned repository may not restyle the whole cockpit. The host finds the extensions with the
+`ExtensionFinder`, loads them with `extensions.disabled` and reads each declared file through `StateFiles`
+with the reader of the user's files (`shell/src/themes/theme-reader.ts`): over 256 KB, missing, broken or
+nameless is left out and logged with the extension and the path, never the content; the values a theme does
+not use are not kept either; at most 100 extension themes. The window gets both on `themes:list` and
+`themes:changed` (`ThemeFiles`: the user's folder plus `extensions`). A name and type already taken keeps the
+first: built-in, then the user's files, then the extensions by id; the later one is left out and named
+under its picker, with its extension ("themes/dusk.json from Acme Themes is left out: ..."). An extension's
+theme is read-only: Copy writes it into the user's folder, there is no Edit. In the picker its option shows
+the extension's name at the right, cut by an ellipsis at `size.selectDetail` (160 px), and the tooltip
+"From the extension Acme Themes (acme.themes)"; a user theme keeps its file name and gains "Your theme, in
+themes/dusk.json"; a built-in theme has neither, so the picker of a user with no theme file and no extension
+is unchanged. The extensions folder (or the config directory until it exists) is watched, not recursively,
+and `extensions.disabled` reloads the themes too, so an install, update, removal or a disable applies at
+once; a mode whose theme went away uses dck with the existing note. An edit inside an installed extension
+applies at the next start or the next change to the folder.
+**Reason:** D108 (option C), with the details approved by the maintainer on 2026-12-19: the user's file wins
+over an extension's so installing never changes a picked theme; watching inside each extension was left out
+to stay light, since installing, updating and removing land as a rename into the folder.
+**How to revert:** drop `core/src/themes/themes-point.ts` and its entry in `CONTRIBUTION_POINTS`,
+`ExtensionTheme` and `ThemeFiles` (the host API back to `UserThemes`), `shell/src/themes/extension-themes.ts`,
+`theme-files.ts` and the extensions folder watch in `main.ts` (with `@dck/adapter-extension-files` in the
+shell's dependencies), the `extension` entries, `isExtensionTheme` and the origin detail and tips in
+`ui/src/themes/theme-catalog.ts` and `ui/src/settings/theme-section.ts`, the `settings.colorTheme.origin.*`
+and `takenExtension` entries, and the `selectDetail` token with the ellipsis in `styles/select.css`.
+`theme-reader.ts` and `folder-watch.ts` can stay.
