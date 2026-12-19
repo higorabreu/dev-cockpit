@@ -94,7 +94,7 @@ import { createNotice } from './tabs/notice.ts'
 import { createSessionWatcher } from './tabs/sessions-watcher.ts'
 import { createTabBar } from './tabs/tab-bar.ts'
 import { createTabList } from './tabs/tab-list.ts'
-import { createTabMenu, type MenuSwatches } from './tabs/tab-menu.ts'
+import { createTabMenu, type MenuAction, type MenuSwatches } from './tabs/tab-menu.ts'
 import { type FilePlace, filePathHint, folderPathHint, pathRoute } from './terminal/path-open.ts'
 import { createTerminalSession, type TerminalSession } from './terminal/terminal-session.ts'
 import { activeTheme } from './themes/theme-catalog.ts'
@@ -851,6 +851,11 @@ export async function startApp(
           render: () => panel.render(),
         },
         i18n,
+        {
+          open: (url) => api.external.openLink(url),
+          copy: (text) => void api.clipboard.writeText(text).then(() => notice.copied(text)),
+          menu: openPortMenu,
+        },
       ),
     ],
     afterPointer: () => focusActive(),
@@ -1111,6 +1116,20 @@ export async function startApp(
     }
     update(activateTab(state, tabId))
     void fileTabs.openFile(tabId, path, place.line, place.column)
+  }
+
+  // Under a port in the Docker section; a refresh may have redrawn the button, so focus finds it by its key
+  function openPortMenu(actions: readonly MenuAction[], anchor: HTMLElement, pointer: boolean) {
+    const box = anchor.getBoundingClientRect()
+    const key = anchor.dataset.focus
+    menu.open(
+      actions,
+      box.left,
+      box.bottom,
+      false,
+      () => document.querySelector<HTMLElement>(`[data-focus="${key}"]`)?.focus(),
+      { pointer },
+    )
   }
 
   // A folder Ctrl+clicked in a terminal: a tab there or the file manager; the focus returns to that terminal

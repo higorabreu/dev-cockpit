@@ -16,6 +16,7 @@ import {
 } from '@dck/core'
 import type { MenuAction } from '../tabs/tab-menu.ts'
 import { h, icon } from './dom.ts'
+import { type PortActions, portList } from './environment-ports.ts'
 import { activityGlyph } from './glyphs.ts'
 import type { PanelSection } from './panel.ts'
 
@@ -71,6 +72,7 @@ function uptimeText(i18n: Translator, status: string): string | undefined {
 export function createEnvironmentSection(
   source: EnvironmentSource,
   i18n: Translator,
+  ports: PortActions,
 ): PanelSection {
   const busy = new Map<string, ActionKind>()
   const failures = new Map<string, { code: ErrorCode; timer: ReturnType<typeof setTimeout> }>()
@@ -278,7 +280,12 @@ export function createEnvironmentSection(
       h(
         'span',
         { class: 'etext', 'data-tip': container.status || undefined },
-        h('span', { class: 'ename' }, service),
+        h(
+          'span',
+          { class: 'eline' },
+          h('span', { class: 'ename' }, service),
+          portList(i18n, container, ports),
+        ),
         failureText(key, 'span') || (showName && h('span', { class: 'esub' }, container.name)),
       ),
       running

@@ -12,6 +12,7 @@ const container = (service: string, state: ContainerState): ComposeContainer => 
   name: `acme-${service}-1`,
   state,
   health: undefined,
+  ports: [],
   status: '',
 })
 

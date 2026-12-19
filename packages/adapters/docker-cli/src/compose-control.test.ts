@@ -34,6 +34,7 @@ const api: ComposeContainer = {
   name: 'acme-api-1',
   state: 'running',
   health: undefined,
+  ports: [],
   status: 'Up 1 hour',
 }
 

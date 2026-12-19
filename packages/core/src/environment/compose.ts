@@ -1,4 +1,5 @@
 import type { ComposeContainer, ContainerState } from '../ports/environment.ts'
+import { publishedPorts } from './compose-ports.ts'
 
 function stateOf(state: string, health: string): ContainerState {
   if (state === 'running') return health === 'starting' ? 'starting' : 'running'
@@ -20,6 +21,7 @@ function toContainer(entry: unknown): ComposeContainer | undefined {
     state: stateOf(text('State'), health),
     health: health === 'healthy' || health === 'unhealthy' ? health : undefined,
     status: text('Status'),
+    ports: publishedPorts(record),
   }
 }
 

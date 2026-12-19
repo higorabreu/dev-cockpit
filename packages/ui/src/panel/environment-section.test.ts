@@ -20,6 +20,7 @@ const container = (service: string, state: ContainerState): ComposeContainer => 
   name: `acme-${service}-1`,
   state,
   health: undefined,
+  ports: [],
   status: state === 'running' ? 'Up 2 hours' : 'Exited (0) 1 hour ago',
 })
 
@@ -47,6 +48,7 @@ function draw(containers: readonly ComposeContainer[], language: 'en' | 'pt-BR' 
       render: () => document.body.replaceChildren(section.body()),
     },
     createTranslator(language),
+    { open: () => undefined, copy: () => undefined, menu: () => undefined },
   )
   document.body.replaceChildren(section.body())
   const row = (service: string) =>
