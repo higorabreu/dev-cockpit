@@ -33,7 +33,8 @@ export interface DaemonLinkOptions {
   // Called when the found daemon is older than this shell version; the caller
   // shuts it down (by `shutdown`, or by force if it does not know the method) and starts a new one
   replaceDaemon?(shutdown: () => Promise<boolean>): Promise<void>
-  // Called on the first connection failure, for whoever wants to start the daemon
+  // Called on the first connection failure, and again on the first one after the daemon was reached, for
+  // whoever wants to start the daemon
   onUnavailable?(): void
   readonly retryMs?: number
 }
@@ -120,6 +121,8 @@ export function startDaemonLink(options: DaemonLinkOptions): DaemonLink {
     })
     await client.subscribe('views', (data) => guard('views', () => options.onViews?.(data)))
     ready = client
+    // A daemon that stops later (a crash, a kill) is started again by the next failed attempt
+    reportedUnavailable = false
     guard('ready', () => options.onReady?.())
   }
 
