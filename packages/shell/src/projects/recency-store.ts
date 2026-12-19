@@ -1,4 +1,4 @@
-import { type Logger, recordInteraction } from '@dck/core'
+import { type Logger, recordInteraction, type StateFiles } from '@dck/core'
 import { createPathListFile } from './path-list-file.ts'
 
 export interface RecencyStore {
@@ -6,8 +6,8 @@ export interface RecencyStore {
   touch(path: string): Promise<void>
 }
 
-export function createRecencyStore(file: string, logger: Logger): RecencyStore {
-  const storage = createPathListFile(file, logger, 'recent projects')
+export function createRecencyStore(file: string, logger: Logger, files: StateFiles): RecencyStore {
+  const storage = createPathListFile(file, logger, 'recent projects', files)
   let recent: readonly string[] | undefined
 
   async function list() {

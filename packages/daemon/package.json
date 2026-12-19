@@ -17,6 +17,7 @@
     "@dck/adapter-jira": "workspace:^",
     "@dck/adapter-macos-keychain": "workspace:^",
     "@dck/adapter-node-fetch": "workspace:^",
+    "@dck/adapter-node-fs": "workspace:^",
     "@dck/adapter-node-net": "workspace:^",
     "@dck/adapter-secret-tool": "workspace:^",
     "@dck/core": "workspace:^",

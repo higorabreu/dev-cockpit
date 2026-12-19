@@ -83,8 +83,9 @@ packages/
 - **The boundaries are tested.** `core/src/conventions.test.ts` checks that the core imports no package
   but zod, that adapters do not import each other, that the UI imports only the core and the design
   system from the workspace, and that only adapters, platform folders and entry points touch the file
-  system, processes or the operating system's name. The state files the shell still writes with `node:fs`
-  are listed there and leave the list as they move behind a port.
+  system, processes or the operating system's name, with no exception list. The app's own files
+  (settings, open tabs, themes, caches) go through the `StateFiles` port, and the project list through
+  `ProjectScanner` ([plans/state-files.md](../plans/state-files.md)).
 
 ## Source layout
 

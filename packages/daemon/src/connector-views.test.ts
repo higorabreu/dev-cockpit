@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createNodeStateFiles } from '@dck/adapter-node-fs'
 import {
   connectorTokenKey,
   GITHUB_CONNECTOR,
@@ -31,7 +32,13 @@ describe('createConnectorViews', () => {
   it("should read each connector's token from the given store when its views refresh", async () => {
     // Arrange
     const secrets = new RecordingSecretStore()
-    const views = createConnectorViews({ stateDir, logger: silentLogger, secrets, profile: 'dev' })
+    const views = createConnectorViews({
+      stateDir,
+      files: createNodeStateFiles(),
+      logger: silentLogger,
+      secrets,
+      profile: 'dev',
+    })
     const gitlab = views.get(GITLAB_CONNECTOR.id)
     const jira = views.get(JIRA_CONNECTOR.id)
     const github = views.get(GITHUB_CONNECTOR.id)

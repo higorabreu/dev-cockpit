@@ -1,6 +1,6 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import type { Project } from '@dck/core'
+import type { Project, ProjectScanner } from '@dck/core'
 
 const SUBMODULE_PATH = /^\s*path\s*=\s*(.+?)\s*$/gm
 
@@ -52,6 +52,6 @@ async function scan(directory: string, depth: number): Promise<Project[]> {
 }
 
 // A repository is a project, and so is each submodule declared in .gitmodules
-export async function scanProjects(root: string, depth = 2): Promise<readonly Project[]> {
-  return scan(root, depth)
+export function createNodeProjectScanner(): ProjectScanner {
+  return { scan }
 }

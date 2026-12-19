@@ -1,7 +1,7 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { findRepositoryRoot } from '@dck/adapter-extension-files'
 import { createJsoncSettingsText } from '@dck/adapter-jsonc'
+import { createNodeStateFiles } from '@dck/adapter-node-fs'
 import {
   createTranslator,
   environmentLanguages,
@@ -20,7 +20,13 @@ export interface FullCliOptions extends Omit<CliDeps, 't' | 'env' | 'ext'> {
   readonly configDir: string
 }
 
-const readText = (path: string) => readFile(path, 'utf8').catch(() => undefined)
+const stateFiles = createNodeStateFiles()
+
+// A file the CLI cannot read is treated as absent: the command then says what it found missing
+const readText = async (path: string) => {
+  const read = await stateFiles.read(path)
+  return read.ok ? read.value : undefined
+}
 
 // The language chosen in the window's settings, else the terminal's
 export async function translatorForUser(
@@ -48,16 +54,7 @@ export async function runFullCli(
       logger: silentLogger,
       text: settingsText,
       readFile: readText,
-      writeFile: async (path, text) => {
-        const temporary = `${path}.tmp`
-        return mkdir(dirname(path), { recursive: true })
-          .then(() => writeFile(temporary, text))
-          .then(() => rename(temporary, path))
-          .then(
-            () => true,
-            () => false,
-          )
-      },
+      writeFile: async (path, text) => (await stateFiles.write(path, text)).ok,
     }),
   })
 }

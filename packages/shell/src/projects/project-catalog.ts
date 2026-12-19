@@ -1,6 +1,5 @@
-import { type ProjectCatalog, rankProjects } from '@dck/core'
+import { type ProjectCatalog, type ProjectScanner, rankProjects } from '@dck/core'
 import type { FavoritesStore } from './favorites-store.ts'
-import { scanProjects } from './project-scan.ts'
 import type { RecencyStore } from './recency-store.ts'
 
 export interface ProjectScanConfig {
@@ -14,6 +13,7 @@ export function createProjectCatalog(
   config: ProjectScanConfig | (() => ProjectScanConfig),
   recency: RecencyStore,
   favorites: FavoritesStore,
+  scanner: ProjectScanner,
 ): ProjectCatalog {
   const current = () => (typeof config === 'function' ? config() : config)
   return {
@@ -21,7 +21,7 @@ export function createProjectCatalog(
       const { root, depth } = current()
       if (root === null) return []
       const [projects, recent, pinned] = await Promise.all([
-        scanProjects(root, depth),
+        scanner.scan(root, depth),
         recency.list(),
         favorites.list(),
       ])

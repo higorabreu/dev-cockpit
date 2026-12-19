@@ -1,6 +1,10 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
-import { type Logger, type ViewCache, type ViewCacheData, viewItemSchema } from '@dck/core'
+import {
+  type Logger,
+  type StateFiles,
+  type ViewCache,
+  type ViewCacheData,
+  viewItemSchema,
+} from '@dck/core'
 import { z } from 'zod'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -20,16 +24,12 @@ const dataSchema = z.object({
 })
 
 // An unreadable or otherwise broken file becomes "no cache": the server is the source, the file only speeds things up
-export function createFileViewCache(file: string, logger: Logger): ViewCache {
-  // Each write gets its own temporary file: views saving at the same time would rename each other's away
-  let writes = 0
+export function createFileViewCache(file: string, logger: Logger, files: StateFiles): ViewCache {
   return {
     async load() {
-      const text = await readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => {
-        if (error.code !== 'ENOENT')
-          logger.warn('views cache unreadable', { file, code: error.code })
-        return undefined
-      })
+      const read = await files.read(file)
+      if (!read.ok) logger.warn('views cache unreadable', { file, error: read.error.message })
+      const text = read.ok ? read.value : undefined
       if (text === undefined) return undefined
       let raw: unknown
       try {
@@ -45,21 +45,10 @@ export function createFileViewCache(file: string, logger: Logger): ViewCache {
     },
 
     async save(data: ViewCacheData) {
-      writes += 1
-      const temporary = `${file}.${process.pid}.${writes}.tmp`
-      try {
-        await mkdir(dirname(file), { recursive: true, mode: 0o700 })
-        await writeFile(temporary, JSON.stringify(data), { mode: 0o600 })
-        await rename(temporary, file)
-      } catch (error) {
-        logger.error('could not save the views cache', { file, error: String(error) })
-        await rm(temporary, { force: true }).catch((cleanup: unknown) =>
-          logger.warn('could not remove the temporary views cache', {
-            file: temporary,
-            error: String(cleanup),
-          }),
-        )
-      }
+      // Connector data: only the user may read it
+      const written = await files.write(file, JSON.stringify(data), { private: true })
+      if (!written.ok)
+        logger.error('could not save the views cache', { file, error: written.error.message })
     },
   }
 }

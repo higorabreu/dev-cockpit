@@ -1,3 +1,4 @@
+import { createNodeStateFiles } from '@dck/adapter-node-fs'
 import { defaultEndpoint, defaultStateDir } from '@dck/adapter-node-net'
 import { checkProfile, createJsonLogger } from '@dck/core'
 import { createConnectorViews } from './connector-views.ts'
@@ -16,6 +17,7 @@ async function main() {
 
   const views = createConnectorViews({
     stateDir,
+    files: createNodeStateFiles(),
     logger,
     secrets: systemSecretStore(),
     profile: profile.profile,

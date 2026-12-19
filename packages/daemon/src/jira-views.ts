@@ -11,6 +11,7 @@ import {
   type Logger,
   ok,
   type SecretStore,
+  type StateFiles,
   type ViewSource,
   type ViewsService,
 } from '@dck/core'
@@ -34,6 +35,7 @@ export function taskViews(client: IssueTrackerSource): ViewSource {
 // The token comes from the keyring on every fetch and is never kept in the process
 export function createJiraViews(options: {
   stateDir: string
+  files: StateFiles
   logger: Logger
   secrets: SecretStore
   // Same profile as the shell, so both read the same keyring key
@@ -55,7 +57,7 @@ export function createJiraViews(options: {
         ? taskViews(createJiraClient({ http, baseUrl: url, email, token: token.value }))
         : undefined
     },
-    cache: createFileViewCache(join(stateDir, 'jira-views-cache.json'), logger),
+    cache: createFileViewCache(join(stateDir, 'jira-views-cache.json'), logger, options.files),
     clock: { now: Date.now },
     logger,
   })

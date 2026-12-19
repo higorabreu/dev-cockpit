@@ -1,3 +1,4 @@
+import { createNodeStateFiles } from '@dck/adapter-node-fs'
 import { defaultStateDir } from '@dck/adapter-node-net'
 import { checkProfile, createJsonLogger } from '@dck/core'
 import { createConnectorViews, startDaemon } from '@dck/daemon'
@@ -14,6 +15,7 @@ export async function runDaemonProcess(endpoint: string): Promise<void> {
   let stopDaemon = async () => process.exit(0)
   const views = createConnectorViews({
     stateDir: process.env.DCK_STATE_DIR ?? defaultStateDir(),
+    files: createNodeStateFiles(),
     logger,
     secrets: systemSecretStore(),
     profile: profile.profile,

@@ -1,4 +1,3 @@
-import { access, mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   type Logger,
@@ -6,6 +5,7 @@ import {
   parseThemeFile,
   type SettingsFileLocation,
   type SettingsText,
+  type StateFiles,
   type ThemeFile,
   themeFileBase,
   type UserTheme,
@@ -16,6 +16,7 @@ export interface ThemeStoreOptions {
   // The themes folder beside settings.json; created by the first theme written
   readonly folder: string
   readonly text: SettingsText
+  readonly files: StateFiles
   readonly logger: Logger
 }
 
@@ -27,7 +28,7 @@ const EXTENSION = '.json'
 const stem = (file: string) => file.slice(0, -EXTENSION.length)
 
 export function createThemeStore(options: ThemeStoreOptions) {
-  const { folder, text, logger } = options
+  const { folder, text, files: disk, logger } = options
   let current: UserThemes = noUserThemes(folder)
   let loaded: Promise<UserThemes> | undefined
   // The last version of each file that read as JSON with comments, kept while a save leaves it broken
@@ -41,41 +42,41 @@ export function createThemeStore(options: ThemeStoreOptions) {
   }
 
   async function files(): Promise<string[]> {
-    try {
-      const names = await readdir(folder)
-      return names
-        .filter((name) => name.endsWith(EXTENSION))
-        .sort()
-        .slice(0, MAX_THEMES)
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code
-      if (code !== 'ENOENT') logger.warn('themes folder unreadable', { folder, code })
+    const names = await disk.list(folder)
+    if (!names.ok) {
+      logger.warn('themes folder unreadable', { folder, error: names.error.message })
       return []
     }
+    return names.value
+      .filter((name) => name.endsWith(EXTENSION))
+      .sort()
+      .slice(0, MAX_THEMES)
   }
 
   async function readOne(file: string): Promise<UserTheme | undefined> {
     const path = join(folder, file)
-    try {
-      if ((await stat(path)).size > MAX_BYTES) {
-        logger.warn('theme file too large, left out', { file })
-        return undefined
-      }
-      const read = text.read(await readFile(path, 'utf8'))
-      if (read.kind === 'invalid') {
-        const kept = lastGood.get(file)
-        return kept
-          ? { file, path, theme: kept, issues: [], invalid: read.at }
-          : { file, path, issues: [], invalid: read.at }
-      }
-      const { theme, issues } = parseThemeFile(read.value, stem(file))
-      lastGood.set(file, theme)
-      return { file, path, theme, issues }
-    } catch (error) {
-      // Removed between the listing and the read, or not a file
-      logger.warn('theme file unreadable', { file, error: String(error) })
+    const size = await disk.size(path)
+    if (size.ok && size.value !== undefined && size.value > MAX_BYTES) {
+      logger.warn('theme file too large, left out', { file })
       return undefined
     }
+    const content = size.ok ? await disk.read(path) : size
+    if (!content.ok) {
+      logger.warn('theme file unreadable', { file, error: content.error.message })
+      return undefined
+    }
+    // Removed between the listing and the read
+    if (content.value === undefined) return undefined
+    const read = text.read(content.value)
+    if (read.kind === 'invalid') {
+      const kept = lastGood.get(file)
+      return kept
+        ? { file, path, theme: kept, issues: [], invalid: read.at }
+        : { file, path, issues: [], invalid: read.at }
+    }
+    const { theme, issues } = parseThemeFile(read.value, stem(file))
+    lastGood.set(file, theme)
+    return { file, path, theme, issues }
   }
 
   async function read(): Promise<UserThemes> {
@@ -91,11 +92,9 @@ export function createThemeStore(options: ThemeStoreOptions) {
     const base = themeFileBase(theme.name)
     for (let index = 1; ; index += 1) {
       const name = `${index === 1 ? base : `${base}-${index}`}${EXTENSION}`
-      const taken = await access(join(folder, name)).then(
-        () => true,
-        () => false,
-      )
-      if (!taken) return name
+      const taken = await disk.size(join(folder, name))
+      // A name that cannot be checked is tried: the write then says why it failed
+      if (!taken.ok || taken.value === undefined) return name
     }
   }
 
@@ -124,19 +123,15 @@ export function createThemeStore(options: ThemeStoreOptions) {
     // A new file named after the theme, never over another; written beside it and renamed
     create(theme: ThemeFile): Promise<SettingsFileLocation | undefined> {
       return serial(async () => {
-        try {
-          await mkdir(folder, { recursive: true })
-          const path = join(folder, await freeName(theme))
-          const temporary = `${path}.tmp`
-          await writeFile(temporary, `${JSON.stringify(theme, null, 2)}\n`)
-          await rename(temporary, path)
-          logger.info('theme written', { file: path })
-          adopt(await read())
-          return { path, folder }
-        } catch (error) {
-          logger.error('could not write theme', { folder, error: String(error) })
+        const path = join(folder, await freeName(theme))
+        const written = await disk.write(path, `${JSON.stringify(theme, null, 2)}\n`)
+        if (!written.ok) {
+          logger.error('could not write theme', { folder, error: written.error.message })
           return undefined
         }
+        logger.info('theme written', { file: path })
+        adopt(await read())
+        return { path, folder }
       })
     },
     onChange(listener: (themes: UserThemes) => void) {
