@@ -52,7 +52,7 @@ describe('parseSettings', () => {
         notifyAfterSeconds: 30,
         notifyNeedsYou: true,
         notifyFinished: true,
-        notificationSound: 'system',
+        notificationSound: 'dck',
         agentConnect: true,
         updates: 'off',
       },

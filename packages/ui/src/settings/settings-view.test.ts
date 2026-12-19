@@ -322,7 +322,11 @@ describe('settings view selects', () => {
   })
 
   it('should save the notification sound and play the rising tone when the cockpit sounds are picked', async () => {
-    const { combobox, page, patches, chimes, view } = open()
+    const initial = {
+      ...defaultSettings,
+      system: { ...defaultSettings.system, notificationSound: 'none' },
+    }
+    const { combobox, page, patches, chimes, view } = open([], api, initial as Settings)
     page('system')
     const sound = combobox('system.notificationSound')
     sound.focus()
@@ -339,11 +343,7 @@ describe('settings view selects', () => {
   })
 
   it('should play no tone when the system sound is picked', async () => {
-    const initial = {
-      ...defaultSettings,
-      system: { ...defaultSettings.system, notificationSound: 'dck' },
-    }
-    const { combobox, page, patches, chimes, view } = open([], api, initial as Settings)
+    const { combobox, page, patches, chimes, view } = open()
     page('system')
     const sound = combobox('system.notificationSound')
     sound.focus()

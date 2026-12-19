@@ -183,8 +183,8 @@ export const settingsSchema = z.preprocess(
       // Each kind of notice can be turned off on its own; both are on, as before they could be
       notifyNeedsYou: z.boolean().catch(true),
       notifyFinished: z.boolean().catch(true),
-      // The system's sound until the user picks the cockpit's tones or silence, as before the choice
-      notificationSound: z.enum(NOTIFICATION_SOUNDS).catch('system'),
+      // The cockpit's own tones: the system's sound is often none on Linux (D107)
+      notificationSound: z.enum(NOTIFICATION_SOUNDS).catch('dck'),
       // Claude Code in a cockpit terminal loads the dck plugin, read from the app's own folder (D99)
       agentConnect: z.boolean().catch(true),
       // Off until the user opts in: the cockpit never contacts GitHub by itself (D71)
