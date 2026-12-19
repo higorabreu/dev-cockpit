@@ -157,21 +157,53 @@ Settings, Appearance, group Theme: the same picker per mode (D93, D95), the desi
   `themes:list` and `themes:changed`; `@dck/adapter-extension-files` as a dependency of `shell` with only
   its importer lines added to the lockfile; tests (AC 3, 4, 5).
 - [x] T3. shell: `themes-watch.ts` generalized to `folder-watch.ts` with a name filter, the `extensions`
-  folder watched with it, the reload on `extensions.disabled`; wired in `main.ts`; tests (AC 9).
+  folder watched with it (hidden names skipped, so the installer's `.staging` work reloads nothing until
+  its final rename), the reload on `extensions.disabled`; wired in `main.ts`; tests (AC 9).
 - [x] T4. ui: the catalog with the extensions' entries, the order and the taken rule; the picker's detail,
   tooltips and notes; the `size.selectDetail` token and the ellipsis in `select.css`; both catalogs; tests
   (AC 6, 7, 8, 10, 11).
 - [x] T5. docs: `docs/extensions.md` (the `themes` point, its sources, the shipped table, the reload),
   `plans/themes.md`, D110 in `docs/decisions.md`.
-- [x] T6. Real app QA under Xvfb, in pt-BR, with a hand-placed `acme.themes` extension (Dusk and Ember
-  dark, Dusk light, and a Midnight dark that collides with the user's `midnight.json`): 19 of 19 checks
-  passed; the picker with no extension compared with `main`, identical
+- [x] T6. Real app QA under Xvfb, in pt-BR, on the build merged with `main` (D111): a hand-placed
+  `acme.themes` extension (Dusk and Ember dark, Dusk light, and a Midnight dark that collides with the
+  user's `midnight.json`), an `acme.long` extension with a long name, and `acme.forest` installed with
+  `dck ext install ./fixture --yes` while the window is open. 22 of 22 checks passed: order, detail and
+  tooltips, no tooltip on built-in options, Copy without Edit, the taken note, the closed picker's tip,
+  disabling and enabling through `settings.json`, removing and adding a folder, the CLI install showing
+  Forest live, the copy written to the user's folder only, and the long name cut with its whole text on
+  hover. The picker with no extension compared with `main` at `a6381ca`: identical pixel by pixel
   (`/tmp/claude-0/s/171507044630/scratchpad/qa/themes/`).
 - [x] T7. Measure start and idle against `main` (AC 12) and write the numbers here.
 
 ## Measured
 
-PERF_PLACEHOLDER
+`scripts/perf/measure.cjs`, 3 runs each, `main` at `4e2c18c` and this branch at `b8a44d6`, both built
+from an archive copy in the same folder so the path does not weigh on the start. Medians unless named.
+
+| Metric | main | branch |
+| --- | --- | --- |
+| First prompt, median (ms) | 353 | 412 |
+| First prompt, fastest (ms) | 349 | 347 |
+| First prompt, slowest (ms) | 413 | 444 |
+| Main script starts (ms) | 46 | 50 |
+| App ready (ms) | 152 | 161 |
+| Page loaded (ms) | 261 | 300 |
+| Key to echo, median / p95 (ms) | 3.8 / 6.4 | 4.0 / 8.1 |
+| Hotkey, socket warm (ms) | 8.5 | 7.6 |
+| Hotkey, CLI warm (ms) | 58.9 | 56.4 |
+| Idle memory, 1 tab shown / hidden (MB) | 281 / 269 | 281 / 268 |
+| Idle memory, 5 tabs shown / hidden (MB) | 279 / 279 | 279 / 280 |
+
+App ready to page loaded per run: main 141, 116 and 109 ms; branch 153, 139 and 113 ms. The fastest
+first prompts match (349 and 347 ms); the medians differ within the spread of three runs, which is wide on
+this machine (main alone goes from 349 to 413 ms). Finding and
+reading the extensions takes 0.25 ms with none installed and 1.66 ms with one extension of four themes
+(median of a Node loop).
+
+The first measure was not noise: the window waits for `themes:list` before it paints, and the extensions
+were found only after the settings were read (first prompt 426 against 546 ms, page loaded 316 against
+390 ms). The extensions are now found beside the settings and wait for them only to know which are
+disabled (`b8a44d6`).
 
 ## Out of scope
 
