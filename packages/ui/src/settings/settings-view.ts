@@ -1,5 +1,6 @@
 import {
   type AboutLink,
+  type Chime,
   type ConnectionStatus,
   type Connector,
   connectedFirst,
@@ -9,6 +10,7 @@ import {
   type HostApi,
   LIMITS,
   type MessageKey,
+  NOTIFICATION_SOUNDS,
   noSystemFonts,
   type Settings,
   type SettingsFileLocation,
@@ -98,6 +100,8 @@ export function createSettingsView(
     openThemeFile(location: SettingsFileLocation | undefined, name: string): Promise<boolean>
     // Shows the opacity while the control is dragged, before saving
     previewOpacity(value: number): void
+    // Plays a notification tone, so the user hears the choice when picking it
+    previewChime(chime: Chime): void
     readonly keymap: Keymap
   },
 ) {
@@ -1139,6 +1143,16 @@ export function createSettingsView(
             checkbox('autostart', (checked) => void changeAutostart(checked), autostart),
           ),
           row(
+            'system.notifyNeedsYou',
+            t('settings.notifyNeedsYou'),
+            checkbox('system.notifyNeedsYou'),
+          ),
+          row(
+            'system.notifyFinished',
+            t('settings.notifyFinished'),
+            checkbox('system.notifyFinished'),
+          ),
+          row(
             'system.notifyAfterSeconds',
             t('settings.notifyAfter'),
             number(
@@ -1146,6 +1160,18 @@ export function createSettingsView(
               LIMITS.notifyAfterSeconds.min,
               LIMITS.notifyAfterSeconds.max,
               t('settings.notifyAfter.unit'),
+            ),
+          ),
+          row(
+            'system.notificationSound',
+            t('settings.notificationSound'),
+            select(
+              'system.notificationSound',
+              NOTIFICATION_SOUNDS.map((sound) => [sound, t(`settings.notificationSound.${sound}`)]),
+              undefined,
+              () => {
+                if (settings.current().system.notificationSound === 'dck') deps.previewChime('ask')
+              },
             ),
           ),
           row(

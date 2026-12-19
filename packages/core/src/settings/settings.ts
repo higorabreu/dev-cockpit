@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { NOTIFICATION_SOUNDS } from '../attention/notification-sound.ts'
 import { parseServerUrl } from '../connections/url.ts'
 import { CONNECTOR_ID_PATTERN } from '../connectors/connector.ts'
 import { isBaseRef } from '../diff/base.ts'
@@ -179,6 +180,11 @@ export const settingsSchema = z.preprocess(
         30,
         true,
       ),
+      // Each kind of notice can be turned off on its own; both are on, as before they could be
+      notifyNeedsYou: z.boolean().catch(true),
+      notifyFinished: z.boolean().catch(true),
+      // The system's sound until the user picks the cockpit's tones or silence, as before the choice
+      notificationSound: z.enum(NOTIFICATION_SOUNDS).catch('system'),
       // Claude Code in a cockpit terminal loads the dck plugin, read from the app's own folder (D99)
       agentConnect: z.boolean().catch(true),
       // Off until the user opts in: the cockpit never contacts GitHub by itself (D71)

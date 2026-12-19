@@ -10,6 +10,7 @@ import {
   conversationAfter,
   createAttentionTracker,
   createLiveTranslator,
+  createSoundGate,
   defaultSettings,
   duplicateLabel,
   emptyTabs,
@@ -55,6 +56,7 @@ import {
   type TabResume,
   type TabsState,
   tabsToSave,
+  wantsNotification,
   wornHelmets,
 } from '@dck/core'
 import { tokens } from '@dck/design'
@@ -88,6 +90,7 @@ import { applyOpacity } from './settings/preferences.ts'
 import type { SettingsClient } from './settings/settings-client.ts'
 import { autoSaveOf, createSettingsFileTab } from './settings/settings-file-tab.ts'
 import { createSettingsView } from './settings/settings-view.ts'
+import { createChimePlayer } from './sound/chime.ts'
 import { createSubagentTabs } from './subagents/subagent-tabs.ts'
 import { createSubagentView } from './subagents/subagent-view.ts'
 import { createNotice } from './tabs/notice.ts'
@@ -320,6 +323,10 @@ export async function startApp(
     search.update(searchEntries())
   }
 
+  // The engine is built only while a tone plays: a window with no audio plays none
+  const chimes = createChimePlayer(() =>
+    typeof AudioContext === 'undefined' ? undefined : new AudioContext(),
+  )
   const settingsView = createSettingsView(
     { overlay: elements.settings, body: elements.settingsBody },
     {
@@ -331,6 +338,7 @@ export async function startApp(
       themes,
       openThemeFile: (location, name) => settingsFile.openAt(location, name),
       previewOpacity: applyOpacity,
+      previewChime: (chime) => chimes.play(chime),
       keymap,
     },
   )
@@ -538,13 +546,17 @@ export async function startApp(
     clock: { now: () => Date.now() },
     notifyAfterMs: () => settings.current().system.notifyAfterSeconds * 1000,
   })
+  const soundGate = createSoundGate({ now: () => Date.now() })
 
   // Seen means the active tab in a focused window; otherwise the notice stays pending
   const isSeen = (tabId: string) => tabId === state.activeId && document.hasFocus()
 
   async function announce(event: AgentEvent) {
     const tab = state.tabs.find((candidate) => candidate.id === event.tabId)
-    if (!event.notify || !tab) return
+    const { system } = settings.current()
+    const choice = { needsYou: system.notifyNeedsYou, finished: system.notifyFinished }
+    if (!event.notify || !tab || !wantsNotification(event, choice)) return
+    const sound = soundGate.plan(event, system.notificationSound)
     // The tab's mascot with the face of what happened; without it the system shows the app's icon
     const icon = await mascotIcons.icon(
       event.kind === 'needs-you' ? 'needs-you' : 'done',
@@ -555,7 +567,9 @@ export async function startApp(
       body: notificationText(event, tab.label, i18n.t),
       tabId: tab.id,
       ...(icon ? { icon } : {}),
+      ...(sound.silent ? { silent: true } : {}),
     })
+    if (sound.chime) chimes.play(sound.chime)
   }
 
   // A tab whose review is open but hidden behind its terminal (narrow) says so in the bar
