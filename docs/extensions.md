@@ -75,9 +75,9 @@ precedence.
 A point can also limit the sources whose extensions may contribute to it. A declaration from another
 source refuses the whole extension (`DCK-EXT-002`), with the point and the allowed sources in the detail.
 
-One point is registered: `connectors`. Any other key in `contributes` is refused as unknown; `themes` and
-`sections` are candidates; today a theme is a file in the `themes` folder beside `settings.json`,
-outside the loader (D93).
+One point is registered: `connectors`. Any other key in `contributes` is refused as unknown. `themes` comes
+next, once extensions can be installed: an extension's themes join the built-in ones and the user's files of
+the `themes` folder, which stays as it is (D93, D108). `sections` is a candidate.
 
 ### `connectors`
 

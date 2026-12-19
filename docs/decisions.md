@@ -2439,3 +2439,17 @@ Linux, so a notification went unheard.
 **How to revert:** drop the three keys from `settingsSchema`, their rows in `ui/src/settings/settings-view.ts`
 and their text; `ui/src/sound/` and `core/src/attention/notification-sound.ts`; the `silent` field of
 `TabNotification` and its handling in the host bridge and the Electron notifier.
+
+## D108. Themes come from the user's folder and, later, from extensions too
+
+**Decision:** the `themes` folder beside `settings.json` stays the place of the user's own themes (D93),
+unchanged. When extensions can be installed (`dck ext install`, D77), `themes` becomes a contribution point
+as well: an extension may bring one or more themes in its manifest, and the theme picker lists the built-in
+ones, the user's files and the extensions' together, each with where it comes from, as VS Code does. Until
+then no code changes; the theme reader gets the extensions as one more source when the point is added.
+**Reason:** chosen by the maintainer on 2026-12-19 (option C of three: files only, extensions only, both).
+Files only would leave no way to install, update or turn off a set of themes; extensions only would take
+away the simplest path, dropping a file in a folder, and wait on the installer. Both keeps the folder and
+adds the extension path where it pays off.
+**How to revert:** nothing is built yet; drop the `themes` point from `docs/extensions.md` and the line in
+`plans/themes.md`.
