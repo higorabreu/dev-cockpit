@@ -323,5 +323,15 @@
     "category": "unavailable",
     "retryable": true,
     "rpc": -32063
+  },
+  "DCK-EXT-005": {
+    "category": "unavailable",
+    "retryable": true,
+    "rpc": -32060
+  },
+  "DCK-EXT-007": {
+    "category": "invalid_argument",
+    "retryable": false,
+    "rpc": -32062
   }
 }

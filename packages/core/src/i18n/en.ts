@@ -236,7 +236,8 @@ export const en: Record<MessageKey, string> = {
   'cli.agent.usage': 'Usage: dck agent signal <working|needs-you|your-turn|ended>',
   'cli.startDaemon': 'Start the daemon with: dck daemon',
   'cli.noWindow': 'No window is connected to the daemon.',
-  'cli.ext.usage': 'Usage: dck ext list | install <folder> [--yes] | enable <id> | disable <id>',
+  'cli.ext.usage':
+    'Usage: dck ext list | install <folder|npm package> [--yes] | enable <id> | disable <id>',
   'cli.ext.enabled': '{id} enabled',
   'cli.ext.disabled': '{id} disabled',
   'cli.ext.unknown': 'No extension has the id {id}. See dck ext list.',
@@ -250,7 +251,8 @@ export const en: Record<MessageKey, string> = {
   'cli.ext.state.disabled': 'disabled',
   'cli.ext.state.shadowed': 'shadowed by {source}',
   'cli.ext.rejected': 'Rejected:',
-  'cli.ext.install.badSource': 'Cannot read an extension source from {source}. Give a folder path.',
+  'cli.ext.install.badSource':
+    'Cannot read an extension source from {source}. Give a folder path or an npm package name.',
   'cli.ext.install.needsYes':
     'There is no terminal to confirm the install. Add --yes to install without asking.',
   'cli.ext.install.label.from': 'From',
@@ -258,6 +260,7 @@ export const en: Record<MessageKey, string> = {
   'cli.ext.install.label.into': 'Into',
   'cli.ext.install.addsNothing': 'nothing yet',
   'cli.ext.install.from.folder': 'folder {path}',
+  'cli.ext.install.from.npm': 'npm {name}@{version} ({registry})',
   'cli.ext.install.change.reinstall': 'Reinstall of the same version',
   'cli.ext.install.change.upgrade': 'Upgrade from {version}',
   'cli.ext.install.change.downgrade': 'Downgrade from {version}',
@@ -915,7 +918,9 @@ export const en: Record<MessageKey, string> = {
   'error.DCK-EXT-002': 'Extension feature not supported by this version',
   'error.DCK-EXT-003': 'Extension not compatible with this version',
   'error.DCK-EXT-004': 'Extension source not found',
+  'error.DCK-EXT-005': 'Could not fetch the extension',
   'error.DCK-EXT-006': 'Unsafe extension package',
+  'error.DCK-EXT-007': 'Extension package failed its integrity check',
   'error.DCK-EXT-008': 'Could not write the extensions folder',
   'error.DCK-JRA-001': 'Jira rejected the email or token',
   'error.DCK-JRA-002': 'Jira denied access',

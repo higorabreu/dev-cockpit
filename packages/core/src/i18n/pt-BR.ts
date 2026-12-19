@@ -235,7 +235,8 @@ export const ptBR = {
   'cli.agent.usage': 'Uso: dck agent signal <working|needs-you|your-turn|ended>',
   'cli.startDaemon': 'Inicie o daemon com: dck daemon',
   'cli.noWindow': 'Nenhuma janela está conectada ao daemon.',
-  'cli.ext.usage': 'Uso: dck ext list | install <pasta> [--yes] | enable <id> | disable <id>',
+  'cli.ext.usage':
+    'Uso: dck ext list | install <pasta|pacote npm> [--yes] | enable <id> | disable <id>',
   'cli.ext.enabled': '{id} ativada',
   'cli.ext.disabled': '{id} desativada',
   'cli.ext.unknown': 'Nenhuma extensão tem o id {id}. Veja dck ext list.',
@@ -251,7 +252,7 @@ export const ptBR = {
   'cli.ext.state.shadowed': 'sobreposta por {source}',
   'cli.ext.rejected': 'Recusadas:',
   'cli.ext.install.badSource':
-    'Não é possível ler uma origem de extensão em {source}. Informe o caminho de uma pasta.',
+    'Não é possível ler uma origem de extensão em {source}. Informe o caminho de uma pasta ou o nome de um pacote npm.',
   'cli.ext.install.needsYes':
     'Não há terminal para confirmar a instalação. Adicione --yes para instalar sem perguntar.',
   'cli.ext.install.label.from': 'Origem',
@@ -259,6 +260,7 @@ export const ptBR = {
   'cli.ext.install.label.into': 'Destino',
   'cli.ext.install.addsNothing': 'nada ainda',
   'cli.ext.install.from.folder': 'pasta {path}',
+  'cli.ext.install.from.npm': 'npm {name}@{version} ({registry})',
   'cli.ext.install.change.reinstall': 'Reinstalação da mesma versão',
   'cli.ext.install.change.upgrade': 'Atualização da versão {version}',
   'cli.ext.install.change.downgrade': 'Retorno a uma versão anterior à {version}',
@@ -915,7 +917,9 @@ export const ptBR = {
   'error.DCK-EXT-002': 'Recurso de extensão não suportado por esta versão',
   'error.DCK-EXT-003': 'Extensão incompatível com esta versão',
   'error.DCK-EXT-004': 'Origem da extensão não encontrada',
+  'error.DCK-EXT-005': 'Não foi possível obter a extensão',
   'error.DCK-EXT-006': 'Pacote de extensão inseguro',
+  'error.DCK-EXT-007': 'O pacote da extensão falhou na verificação de integridade',
   'error.DCK-EXT-008': 'Não foi possível gravar na pasta de extensões',
   'error.DCK-JRA-001': 'O Jira recusou o e-mail ou o token',
   'error.DCK-JRA-002': 'O Jira negou o acesso',

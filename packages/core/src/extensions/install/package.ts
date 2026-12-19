@@ -21,6 +21,9 @@ export const PACKAGE_LIMITS = {
   bytes: 10 * 1024 * 1024,
   path: 255,
   depth: 16,
+  // A compressed tarball as downloaded, and the archive once inflated, headers and padding included
+  download: 10 * 1024 * 1024,
+  archive: 12 * 1024 * 1024,
 } as const
 
 export const MANIFEST_FILE = 'dck-extension.json'

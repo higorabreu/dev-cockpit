@@ -2,18 +2,30 @@ import {
   builtInExtensions,
   CONTRIBUTION_POINTS,
   checkPackage,
+  checkReleaseVersion,
   type ErrorBody,
   type ExtensionFolders,
+  errorBody,
+  errorCodeOf,
+  fail,
+  type HttpClient,
   type InstallChange,
   type InstallPlan,
   type InstallSource,
+  type NpmRelease,
   ok,
+  PACKUMENT_ACCEPT,
   type PackageEntry,
+  packumentUrl,
   parseInstallSource,
+  pickRelease,
   planInstall,
   type Result,
+  readTar,
   type SourceRecord,
+  type TarballDownload,
   type Translate,
+  withoutPackagePrefix,
 } from '@dck/core'
 import { EXIT } from '../exit-codes.ts'
 import type { ExtDeps } from './commands.ts'
@@ -27,6 +39,10 @@ interface Io {
 
 export interface InstallDeps {
   readonly folders: ExtensionFolders
+  readonly http: HttpClient
+  readonly tarballs: TarballDownload
+  // The `extensions.registry` setting
+  registry(): Promise<string>
   // True when stdin is a terminal the user can answer on
   readonly interactive: boolean
   ask(question: string): Promise<string>
@@ -38,18 +54,20 @@ interface Fetched {
   readonly record: SourceRecord
   // How the summary names the source
   readonly from: string
+  // What npm published, which the manifest must agree with
+  readonly release?: NpmRelease
 }
 
 const YES_FLAGS = new Set(['--yes', '-y'])
 // Both languages' words are accepted in both, so a habit from one never reads as a refusal
 const AFFIRMATIVE = new Set(['y', 'yes', 's', 'sim'])
 
-async function fetchSource(
-  source: InstallSource,
+async function fromFolder(
+  path: string,
   deps: InstallDeps,
   t: Translate,
 ): Promise<Result<Fetched, ErrorBody>> {
-  const read = await deps.folders.read(source.path)
+  const read = await deps.folders.read(path)
   if (!read.ok) return read
   const { location, entries } = read.value
   return ok({
@@ -57,6 +75,40 @@ async function fetchSource(
     record: { kind: 'folder', path: location },
     from: t('cli.ext.install.from.folder', { path: location }),
   })
+}
+
+// The registry is read over HTTPS and the tarball checked before it is opened; npm itself never runs
+async function fromNpm(
+  name: string,
+  spec: string | undefined,
+  deps: InstallDeps,
+  t: Translate,
+): Promise<Result<Fetched, ErrorBody>> {
+  const registry = await deps.registry()
+  const answer = await deps.http.get({
+    url: packumentUrl(registry, name),
+    headers: { accept: PACKUMENT_ACCEPT },
+  })
+  if (!answer.ok) return fail(errorBody('DCK-EXT-005', `${registry}: ${answer.error.message}`))
+  const release = pickRelease(answer.value, name, spec)
+  if (!release.ok) return release
+  const { version, integrity, tarball } = release.value
+  const archive = await deps.tarballs.download(tarball, integrity)
+  if (!archive.ok) return archive
+  const entries = readTar(archive.value)
+  if (!entries.ok) return entries
+  return ok({
+    entries: withoutPackagePrefix(entries.value),
+    record: { kind: 'npm', name, version, integrity, registry },
+    from: t('cli.ext.install.from.npm', { name, version, registry: new URL(registry).host }),
+    release: release.value,
+  })
+}
+
+function fetchSource(source: InstallSource, deps: InstallDeps, t: Translate) {
+  return source.kind === 'folder'
+    ? fromFolder(source.path, deps, t)
+    : fromNpm(source.name, source.spec, deps, t)
 }
 
 function changeLine(change: InstallChange, t: Translate): string | undefined {
@@ -100,7 +152,10 @@ export function formatInstallSummary(
   ].map(printable)
 }
 
-const exitFor = (_error: ErrorBody) => EXIT.failed
+// The source could not be reached: the network, the registry or a missing git; anything else is a refusal
+const UNREACHABLE = new Set(['DCK-EXT-005'])
+const exitFor = (error: ErrorBody) =>
+  UNREACHABLE.has(errorCodeOf(error)) ? EXIT.unavailable : EXIT.failed
 
 export async function runInstall(args: readonly string[], io: Io, deps: ExtDeps): Promise<number> {
   const { t } = io
@@ -141,6 +196,12 @@ export async function runInstall(args: readonly string[], io: Io, deps: ExtDeps)
     locationOf: deps.folders.locationOf,
   })
   if (!plan.ok) return failed(plan.error)
+  const { release } = fetched.value
+  const agreed =
+    release === undefined
+      ? ok(undefined)
+      : checkReleaseVersion(plan.value.manifest.version, release)
+  if (!agreed.ok) return failed(agreed.error)
 
   const { id, version } = plan.value.manifest
   const location = deps.folders.locationOf(id)

@@ -22,3 +22,9 @@ export interface ExtensionFolders {
   // Where an installed extension with this name lives
   locationOf(name: string): string
 }
+
+// An npm tarball: downloaded within the size limit, its SHA-512 compared with `integrity` before it is
+// inflated, and returned as the tar archive inside
+export interface TarballDownload {
+  download(url: string, integrity: string): Promise<Result<Uint8Array, ErrorBody>>
+}

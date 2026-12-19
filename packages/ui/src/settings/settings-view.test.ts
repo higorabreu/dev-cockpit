@@ -1010,7 +1010,10 @@ describe('settings view, connections', () => {
 
   it('should take the extension out of the disabled list and bring the section back when Enable is clicked', async () => {
     const fake = connectionsHost([], { disabled: [GITLAB_CONNECTOR] })
-    const initial = { ...defaultSettings, extensions: { disabled: ['acme.other', 'dck.gitlab'] } }
+    const initial = {
+      ...defaultSettings,
+      extensions: { ...defaultSettings.extensions, disabled: ['acme.other', 'dck.gitlab'] },
+    }
     const page = await connectionsPage(fake.host, initial)
     page.control('conn-gitlab-enable').click()
     await settle()

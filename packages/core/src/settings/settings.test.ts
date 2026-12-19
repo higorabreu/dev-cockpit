@@ -58,7 +58,7 @@ describe('parseSettings', () => {
       },
       review: { layout: 'auto', sideRatio: 0.5, stackedRatio: 0.5, bases: {} },
       files: { autoSave: true, autoMerge: true, openPathsInCockpit: true },
-      extensions: { disabled: [] },
+      extensions: { disabled: [], registry: 'https://registry.npmjs.org' },
     })
   })
 
@@ -239,6 +239,38 @@ describe('parseSettings, shortcuts.keys', () => {
 
     // Assert
     expect(back.shortcuts.keys).toEqual({ theme: 'F8' })
+  })
+})
+
+describe('parseSettings, extensions.registry', () => {
+  it('should use the public npm registry when the file sets none', () => {
+    expect(parseSettings({}).extensions.registry).toBe('https://registry.npmjs.org')
+  })
+
+  it('should keep a company registry with its path when the address is secure', () => {
+    const settings = parseSettings({
+      extensions: { registry: 'https://npm.example.com/api/npm/remote/' },
+    })
+
+    expect(settings.extensions.registry).toBe('https://npm.example.com/api/npm/remote')
+  })
+
+  it('should accept plain http when the registry runs on the local machine', () => {
+    const settings = parseSettings({ extensions: { registry: 'http://localhost:4873' } })
+
+    expect(settings.extensions.registry).toBe('http://localhost:4873')
+  })
+
+  it.each([
+    ['plain http to another machine', 'http://npm.example.com'],
+    ['a user and password', 'https://ana:secret@npm.example.com'],
+    ['a query', 'https://npm.example.com?token=1'],
+    ['not an address', 'npm.example.com'],
+    ['not a text', 42],
+  ])('should fall back to the public registry when the value has %s', (_label, registry) => {
+    expect(parseSettings({ extensions: { registry } }).extensions.registry).toBe(
+      'https://registry.npmjs.org',
+    )
   })
 })
 

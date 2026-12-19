@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { createExtensionFolders, createFileExtensionFinder } from '@dck/adapter-extension-files'
+import { createFetchHttpClient, createTarballDownload } from '@dck/adapter-node-fetch'
 import {
   EXTENSION_API_VERSION,
   type Logger,
@@ -27,6 +28,8 @@ export interface ExtDepsOptions {
   readonly cwd: string
   readonly interactive: boolean
   ask(question: string): Promise<string>
+  // The network, for npm packages; a test passes a fake
+  readonly fetch: typeof fetch
 }
 
 export function createExtDeps(options: ExtDepsOptions): ExtDeps {
@@ -38,6 +41,15 @@ export function createExtDeps(options: ExtDepsOptions): ExtDeps {
     interactive: options.interactive,
     ask: options.ask,
     folders: createExtensionFolders({ installedDir, cwd: options.cwd, logger }),
+    http: createFetchHttpClient(options.fetch),
+    tarballs: createTarballDownload({
+      fetch: options.fetch,
+      userAgent: `dev-cockpit/${appVersion}`,
+    }),
+    async registry() {
+      return settingsFromText(options.text, await options.readFile(settingsFile)).extensions
+        .registry
+    },
     finder: createFileExtensionFinder({
       installedDir,
       globalDir: configDir,

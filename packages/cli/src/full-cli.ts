@@ -57,6 +57,7 @@ export async function runFullCli(
       readFile: readText,
       writeFile: async (path, text) => (await stateFiles.write(path, text)).ok,
       cwd: process.cwd(),
+      fetch: globalThis.fetch,
       ...createPrompt({ input: process.stdin, output: process.stderr }),
     }),
   })

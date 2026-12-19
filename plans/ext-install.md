@@ -206,7 +206,7 @@ One commit each, in this order, the gate green after every one (the orchestrator
   `ExtensionFolders` port and its adapter (folder reader, staged store, stale staging cleanup), the
   prompt, `dck ext install <folder>`, codes `DCK-EXT-004`, `006` and `008`. (I1 to I4, I10 to I12, I14 to
   I16)
-- [ ] XI-T3. npm: the source shape, `readTar`, the packument, `extensions.registry`, `TarballDownload` in
+- [x] XI-T3. npm: the source shape, `readTar`, the packument, `extensions.registry`, `TarballDownload` in
   `node-fetch`, codes `DCK-EXT-005` and `007`. (I5 to I7)
 - [ ] XI-T4. git: the source shape and `GitSnapshot` in `node-git`. (I8, I9)
 - [ ] XI-T5. `dck ext remove`. (I13)

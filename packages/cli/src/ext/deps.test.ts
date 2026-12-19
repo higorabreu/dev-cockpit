@@ -44,6 +44,7 @@ const deps = () =>
     cwd: root,
     interactive: false,
     ask: async () => '',
+    fetch: () => Promise.reject(new Error('invariant: these tests reach no network')),
   })
 
 async function list() {

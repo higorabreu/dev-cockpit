@@ -1,8 +1,11 @@
+import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { createJsoncSettingsText } from '@dck/adapter-jsonc'
 import { createTranslator, type Locale, silentLogger } from '@dck/core'
+import { type TarEntry, tarOf } from '@dck/core/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { EXIT } from '../exit-codes.ts'
 import { runExtCommand } from './commands.ts'
@@ -38,6 +41,7 @@ async function fixture(name: string, content: unknown, extra: Record<string, str
 }
 
 interface Options {
+  readonly fetch?: typeof fetch
   readonly interactive?: boolean
   readonly answer?: string
   readonly locale?: Locale
@@ -65,6 +69,7 @@ async function run(args: string[], options: Options = {}) {
       questions.push(question)
       return options.answer ?? 'y'
     },
+    fetch: options.fetch ?? (() => Promise.reject(new Error('invariant: no network here'))),
   })
   const io = {
     out: (text: string) => void out.push(text),
@@ -131,6 +136,7 @@ describe('dck ext install from a folder', () => {
         cwd: root,
         interactive: false,
         ask: async () => '',
+        fetch: () => Promise.reject(new Error('invariant: no network here')),
       }),
     )
 
@@ -290,5 +296,130 @@ describe('dck ext install from a folder', () => {
 
     expect(result.code).toBe(EXIT.usage)
     expect(result.err).toContain('ftp:nord')
+  })
+})
+
+const REGISTRY = 'https://registry.npmjs.org'
+const TARBALL = `${REGISTRY}/@acme/dck-nord/-/dck-nord-1.2.0.tgz`
+
+function registry(
+  entries: readonly TarEntry[],
+  options: { version?: Record<string, unknown>; integrity?: string; host?: string } = {},
+) {
+  const tgz = gzipSync(tarOf(entries))
+  const integrity =
+    options.integrity ?? `sha512-${createHash('sha512').update(tgz).digest('base64')}`
+  const host = options.host ?? REGISTRY
+  const tarball = TARBALL.replace(REGISTRY, host)
+  const packument = {
+    name: '@acme/dck-nord',
+    'dist-tags': { latest: '1.2.0' },
+    versions: { '1.2.0': { version: '1.2.0', dist: { tarball, integrity }, ...options.version } },
+  }
+  const requests: string[] = []
+  const fake = (async (url: string) => {
+    requests.push(url)
+    if (url === `${host}/@acme%2fdck-nord`) return new Response(JSON.stringify(packument))
+    if (url === tarball) return new Response(tgz)
+    return new Response('not found', { status: 404 })
+  }) as unknown as typeof fetch
+  return { fake, requests, integrity }
+}
+
+const npmPackage = (content: unknown = manifest()): TarEntry[] => [
+  { path: 'package/' },
+  { path: 'package/dck-extension.json', content: JSON.stringify(content) },
+  { path: 'package/package.json', content: '{"name":"@acme/dck-nord","version":"1.2.0"}' },
+]
+
+describe('dck ext install from npm', () => {
+  it('should read the registry, verify the tarball and install the package when it is clean', async () => {
+    const npm = registry(npmPackage())
+
+    const result = await run(['install', '@acme/dck-nord', '--yes'], { fetch: npm.fake })
+
+    expect(result.code).toBe(EXIT.ok)
+    expect(result.out).toContain('  From  npm @acme/dck-nord@1.2.0 (registry.npmjs.org)\n')
+    expect(npm.requests).toEqual([`${REGISTRY}/@acme%2fdck-nord`, TARBALL])
+    expect((await installedFiles()).sort()).toEqual([
+      '.dck-source.json',
+      'dck-extension.json',
+      'package.json',
+    ])
+    expect(JSON.parse(await readFile(join(target(), '.dck-source.json'), 'utf8'))).toEqual({
+      kind: 'npm',
+      name: '@acme/dck-nord',
+      version: '1.2.0',
+      integrity: npm.integrity,
+      registry: REGISTRY,
+    })
+  })
+
+  it('should read the registry the settings name when the user set one', async () => {
+    const npm = registry(npmPackage(), { host: 'https://npm.example.com/api/npm' })
+
+    const result = await run(['install', '@acme/dck-nord@1.2.0', '--yes'], {
+      fetch: npm.fake,
+      settings: { extensions: { registry: 'https://npm.example.com/api/npm/' } },
+    })
+
+    expect(result.code).toBe(EXIT.ok)
+    expect(npm.requests[0]).toBe('https://npm.example.com/api/npm/@acme%2fdck-nord')
+  })
+
+  it('should refuse a package with dependencies without downloading it', async () => {
+    const npm = registry(npmPackage(), { version: { dependencies: { 'left-pad': '^1.0.0' } } })
+
+    const result = await run(['install', '@acme/dck-nord', '--yes'], { fetch: npm.fake })
+
+    expect(result.code).toBe(EXIT.failed)
+    expect(result.err).toContain('declares dependencies, which this version cannot install')
+    expect(npm.requests).toEqual([`${REGISTRY}/@acme%2fdck-nord`])
+  })
+
+  it('should refuse the tarball and write nothing when its hash does not match the registry', async () => {
+    const npm = registry(npmPackage(), { integrity: `sha512-${'A'.repeat(86)}==` })
+
+    const result = await run(['install', '@acme/dck-nord', '--yes'], { fetch: npm.fake })
+
+    expect(result.code).toBe(EXIT.failed)
+    expect(result.err).toContain('Extension package failed its integrity check')
+    expect(await readdir(join(root, 'config'))).toEqual([])
+  })
+
+  it('should refuse the package when the manifest version differs from the npm version', async () => {
+    const npm = registry(npmPackage(manifest({ version: '1.1.0' })))
+
+    const result = await run(['install', '@acme/dck-nord', '--yes'], { fetch: npm.fake })
+
+    expect(result.code).toBe(EXIT.failed)
+    expect(result.err).toContain('the manifest says 1.1.0 but npm published @acme/dck-nord@1.2.0')
+  })
+
+  it('should refuse the tarball when it holds a symbolic link', async () => {
+    const npm = registry([...npmPackage(), { path: 'package/passwd', type: '2' }])
+
+    const result = await run(['install', '@acme/dck-nord', '--yes'], { fetch: npm.fake })
+
+    expect(result.code).toBe(EXIT.failed)
+    expect(result.err).toContain('"package/passwd" is a symbolic link')
+  })
+
+  it('should be not found when the registry does not have the package', async () => {
+    const npm = registry(npmPackage())
+
+    const result = await run(['install', '@acme/dck-other', '--yes'], { fetch: npm.fake })
+
+    expect(result.code).toBe(EXIT.failed)
+    expect(result.err).toBe('Extension source not found: @acme/dck-other is not in the registry\n')
+  })
+
+  it('should exit as unavailable when the registry cannot be reached', async () => {
+    const offline = (() => Promise.reject(new TypeError('fetch failed'))) as unknown as typeof fetch
+
+    const result = await run(['install', '@acme/dck-nord', '--yes'], { fetch: offline })
+
+    expect(result.code).toBe(EXIT.unavailable)
+    expect(result.err).toMatch(/^Could not fetch the extension: https:\/\/registry\.npmjs\.org/)
   })
 })
