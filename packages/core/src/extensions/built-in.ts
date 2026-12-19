@@ -2,6 +2,7 @@ import { connectorsPoint } from '../connectors/connector.ts'
 import { GITHUB_CONNECTOR, GITHUB_EXTENSION } from '../connectors/github.ts'
 import { GITLAB_CONNECTOR, GITLAB_EXTENSION } from '../connectors/gitlab.ts'
 import { JIRA_CONNECTOR, JIRA_EXTENSION } from '../connectors/jira.ts'
+import { themesPoint } from '../themes/themes-point.ts'
 import type { ContributionPoint } from './contribution-points.ts'
 import type { ExtensionCandidate } from './load.ts'
 import { releaseOf } from './version.ts'
@@ -12,7 +13,10 @@ export const EXTENSION_API_VERSION = 1
 export const BUILT_IN_EXTENSION_ID = 'dck.built-in'
 
 // Every contribution point this build knows
-export const CONTRIBUTION_POINTS: readonly ContributionPoint<unknown>[] = [connectorsPoint]
+export const CONTRIBUTION_POINTS: readonly ContributionPoint<unknown>[] = [
+  connectorsPoint,
+  themesPoint,
+]
 
 interface BuiltInManifest {
   readonly id: string

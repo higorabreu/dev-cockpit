@@ -5,6 +5,7 @@ import { realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, delimiter, dirname, join } from 'node:path'
 import { createComposeControl, createComposeInspector } from '@dck/adapter-docker-cli'
+import { createFileExtensionFinder } from '@dck/adapter-extension-files'
 import { createGitHubReleaseSource } from '@dck/adapter-github'
 import { createJsoncSettingsText } from '@dck/adapter-jsonc'
 import { createFetchHttpClient } from '@dck/adapter-node-fetch'
@@ -35,6 +36,7 @@ import {
   createTranscriptFollower,
   createTranslator,
   createUpdater,
+  EXTENSION_API_VERSION,
   errorBody,
   FILE_SCHEME,
   fail,
@@ -107,8 +109,11 @@ import { createQuitGuard } from './quit/quit-guard.ts'
 import { createSettingsStore } from './settings/settings-store.ts'
 import { watchSettingsFile } from './settings/settings-watch.ts'
 import { createSavedTabsFile } from './tabs/saved-tabs-file.ts'
+import { createExtensionThemes } from './themes/extension-themes.ts'
+import { watchFolder } from './themes/folder-watch.ts'
+import { combineThemeFiles } from './themes/theme-files.ts'
+import { createThemeReader } from './themes/theme-reader.ts'
 import { createThemeStore } from './themes/theme-store.ts'
-import { watchThemesFolder } from './themes/themes-watch.ts'
 import { registerAboutBridge } from './updates/about-bridge.ts'
 import { loadDismissedFile } from './updates/dismissed-file.ts'
 import { registerUpdateBridge } from './updates/update-bridge.ts'
@@ -231,6 +236,24 @@ app.whenReady().then(async () => {
   void themeStore.load()
   const loaded = await settingsStore.load()
   logger.info('settings loaded', { fresh: loaded.fresh, locked: loaded.locked })
+  // Installed extensions' themes (D110): the disabled list decides which, so they wait for the settings
+  const extensionsFolder = join(app.getPath('userData'), 'extensions')
+  const extensionThemes = createExtensionThemes({
+    finder: createFileExtensionFinder({
+      installedDir: extensionsFolder,
+      globalDir: app.getPath('userData'),
+      // The global and repository folders bring no themes: the user's own are the themes folder
+      implicit: { apiVersion: EXTENSION_API_VERSION, appVersion: app.getVersion(), points: {} },
+      logger,
+    }),
+    // A reader of its own: each one forgets the files its source no longer lists
+    reader: createThemeReader({ text: createJsoncSettingsText(), files: stateFiles, logger }),
+    appVersion: app.getVersion(),
+    disabled: () => new Set(settingsStore.get().settings.extensions.disabled),
+    logger,
+  })
+  void extensionThemes.load()
+  const themeFiles = combineThemeFiles(themeStore, extensionThemes)
 
   const window = new BrowserWindow({
     ...platform.window.options,
@@ -404,7 +427,7 @@ app.whenReady().then(async () => {
           ? { path: settingsFile, folder: dirname(settingsFile) }
           : undefined,
     },
-    themes: themeStore,
+    themes: { list: themeFiles.list, create: themeStore.create },
     connections,
     views,
     external: {
@@ -646,6 +669,7 @@ app.whenReady().then(async () => {
     if (changed.includes('extensions.disabled')) {
       catalog = readCatalog()
       configureViews()
+      void extensionThemes.reload()
     }
     if (changed.includes('system.updates')) updater.modeChanged()
     for (const [id, connection] of implementations) {
@@ -669,11 +693,28 @@ app.whenReady().then(async () => {
     logger,
   })
 
-  themeStore.onChange((themes) => send(hostChannels.themesChanged, themes))
-  const stopWatchingThemes = watchThemesFolder({
+  themeFiles.onChange((themes) => send(hostChannels.themesChanged, themes))
+  const stopWatchingThemes = watchFolder({
     folder: themesFolder,
+    // A theme is a .json file, its temporary copy is not
+    relevant: (name) => name.endsWith('.json'),
     watch: (folder, listener) => watch(folder, listener),
     onChange: () => void themeStore.reload(),
+    scheduler: {
+      after(milliseconds, task) {
+        const timer = setTimeout(task, milliseconds)
+        return () => clearTimeout(timer)
+      },
+    },
+    logger,
+  })
+  // Installing, updating or removing an extension lands as a rename in this folder; an edit inside an
+  // installed extension applies at the next start or the next change here
+  const stopWatchingExtensions = watchFolder({
+    folder: extensionsFolder,
+    relevant: () => true,
+    watch: (folder, listener) => watch(folder, listener),
+    onChange: () => void extensionThemes.reload(),
     scheduler: {
       after(milliseconds, task) {
         const timer = setTimeout(task, milliseconds)
@@ -832,6 +873,7 @@ app.whenReady().then(async () => {
     updater.stop()
     stopWatchingSettings()
     stopWatchingThemes()
+    stopWatchingExtensions()
     link.stop()
     bridge.killAll()
     files.closeAll()

@@ -34,8 +34,8 @@ import {
   type SettingsView,
   type SystemFonts,
   type ThemeFile,
+  type ThemeFiles,
   themeFileSchema,
-  type UserThemes,
   VIEW_ID_MAX,
 } from '@dck/core'
 import { z } from 'zod'
@@ -201,9 +201,10 @@ export interface BridgeOptions {
     update(patch: SettingsPatch): Promise<SettingsUpdate>
     openFile(): Promise<SettingsFileLocation | undefined>
   }
-  // The user's themes folder; a theme to create comes from the window and is checked here
+  // The user's themes folder and the extensions' themes; a theme to create comes from the window, is
+  // checked here and only ever goes to the user's folder
   readonly themes: {
-    list(): Promise<UserThemes>
+    list(): Promise<ThemeFiles>
     create(theme: ThemeFile): Promise<SettingsFileLocation | undefined>
   }
   readonly autostart: Autostart

@@ -416,6 +416,10 @@ export const ptBR = {
   'settings.colorTheme.issue.unknown': 'não é uma cor de tema',
   'settings.colorTheme.issue.missing': 'está faltando, usa escuro',
   'settings.colorTheme.taken': '{file} ficou de fora: um tema do mesmo tipo já se chama {name}',
+  'settings.colorTheme.takenExtension':
+    '{file}, da extensão {extension}, ficou de fora: um tema do mesmo tipo já se chama {name}',
+  'settings.colorTheme.origin.user': 'Seu tema, em {file}',
+  'settings.colorTheme.origin.extension': 'Da extensão {name} ({id})',
   'settings.colorCustomizations': 'Cores avulsas',
   'settings.colorCustomizations.hint':
     'Cores sobre o tema, de colorCustomizations no settings.json',

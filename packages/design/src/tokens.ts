@@ -133,6 +133,8 @@ export interface Tokens {
     // of 4 are whole device pixels at 1, 1.25, 1.5, 1.75 and 2, so the lines under them land on a pixel
     readonly bar: number
     readonly header: number
+    // The widest a select option's secondary text grows (an extension's name) before an ellipsis cuts it
+    readonly selectDetail: number
   }
   readonly radius: { readonly small: string; readonly medium: string; readonly large: string }
   readonly motion: {

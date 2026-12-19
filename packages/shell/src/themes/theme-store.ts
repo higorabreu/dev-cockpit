@@ -2,7 +2,6 @@ import { join } from 'node:path'
 import {
   type Logger,
   noUserThemes,
-  parseThemeFile,
   type SettingsFileLocation,
   type SettingsText,
   type StateFiles,
@@ -11,6 +10,7 @@ import {
   type UserTheme,
   type UserThemes,
 } from '@dck/core'
+import { createThemeReader } from './theme-reader.ts'
 
 export interface ThemeStoreOptions {
   // The themes folder beside settings.json; created by the first theme written
@@ -20,9 +20,8 @@ export interface ThemeStoreOptions {
   readonly logger: Logger
 }
 
-// A theme is a few kilobytes; past these the folder holds something else
+// Past this the folder holds something else
 const MAX_THEMES = 100
-const MAX_BYTES = 256 * 1024
 const EXTENSION = '.json'
 
 const stem = (file: string) => file.slice(0, -EXTENSION.length)
@@ -31,8 +30,7 @@ export function createThemeStore(options: ThemeStoreOptions) {
   const { folder, text, files: disk, logger } = options
   let current: UserThemes = noUserThemes(folder)
   let loaded: Promise<UserThemes> | undefined
-  // The last version of each file that read as JSON with comments, kept while a save leaves it broken
-  const lastGood = new Map<string, ThemeFile>()
+  const reader = createThemeReader({ text, files: disk, logger })
   const listeners = new Set<(themes: UserThemes) => void>()
   let queue: Promise<unknown> = Promise.resolve()
   const serial = <T>(task: () => Promise<T>): Promise<T> => {
@@ -55,33 +53,13 @@ export function createThemeStore(options: ThemeStoreOptions) {
 
   async function readOne(file: string): Promise<UserTheme | undefined> {
     const path = join(folder, file)
-    const size = await disk.size(path)
-    if (size.ok && size.value !== undefined && size.value > MAX_BYTES) {
-      logger.warn('theme file too large, left out', { file })
-      return undefined
-    }
-    const content = size.ok ? await disk.read(path) : size
-    if (!content.ok) {
-      logger.warn('theme file unreadable', { file, error: content.error.message })
-      return undefined
-    }
-    // Removed between the listing and the read
-    if (content.value === undefined) return undefined
-    const read = text.read(content.value)
-    if (read.kind === 'invalid') {
-      const kept = lastGood.get(file)
-      return kept
-        ? { file, path, theme: kept, issues: [], invalid: read.at }
-        : { file, path, issues: [], invalid: read.at }
-    }
-    const { theme, issues } = parseThemeFile(read.value, stem(file))
-    lastGood.set(file, theme)
-    return { file, path, theme, issues }
+    const read = await reader.read(path, file, stem(file))
+    return read && { file, path, ...read }
   }
 
   async function read(): Promise<UserThemes> {
     const names = await files()
-    for (const file of lastGood.keys()) if (!names.includes(file)) lastGood.delete(file)
+    reader.keep(new Set(names.map((name) => join(folder, name))))
     const themes = (await Promise.all(names.map(readOne))).filter(
       (theme): theme is UserTheme => theme !== undefined,
     )
