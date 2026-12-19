@@ -13,6 +13,7 @@ import {
 import { BUILT_IN_CONNECTOR_DECLARATIONS, FakeClock } from '@dck/core/testing'
 import { describe, expect, it } from 'vitest'
 import { BUILT_IN_CONNECTORS, GITHUB_ENTRY, GITLAB_ENTRY, JIRA_ENTRY } from './built-in.ts'
+import { BUILT_IN_DECLARATIONS } from './declarations.ts'
 
 // Answers every request with a rate limit and records the addresses asked
 function limitedHttp() {
@@ -62,6 +63,20 @@ describe('BUILT_IN_CONNECTORS', () => {
     }))
 
     expect(declarations).toEqual(BUILT_IN_CONNECTOR_DECLARATIONS)
+  })
+
+  it('should give the window and the CLI the declarations of the registry in its order when read without clients', () => {
+    // Arrange
+    const registry = BUILT_IN_CONNECTORS.map(({ extension, connector }) => ({
+      extension,
+      connector,
+    }))
+
+    // Act
+    const declarations = [...BUILT_IN_DECLARATIONS]
+
+    // Assert
+    expect(declarations).toEqual(registry)
   })
 
   it('should give every view of a code review connector a list in the declared order when read', () => {

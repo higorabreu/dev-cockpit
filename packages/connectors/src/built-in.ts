@@ -1,24 +1,13 @@
 import { createGitHubClient, createRateGate, type RateGate } from '@dck/adapter-github'
 import { createGitLabClient } from '@dck/adapter-gitlab'
 import { createJiraClient } from '@dck/adapter-jira'
-import {
-  GITHUB_CONNECTOR,
-  GITHUB_EXTENSION,
-  GITLAB_CONNECTOR,
-  GITLAB_EXTENSION,
-  JIRA_CONNECTOR,
-  JIRA_EXTENSION,
-  parseAccountEmail,
-  parseGitHubUrl,
-  parseJiraSiteUrl,
-  parseServerUrl,
-} from '@dck/core'
+import { parseAccountEmail, parseGitHubUrl, parseJiraSiteUrl, parseServerUrl } from '@dck/core'
+import { GITHUB_DECLARATION, GITLAB_DECLARATION, JIRA_DECLARATION } from './declarations.ts'
 import type { CodeReviewEntry, ConnectorEntry, IssueTrackerEntry } from './implementation.ts'
 
 export const GITHUB_ENTRY: CodeReviewEntry = {
   kind: 'codeReview',
-  extension: GITHUB_EXTENSION,
-  connector: GITHUB_CONNECTOR,
+  ...GITHUB_DECLARATION,
   cacheFile: 'github-views-cache.json',
   parseAddress: parseGitHubUrl,
   invalidAddress: 'DCK-GHB-007',
@@ -37,8 +26,7 @@ export const GITHUB_ENTRY: CodeReviewEntry = {
 
 export const GITLAB_ENTRY: CodeReviewEntry = {
   kind: 'codeReview',
-  extension: GITLAB_EXTENSION,
-  connector: GITLAB_CONNECTOR,
+  ...GITLAB_DECLARATION,
   // The name from before connectors, so a stored list still shows on the first open
   cacheFile: 'views-cache.json',
   parseAddress: parseServerUrl,
@@ -52,8 +40,7 @@ export const GITLAB_ENTRY: CodeReviewEntry = {
 
 export const JIRA_ENTRY: IssueTrackerEntry = {
   kind: 'issueTracker',
-  extension: JIRA_EXTENSION,
-  connector: JIRA_CONNECTOR,
+  ...JIRA_DECLARATION,
   cacheFile: 'jira-views-cache.json',
   parseAddress: parseJiraSiteUrl,
   invalidAddress: 'DCK-JRA-007',
