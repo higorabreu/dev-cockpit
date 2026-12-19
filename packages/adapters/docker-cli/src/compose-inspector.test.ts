@@ -103,3 +103,23 @@ describe('createComposeInspector', () => {
     expect(calls).toBe(2)
   })
 })
+
+describe('createComposeInspector fresh read', () => {
+  it('should ask docker again inside the cache window when the read is fresh', async () => {
+    await touch('shop', 'docker-compose.yaml')
+    let calls = 0
+    const inspector = createComposeInspector({
+      now: () => 0,
+      run: async () => {
+        calls += 1
+        return ''
+      },
+    })
+
+    await inspector.status(join(root, 'shop'))
+    await inspector.status(join(root, 'shop'), true)
+    await inspector.status(join(root, 'shop'))
+
+    expect(calls).toBe(2)
+  })
+})

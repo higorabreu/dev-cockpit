@@ -4,7 +4,7 @@ import { mkdirSync, openSync, readFileSync, watch, writeFileSync } from 'node:fs
 import { realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, delimiter, dirname, join } from 'node:path'
-import { createComposeInspector } from '@dck/adapter-docker-cli'
+import { createComposeControl, createComposeInspector } from '@dck/adapter-docker-cli'
 import { createGitHubReleaseSource } from '@dck/adapter-github'
 import { createJsoncSettingsText } from '@dck/adapter-jsonc'
 import { createFetchHttpClient } from '@dck/adapter-node-fetch'
@@ -354,6 +354,8 @@ app.whenReady().then(async () => {
   }
 
   const ipc = createElectronIpc(ipcMain)
+  // One inspector for the list and the actions, so a read after an action refreshes the list's cache
+  const composeInspector = createComposeInspector({ stopAt: homedir() })
   const sessionInspector = createSessionInspector({
     processes: platform.processes,
     git: createGitInspector(),
@@ -443,7 +445,8 @@ app.whenReady().then(async () => {
 
     environment: createEnvironmentInspector({
       processes: platform.processes,
-      compose: createComposeInspector({ stopAt: homedir() }),
+      compose: composeInspector,
+      control: createComposeControl({ inspector: composeInspector, stopAt: homedir() }),
     }),
     files: {
       stat: (path) => stat(path),

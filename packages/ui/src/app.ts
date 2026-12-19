@@ -13,6 +13,8 @@ import {
   defaultSettings,
   duplicateLabel,
   emptyTabs,
+  errorBody,
+  fail,
   folderName,
   type HelmetColor,
   type HostApi,
@@ -829,7 +831,25 @@ export async function startApp(
         },
         i18n,
       ),
-      createEnvironmentSection({ status: () => environment }, i18n),
+      createEnvironmentSection(
+        {
+          status: () => environment,
+          async act(request) {
+            const id = activeSession()?.ptyId
+            if (id === undefined) return fail(errorBody('DCK-DKR-003', 'no session'))
+            const result = await api.environment.act(id, request)
+            // The answer is for the tab that asked; another one may be active by now
+            if (result.ok && activeSession()?.ptyId === id) environment = result.value
+            if (!result.ok) panel.refresh()
+            return result
+          },
+          openMenu(actions, x, y, pointer, back) {
+            menu.open(actions, x, y, false, back, pointer ? { pointer } : {})
+          },
+          render: () => panel.render(),
+        },
+        i18n,
+      ),
     ],
     afterPointer: () => focusActive(),
     i18n,
