@@ -97,8 +97,9 @@ export function createFileExtensionFinder(options: FileExtensionFinderOptions): 
     try {
       // Editors on Windows save a byte order mark that JSON.parse refuses
       return JSON.parse(text.replace(/^\uFEFF/, ''))
-    } catch (error) {
-      logger.warn('extension manifest is not valid json', { file, error: String(error) })
+    } catch {
+      // V8's message quotes the text, which could be anything a link points at
+      logger.warn('extension manifest is not valid json', { file })
       return undefined
     }
   }
