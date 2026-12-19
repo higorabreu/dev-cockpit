@@ -160,6 +160,7 @@ first prompt 468 and 464 ms, key to echo 4.0 ms median both (p95 5.5 and 7.3), h
 ## Left for later
 
 - Phase 2: importing a VS Code theme file.
+- Themes from extensions, beside the user's folder, once extensions can be installed (D108).
 - Per-theme override blocks in `colorCustomizations` (`"[Dracula]": {...}`), as VS Code has.
 - Bold and italic per syntax role (the explored palettes used weight; a role is only a color now).
 - A theme's own terminal background, cursor or selection.
