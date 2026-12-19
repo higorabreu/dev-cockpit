@@ -9,13 +9,7 @@ export interface ReviewUser {
 
 // `none`: the MR has no pipeline. `unknown`: it could not be queried.
 export type PipelineState =
-  | 'success'
-  | 'failed'
-  | 'running'
-  | 'pending'
-  | 'canceled'
-  | 'none'
-  | 'unknown'
+  'success' | 'failed' | 'running' | 'pending' | 'canceled' | 'none' | 'unknown'
 
 // What separates the project from the number in a reference: GitLab's `acme/backend!12`, GitHub's `#12`
 export type ReferenceMark = '!' | '#'

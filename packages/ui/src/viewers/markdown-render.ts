@@ -88,10 +88,9 @@ export async function renderMarkdown(
   documentPath: string,
 ): Promise<RenderedMarkdown> {
   const { parse, purify } = await loadEngine()
-  return classify(
-    purify.sanitize(parse(text), { ...CONFIG, RETURN_DOM_FRAGMENT: true }),
-    documentPath,
-  )
+  // DOMPurify answers null when it could not build a document to clean: nothing safe to show
+  const fragment = purify.sanitize(parse(text), { ...CONFIG, RETURN_DOM_FRAGMENT: true })
+  return classify(fragment ?? document.createDocumentFragment(), documentPath)
 }
 
 // What the sanitized HTML needs before it shows: anchors for the headings, where each link leads, task
