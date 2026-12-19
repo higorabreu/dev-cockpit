@@ -2,6 +2,8 @@
 import {
   createTranslator,
   defaultSettings,
+  type ExtensionTheme,
+  type Locale,
   mergeSettings,
   type Settings,
   type SettingsFileLocation,
@@ -17,6 +19,18 @@ import { clearOverridesPatch, createThemeSection, overrideCount } from './theme-
 
 const FOLDER = '/home/ana/.config/dck/themes'
 
+const EXTENSION = '/home/ana/.config/dck/extensions/acme.themes'
+
+const dusk: ThemeFile = { name: 'Dusk', type: 'dark', colors: {}, terminal: {}, syntax: {} }
+
+const acme = (file: string, theme: ThemeFile = dusk): ExtensionTheme => ({
+  file,
+  path: `${EXTENSION}/${file}`,
+  extension: { id: 'acme.themes', name: 'Acme Themes' },
+  theme,
+  issues: [],
+})
+
 const glare: ThemeFile = {
   name: 'Glare',
   type: 'dark',
@@ -29,13 +43,15 @@ function setup(
   initial: Settings = defaultSettings,
   user: UserThemes = { folder: FOLDER, themes: [] },
   issues: readonly string[] = [],
+  extensions: readonly ExtensionTheme[] = [],
+  locale: Locale = 'en',
 ) {
   let current = initial
   const patches: SettingsPatch[] = []
   const created: ThemeFile[] = []
   const opened: { location: SettingsFileLocation | undefined; name: string }[] = []
   let settingsFileOpens = 0
-  const fixed = fixedThemes(user)
+  const fixed = fixedThemes(user, extensions)
   const themes: ThemesClient = {
     ...fixed,
     async create(theme) {
@@ -55,7 +71,7 @@ function setup(
   const section = createThemeSection({
     settings,
     themes,
-    i18n: createTranslator('en'),
+    i18n: createTranslator(locale),
     row: (key, label, control, _hint, more) =>
       h('div', { 'data-setting': key }, h('span', {}, label), control, more),
     labelId: (key) => `label-${key}`,
@@ -213,6 +229,150 @@ describe('createThemeSection', () => {
     expect(opened).toEqual([
       { location: { path: `${FOLDER}/glare.json`, folder: FOLDER }, name: 'Theme' },
     ])
+  })
+})
+
+describe('theme origins', () => {
+  const darkOptions = (body: HTMLElement) => {
+    body.querySelector<HTMLElement>('[data-setting="colorTheme.dark"] .select')?.click()
+    return [
+      ...body.querySelectorAll<HTMLElement>('[data-setting="colorTheme.dark"] [role="option"]'),
+    ]
+  }
+
+  it('should draw the built-in options with no detail and no tooltip when there is no user or extension theme', () => {
+    // Arrange
+    const { draw } = setup()
+
+    // Act
+    const options = darkOptions(draw())
+
+    // Assert
+    expect(options.length).toBeGreaterThan(1)
+    expect(options.every((option) => !option.hasAttribute('data-tip'))).toBe(true)
+    expect(options.every((option) => option.querySelector('.select-detail') === null)).toBe(true)
+    expect(document.querySelector('#set-colorTheme-dark')?.hasAttribute('data-tip')).toBe(false)
+  })
+
+  it.each([
+    ['en', 'Your theme, in themes/glare.json', 'From the extension Acme Themes (acme.themes)'],
+    ['pt-BR', 'Seu tema, em themes/glare.json', 'Da extensão Acme Themes (acme.themes)'],
+  ] as const)(
+    'should name where each theme comes from in its detail and tooltip when the language is %s',
+    (locale, userTip, extensionTip) => {
+      // Arrange
+      const user = {
+        folder: FOLDER,
+        themes: [{ file: 'glare.json', path: `${FOLDER}/glare.json`, theme: glare, issues: [] }],
+      }
+      const { draw } = setup(defaultSettings, user, [], [acme('themes/dusk.json')], locale)
+
+      // Act
+      const options = darkOptions(draw())
+
+      // Assert
+      const described = options
+        .slice(-2)
+        .map((option) => [
+          option.querySelector('.select-label')?.textContent,
+          option.querySelector('.select-detail')?.textContent,
+          option.dataset.tip,
+        ])
+      expect(described).toEqual([
+        ['Glare', 'glare.json', userTip],
+        ['Dusk', 'Acme Themes', extensionTip],
+      ])
+      expect(options[0]?.hasAttribute('data-tip')).toBe(false)
+    },
+  )
+
+  it("should offer Copy and not Edit and show the origin on the closed picker when an extension's theme is in use", () => {
+    // Arrange
+    const { draw } = setup(
+      mergeSettings(defaultSettings, { colorTheme: { dark: 'Dusk' } }),
+      undefined,
+      [],
+      [acme('themes/dusk.json')],
+    )
+
+    // Act
+    const body = draw()
+
+    // Assert
+    expect(body.querySelector('[data-focus="set-theme-new-dark"]')).not.toBeNull()
+    expect(body.querySelector('[data-focus="set-theme-open-dark"]')).toBeNull()
+    expect(body.querySelector<HTMLElement>('#set-colorTheme-dark')?.dataset.tip).toBe(
+      'From the extension Acme Themes (acme.themes)',
+    )
+  })
+
+  it("should write the copy of an extension's theme into the user's folder when asked for a new theme", async () => {
+    // Arrange
+    const { draw, created, patches, opened } = setup(
+      mergeSettings(defaultSettings, { colorTheme: { dark: 'Dusk' } }),
+      undefined,
+      [],
+      [acme('themes/dusk.json')],
+    )
+
+    // Act
+    draw().querySelector<HTMLElement>('[data-focus="set-theme-new-dark"]')?.click()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    // Assert
+    expect(created.map((theme) => theme.name)).toEqual(['Dusk copy'])
+    expect(patches).toEqual([{ colorTheme: { dark: 'Dusk copy' } }])
+    expect(opened.map(({ location }) => location?.folder)).toEqual([FOLDER])
+  })
+
+  it.each([
+    [
+      'en',
+      'themes/glare.json from Acme Themes is left out: a theme of its type already has the name Glare',
+    ],
+    [
+      'pt-BR',
+      'themes/glare.json, da extensão Acme Themes, ficou de fora: um tema do mesmo tipo já se chama Glare',
+    ],
+  ] as const)(
+    "should say an extension's theme is left out when its name and type are taken and the language is %s",
+    (locale, note) => {
+      // Arrange
+      const user = {
+        folder: FOLDER,
+        themes: [{ file: 'glare.json', path: `${FOLDER}/glare.json`, theme: glare, issues: [] }],
+      }
+      const { draw } = setup(defaultSettings, user, [], [acme('themes/glare.json', glare)], locale)
+
+      // Act
+      const body = draw()
+
+      // Assert
+      const notes = [...body.querySelectorAll('[data-setting="colorTheme.dark"] .snote')]
+      expect(notes.map((line) => line.textContent)).toEqual([note])
+    },
+  )
+
+  it("should name an extension's file with its extension when the theme in use has bad values", () => {
+    // Arrange
+    const theirs = {
+      ...acme('themes/dusk.json'),
+      issues: [{ key: 'colors.panel', kind: 'unknown' as const }],
+    }
+    const { draw } = setup(
+      mergeSettings(defaultSettings, { colorTheme: { dark: 'Dusk' } }),
+      undefined,
+      [],
+      [theirs],
+    )
+
+    // Act
+    const body = draw()
+
+    // Assert
+    expect(body.querySelector('[data-setting="colorTheme.dark"] .snote')?.textContent).toBe(
+      'In acme.themes/themes/dusk.json: colors.panel is not a theme color',
+    )
   })
 })
 

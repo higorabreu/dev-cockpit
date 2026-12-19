@@ -1,4 +1,11 @@
-import { type Settings, type ThemeFile, themeKey, type UserTheme, type UserThemes } from '@dck/core'
+import {
+  type ExtensionTheme,
+  type Settings,
+  type ThemeFile,
+  themeKey,
+  type UserTheme,
+  type UserThemes,
+} from '@dck/core'
 import {
   builtinThemes,
   type ContrastCheck,
@@ -17,37 +24,61 @@ export interface ThemeEntry {
   readonly definition: ThemeDefinition
   // The file a user theme comes from; undefined for a built-in one
   readonly user?: UserTheme
+  // The installed extension's file a theme comes from, read-only
+  readonly extension?: ExtensionTheme
 }
 
 export interface ThemeCatalog {
   // Where user themes live, beside settings.json
   readonly folder: string
-  // The themes of a type: the built-in ones first, then the user's by name
+  // The themes of a type: the built-in ones first, then the user's by name, then the extensions' by
+  // extension and name
   of(type: ThemeName): readonly ThemeEntry[]
   find(name: string, type: ThemeName): ThemeEntry | undefined
-  // User themes left out because a theme of their type already has their name
-  readonly taken: readonly UserTheme[]
+  // Themes left out because a theme of their type already has their name
+  readonly taken: readonly (UserTheme | ExtensionTheme)[]
 }
 
 const byName = (a: ThemeEntry, b: ThemeEntry) => a.definition.name.localeCompare(b.definition.name)
 
-export function createThemeCatalog(user: UserThemes): ThemeCatalog {
+const byExtension = (a: ThemeEntry, b: ThemeEntry) =>
+  (a.extension?.extension.name ?? '').localeCompare(b.extension?.extension.name ?? '') ||
+  (a.extension?.extension.id ?? '').localeCompare(b.extension?.extension.id ?? '') ||
+  byName(a, b)
+
+const builtIn = (entry: ThemeEntry) => !entry.user && !entry.extension
+
+export const isExtensionTheme = (file: UserTheme | ExtensionTheme): file is ExtensionTheme =>
+  'extension' in file
+
+// A name and type taken keeps the first: built-in, then the user's files, then the extensions in the
+// loader's order, so installing an extension never changes a theme the user picked (D110)
+export function createThemeCatalog(
+  user: UserThemes,
+  extensions: readonly ExtensionTheme[] = [],
+): ThemeCatalog {
   const entries = new Map<string, ThemeEntry>()
   for (const definition of builtinThemes) entries.set(themeKey(definition), { definition })
-  const taken: UserTheme[] = []
-  for (const file of user.themes) {
-    if (!file.theme) continue
+  const taken: (UserTheme | ExtensionTheme)[] = []
+  const add = (file: UserTheme | ExtensionTheme, entry: (theme: ThemeFile) => ThemeEntry) => {
+    if (!file.theme) return
     const key = themeKey(file.theme)
     if (entries.has(key)) taken.push(file)
-    else entries.set(key, { definition: file.theme, user: file })
+    else entries.set(key, entry(file.theme))
   }
+  for (const file of user.themes) add(file, (theme) => ({ definition: theme, user: file }))
+  for (const file of extensions) add(file, (theme) => ({ definition: theme, extension: file }))
   const all = [...entries.values()]
   return {
     folder: user.folder,
-    of: (type) => [
-      ...all.filter((entry) => !entry.user && entry.definition.type === type),
-      ...all.filter((entry) => entry.user && entry.definition.type === type).sort(byName),
-    ],
+    of: (type) => {
+      const ofType = all.filter((entry) => entry.definition.type === type)
+      return [
+        ...ofType.filter(builtIn),
+        ...ofType.filter((entry) => entry.user).sort(byName),
+        ...ofType.filter((entry) => entry.extension).sort(byExtension),
+      ]
+    },
     find: (name, type) => entries.get(themeKey({ name, type })),
     taken,
   }

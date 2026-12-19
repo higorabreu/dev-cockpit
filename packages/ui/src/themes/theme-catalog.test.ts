@@ -1,5 +1,6 @@
 import {
   defaultSettings,
+  type ExtensionTheme,
   SYNTAX_COLOR_KEYS,
   TERMINAL_COLOR_KEYS,
   THEME_COLOR_KEYS,
@@ -21,6 +22,21 @@ const FOLDER = '/home/ana/.config/dck/themes'
 const userTheme = (file: string, theme: ThemeFile): UserTheme => ({
   file,
   path: `${FOLDER}/${file}`,
+  theme,
+  issues: [],
+})
+
+const EXTENSIONS = '/home/ana/.config/dck/extensions'
+
+const extensionTheme = (
+  id: string,
+  name: string,
+  file: string,
+  theme: ThemeFile,
+): ExtensionTheme => ({
+  file,
+  path: `${EXTENSIONS}/${id}/${file}`,
+  extension: { id, name },
   theme,
   issues: [],
 })
@@ -69,6 +85,72 @@ describe('createThemeCatalog', () => {
 
     expect(catalog.taken).toEqual([copy])
     expect(catalog.find('Dracula', 'dark')?.user).toBeUndefined()
+  })
+})
+
+describe('createThemeCatalog with extensions', () => {
+  it("should list the extensions' themes after the user's, grouped by extension and by name", () => {
+    // Arrange
+    const user = { folder: FOLDER, themes: [userTheme('zeta.json', { ...dusk, name: 'Zeta' })] }
+    const extensions = [
+      extensionTheme('zeta.night', 'Night', 'themes/owl.json', { ...dusk, name: 'Owl' }),
+      extensionTheme('acme.themes', 'Acme Themes', 'themes/ember.json', { ...dusk, name: 'Ember' }),
+      extensionTheme('acme.themes', 'Acme Themes', 'themes/dusk.json', { ...dusk, name: 'Dusk' }),
+    ]
+
+    // Act
+    const catalog = createThemeCatalog(user, extensions)
+
+    // Assert
+    const names = catalog.of('dark').map((entry) => entry.definition.name)
+    expect(names[0]).toBe('dck')
+    expect(names.slice(-4)).toEqual(['Zeta', 'Dusk', 'Ember', 'Owl'])
+    expect(catalog.find('Dusk', 'dark')?.extension?.extension.id).toBe('acme.themes')
+  })
+
+  it("should keep the user's theme and leave the extension's out when both have one name and type", () => {
+    // Arrange
+    const user = { folder: FOLDER, themes: [userTheme('dusk.json', dusk)] }
+    const theirs = extensionTheme('acme.themes', 'Acme Themes', 'themes/dusk.json', dusk)
+    const builtIn = extensionTheme('acme.themes', 'Acme Themes', 'themes/dracula.json', {
+      ...dusk,
+      name: 'Dracula',
+    })
+
+    // Act
+    const catalog = createThemeCatalog(user, [theirs, builtIn])
+
+    // Assert
+    expect(catalog.find('Dusk', 'dark')?.user?.file).toBe('dusk.json')
+    expect(catalog.find('Dracula', 'dark')?.extension).toBeUndefined()
+    expect(catalog.taken).toEqual([theirs, builtIn])
+  })
+
+  it('should keep the first extension in the given order when two extensions have one name and type', () => {
+    // Arrange
+    const first = extensionTheme('acme.themes', 'Acme Themes', 'dusk.json', dusk)
+    const second = extensionTheme('zeta.night', 'Night', 'dusk.json', dusk)
+
+    // Act
+    const catalog = createThemeCatalog({ folder: FOLDER, themes: [] }, [first, second])
+
+    // Assert
+    expect(catalog.find('Dusk', 'dark')?.extension).toBe(first)
+    expect(catalog.taken).toEqual([second])
+  })
+
+  it("should copy an extension's theme as a new user theme with a free name when asked", () => {
+    // Arrange
+    const theirs = extensionTheme('acme.themes', 'Acme Themes', 'themes/dusk.json', dusk)
+    const catalog = createThemeCatalog({ folder: FOLDER, themes: [] }, [theirs])
+    const entry = catalog.find('Dusk', 'dark')
+
+    // Act
+    const copy = entry && themeCopy(catalog, entry)
+
+    // Assert
+    expect(copy?.name).toBe('Dusk copy')
+    expect(copy?.colors.bg).toBe('#101418')
   })
 })
 

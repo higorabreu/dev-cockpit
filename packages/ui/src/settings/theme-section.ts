@@ -1,16 +1,24 @@
 import {
   colorCustomizationsPatch,
+  type ExtensionTheme,
   type MessageKey,
   type SettingsFileLocation,
   type SettingsPatch,
   type SettingsUpdate,
   type ThemeIssue,
   type Translator,
+  type UserTheme,
 } from '@dck/core'
 import type { ThemeName } from '@dck/design'
 import { createSelect } from '../kit/select.ts'
 import { h } from '../panel/dom.ts'
-import { activeTheme, contrastFailures, themeCopy } from '../themes/theme-catalog.ts'
+import {
+  activeTheme,
+  contrastFailures,
+  isExtensionTheme,
+  type ThemeEntry,
+  themeCopy,
+} from '../themes/theme-catalog.ts'
 import type { ThemesClient } from '../themes/themes-client.ts'
 import { contrastTip } from './contrast-labels.ts'
 import type { SettingsClient } from './settings-client.ts'
@@ -38,6 +46,12 @@ export interface ThemeSectionContext {
 // A long list would push the page down: the weakest pairs are named, the rest counted
 const SHOWN = 4
 const OVERRIDES = 'colorCustomizations'
+// The user's themes folder beside settings.json, as the tooltip names it
+const THEMES_FOLDER = 'themes'
+
+// An extension's file is named with its extension, since its path is the extension's own
+const fileName = (file: UserTheme | ExtensionTheme) =>
+  isExtensionTheme(file) ? `${file.extension.id}/${file.file}` : file.file
 
 const GROUPS = ['colors', 'terminal', 'syntax'] as const
 const TYPES: readonly ThemeName[] = ['dark', 'light']
@@ -90,7 +104,7 @@ export function createThemeSection(context: ThemeSectionContext) {
     const options = entries.map((entry) => ({
       value: entry.definition.name,
       label: entry.definition.name,
-      ...(entry.user ? { detail: entry.user.file } : {}),
+      ...origin(entry),
     }))
     // A name set by hand stays listed, so the control never shows another theme than the file's
     if (!options.some((option) => option.value === current))
@@ -105,6 +119,20 @@ export function createThemeSection(context: ThemeSectionContext) {
     })
     control.button.dataset.focus = `set-${key}`
     return control.element
+  }
+
+  // Where a theme comes from, at the right of its option and in its tooltip; a built-in one says nothing
+  function origin(entry: ThemeEntry): { detail?: string; tip?: string } {
+    if (entry.user)
+      return {
+        detail: entry.user.file,
+        tip: t('settings.colorTheme.origin.user', { file: `${THEMES_FOLDER}/${entry.user.file}` }),
+      }
+    if (entry.extension) {
+      const { id, name } = entry.extension.extension
+      return { detail: name, tip: t('settings.colorTheme.origin.extension', { name, id }) }
+    }
+    return {}
   }
 
   async function newTheme(type: ThemeName) {
@@ -162,22 +190,28 @@ export function createThemeSection(context: ThemeSectionContext) {
   function notes(type: ThemeName): Child[] {
     const catalog = themes.catalog()
     const active = activeTheme(catalog, settings.current(), type)
-    const file = active.entry.user
+    const file = active.entry.user ?? active.entry.extension
     const lines: string[] = []
     if (active.missing)
       lines.push(t('settings.colorTheme.missing', { name: settings.current().colorTheme[type] }))
     if (file?.invalid)
-      lines.push(t('settings.colorTheme.invalid', { file: file.file, ...file.invalid }))
+      lines.push(t('settings.colorTheme.invalid', { file: fileName(file), ...file.invalid }))
     if (file && file.issues.length > 0)
       lines.push(
         t('settings.colorTheme.fileIssues', {
-          file: file.file,
+          file: fileName(file),
           issues: listed(file.issues.map(issueText)),
         }),
       )
-    for (const taken of catalog.taken)
-      if (taken.theme?.type === type)
-        lines.push(t('settings.colorTheme.taken', { file: taken.file, name: taken.theme.name }))
+    for (const taken of catalog.taken) {
+      if (taken.theme?.type !== type) continue
+      const names = { file: taken.file, name: taken.theme.name }
+      lines.push(
+        isExtensionTheme(taken)
+          ? t('settings.colorTheme.takenExtension', { ...names, extension: taken.extension.name })
+          : t('settings.colorTheme.taken', names),
+      )
+    }
     if (failed === type) lines.push(t('settings.colorTheme.newFailed'))
     // A merged name is news, not a problem: it reads in the secondary text, not the warning color
     const merged =

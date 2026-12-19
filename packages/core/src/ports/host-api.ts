@@ -11,7 +11,7 @@ import type { Result } from '../result.ts'
 import type { Settings, SettingsPatch, SettingsUpdate, SettingsView } from '../settings/settings.ts'
 import type { SettingsFileLocation, SettingsFileState } from '../settings/settings-file.ts'
 import type { SavedTabs } from '../tabs/saved-tabs.ts'
-import type { ThemeFile, UserThemes } from '../themes/theme-file.ts'
+import type { ThemeFile, ThemeFiles } from '../themes/theme-file.ts'
 import type { UpdateState } from '../updates/updater.ts'
 import type { ConversationPage, ConversationQuery, TranscriptUpdate } from './agent-history.ts'
 import type { ConnectionFields, ConnectionStatus, DisabledConnector } from './connections.ts'
@@ -106,11 +106,11 @@ export interface HostApi {
     // Written first when there is none; undefined when the host could not write it
     openFile(): Promise<SettingsFileLocation | undefined>
   }
-  // The user's themes, the files of the themes folder beside settings.json
+  // The user's themes, the files of the themes folder beside settings.json, and the installed extensions'
   readonly themes: {
-    list(): Promise<UserThemes>
-    // A file in the folder was added, saved or removed
-    onChange(listener: (themes: UserThemes) => void): Unsubscribe
+    list(): Promise<ThemeFiles>
+    // A file in the folder was added, saved or removed, or an extension came, went or was turned off
+    onChange(listener: (themes: ThemeFiles) => void): Unsubscribe
     // Writes a new file in the folder, named after the theme and never over another; undefined when it
     // could not
     create(theme: ThemeFile): Promise<SettingsFileLocation | undefined>

@@ -42,6 +42,7 @@ function sharedDeclarations(tokens: Tokens): string[] {
     `--size-hairline: ${tokens.size.hairline}px;`,
     `--size-bar: ${tokens.size.bar}px;`,
     `--size-header: ${tokens.size.header}px;`,
+    `--size-select-detail: ${tokens.size.selectDetail}px;`,
     ...entries('radius', tokens.radius),
     ...entries('motion', tokens.motion),
   ]

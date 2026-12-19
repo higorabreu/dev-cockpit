@@ -5,9 +5,9 @@ import type {
   Settings,
   SettingsFileState,
   SubagentSignal,
+  ThemeFiles,
   TranscriptUpdate,
   UpdateState,
-  UserThemes,
   ViewSnapshot,
 } from '@dck/core'
 import { type HostApi, hostChannels } from '@dck/core/host-api'
@@ -84,7 +84,7 @@ const api: HostApi = {
   },
   themes: {
     list: () => ipcRenderer.invoke(hostChannels.themesList),
-    onChange: (listener) => subscribe<[UserThemes]>(hostChannels.themesChanged, listener),
+    onChange: (listener) => subscribe<[ThemeFiles]>(hostChannels.themesChanged, listener),
     create: (theme) => ipcRenderer.invoke(hostChannels.themesCreate, theme),
   },
   connections: {
