@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto'
 import {
   type ConnectionFields,
   type Connector,
+  type ConversationQuery,
   type DiffRequest,
   defaultSettings,
   errorBody,
@@ -19,7 +21,11 @@ import {
 } from '@dck/core'
 import { FakePtyHost, MemoryClipboard } from '@dck/core/testing'
 import { describe, expect, it } from 'vitest'
+import { createProgramResume } from '../agents/program-resume.ts'
 import { type IpcMainApi, registerHostBridge } from './host-bridge.ts'
+
+const RESUME_TOKEN = 'pane-token-0123456789abcdef'
+const RESUME_NOW = 1_800_000_000
 
 interface DiskEntry {
   readonly kind: 'file' | 'dir'
@@ -47,6 +53,8 @@ const disk = new Map<string, DiskEntry>([
 ])
 
 function setup(picked: string | undefined = undefined) {
+  const agentEnv: { current: Record<string, string> } = { current: {} }
+  const resumeOn = { current: false }
   const handlers = new Map<string, (...args: never[]) => unknown>()
   const ipcMain: IpcMainApi = {
     handle: (channel, listener) => void handlers.set(channel, listener),
@@ -59,6 +67,7 @@ function setup(picked: string | undefined = undefined) {
   const resizes: number[] = []
   const resizeEnds: boolean[] = []
   const touched: string[] = []
+  const histories: ConversationQuery[] = []
   let autostartOn = false
   let settingsFileOpens = 0
   const createdThemes: ThemeFile[] = []
@@ -98,7 +107,13 @@ function setup(picked: string | undefined = undefined) {
         activity: 'idle' as const,
       }),
     },
-    agents: [{ id: 'acme', name: 'Acme Agent', processes: ['acme'] }],
+    agentEnvironment: () => agentEnv.current,
+    programResume: createProgramResume({
+      enabled: () => resumeOn.current,
+      token: () => RESUME_TOKEN,
+      sha256Hex: (text) => createHash('sha256').update(text).digest('hex'),
+      now: () => RESUME_NOW,
+    }),
     environment: {
       status: async (pid: number) => ({ kind: 'ok' as const, project: `p${pid}`, containers: [] }),
     },
@@ -209,6 +224,12 @@ function setup(picked: string | undefined = undefined) {
       allowedOrigins: () => ['https://gl.test'],
     },
     notifier: { notify: (notification) => void notified.push(notification) },
+    history: {
+      list: async (query) => {
+        histories.push(query)
+        return { items: [], more: false }
+      },
+    },
     projects: {
       list: async () => [{ name: 'alpha', path: '/p/alpha' }],
       touch: async (path: string) => void touched.push(path),
@@ -250,6 +271,8 @@ function setup(picked: string | undefined = undefined) {
     (handlers.get(channel) as (...a: unknown[]) => unknown)({}, ...args)
   return {
     ptyHost,
+    agentEnv,
+    resumeOn,
     clipboard,
     sent,
     settingsFileOpens: () => settingsFileOpens,
@@ -260,6 +283,7 @@ function setup(picked: string | undefined = undefined) {
     call,
     bridge,
     touched,
+    histories,
     notified,
     connects,
     disableConnectors: () => {
@@ -389,6 +413,32 @@ describe('registerHostBridge clipboard and window', () => {
     expect(fullHeights()).toBe(1)
   })
 
+  it('should pass a valid history query on when the interface lists past conversations', async () => {
+    const { call, histories } = setup()
+
+    const page = await call(hostChannels.historyList, {
+      within: '/home/ana/acme',
+      search: 'login',
+      limit: 20,
+    })
+
+    expect(page).toEqual({ items: [], more: false })
+    expect(histories).toEqual([{ within: '/home/ana/acme', search: 'login', limit: 20 }])
+  })
+
+  it('should refuse a history query when its folder is relative or its limit too large', async () => {
+    const { call, histories } = setup()
+
+    const relative = await call(hostChannels.historyList, { within: 'acme', search: '', limit: 20 })
+    const large = await call(hostChannels.historyList, { search: '', limit: 1_000_000 })
+
+    expect([relative, large]).toEqual([
+      { items: [], more: false },
+      { items: [], more: false },
+    ])
+    expect(histories).toEqual([])
+  })
+
   it('should return the catalog projects when the interface lists projects', async () => {
     const { call } = setup()
 
@@ -449,14 +499,6 @@ describe('registerHostBridge clipboard and window', () => {
     })
   })
 
-  it('should list the known agents when the interface asks for them', async () => {
-    const { call } = setup()
-
-    expect(await call(hostChannels.agentProfiles)).toEqual([
-      { id: 'acme', name: 'Acme Agent', processes: ['acme'] },
-    ])
-  })
-
   it('should return nothing when the session does not exist', async () => {
     const { call } = setup()
 
@@ -492,6 +534,27 @@ describe('registerHostBridge clipboard and window', () => {
     expect(notified).toEqual([])
   })
 
+  it('should pass the mascot along when the notification carries a PNG', () => {
+    const { call, notified } = setup()
+    const icon = 'data:image/png;base64,iVBORw0KGgo='
+
+    call(hostChannels.notificationsShow, { title: 'Dev Cockpit', body: 'b', tabId: 'tab-2', icon })
+
+    expect(notified).toEqual([{ title: 'Dev Cockpit', body: 'b', tabId: 'tab-2', icon }])
+  })
+
+  it.each([
+    { kind: 'another type', icon: 'data:image/svg+xml;base64,PHN2Zz4=' },
+    { kind: 'a file address', icon: 'file:///home/ana/acme.png' },
+    { kind: 'an oversized image', icon: `data:image/png;base64,${'A'.repeat(300_000)}` },
+  ])('should ignore the notification when its icon is $kind', ({ icon }) => {
+    const { call, notified } = setup()
+
+    call(hostChannels.notificationsShow, { title: 't', body: 'b', tabId: 'tab-2', icon })
+
+    expect(notified).toEqual([])
+  })
+
   it('should read the environment of the session when the interface asks for it', async () => {
     const { call, ptyHost } = setup()
     const id = await call(hostChannels.ptyCreate, { cols: 80, rows: 24 })
@@ -515,6 +578,56 @@ describe('registerHostBridge clipboard and window', () => {
 
     expect(ptyHost.sessions[0]?.env.DCK_PTY_ID).toBe(String(first))
     expect(ptyHost.sessions[1]?.env.DCK_PTY_ID).toBe(String(second))
+  })
+
+  it("should give a new terminal the agents' variables as they are when it is created", async () => {
+    // Arrange
+    const { call, ptyHost, agentEnv } = setup()
+    agentEnv.current = { CLAUDE_CODE_PLUGIN_DIRS: '/opt/dck/claude-code', DCK_PTY_ID: '999' }
+    await call(hostChannels.ptyCreate, { cols: 80, rows: 24 })
+
+    // Act
+    agentEnv.current = {}
+    const second = await call(hostChannels.ptyCreate, { cols: 80, rows: 24 })
+
+    // Assert
+    expect(ptyHost.sessions[0]?.env.CLAUDE_CODE_PLUGIN_DIRS).toBe('/opt/dck/claude-code')
+    expect(ptyHost.sessions[0]?.env.DCK_PTY_ID).not.toBe('999')
+    expect(ptyHost.sessions[1]?.env).toEqual({ DCK_PTY_ID: String(second) })
+  })
+
+  it('should give the terminal a token and read a report signed with it when resuming is on', async () => {
+    // Arrange: Codex's report of its conversation, signed as it signs it
+    const { call, ptyHost, resumeOn } = setup()
+    resumeOn.current = true
+    const id = await call(hostChannels.ptyCreate, { cols: 80, rows: 24 })
+    const conversation = '019b2a3c-4d5e-7f60-8a1b-2c3d4e5f6a7b'
+    const argv = ['/opt/codex/bin/codex', 'resume', conversation]
+      .map((word) => Buffer.from(word).toString('base64'))
+      .join(',')
+    const body = `pid=4242:time=${RESUME_NOW}:argv=${argv}`
+    const mac = createHash('sha256').update(`${body}:${RESUME_TOKEN}`).digest('hex')
+
+    // Act
+    const read = await call(hostChannels.ptyResume, id, `${body}:mac=${mac}`)
+    const forged = await call(hostChannels.ptyResume, id, `${body}:mac=${'0'.repeat(64)}`)
+    const wrong = await call(hostChannels.ptyResume, String(id), `${body}:mac=${mac}`)
+
+    // Assert
+    expect(ptyHost.sessions[0]?.env.OSC7577_TOKEN).toBe(RESUME_TOKEN)
+    expect(read).toEqual({
+      kind: 'conversation',
+      conversation: { agent: 'codex', id: conversation },
+    })
+    expect([forged, wrong]).toEqual([undefined, undefined])
+  })
+
+  it('should give the terminal no token when resuming is off', async () => {
+    const { call, ptyHost } = setup()
+
+    await call(hostChannels.ptyCreate, { cols: 80, rows: 24 })
+
+    expect(ptyHost.sessions[0]?.env.OSC7577_TOKEN).toBeUndefined()
   })
 
   it('should return the new favorite state when the interface toggles a project', async () => {

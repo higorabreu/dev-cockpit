@@ -7,7 +7,7 @@ export interface NotificationHandle {
 
 export interface NotificationApi {
   isSupported(): boolean
-  create(options: { title: string; body: string }): NotificationHandle
+  create(options: { title: string; body: string; icon?: string }): NotificationHandle
 }
 
 export function createElectronNotifier(
@@ -18,9 +18,9 @@ export function createElectronNotifier(
   const alive = new Set<NotificationHandle>()
 
   return {
-    notify({ title, body, tabId }) {
+    notify({ title, body, tabId, icon }) {
       if (!api.isSupported()) return
-      const handle = api.create({ title, body })
+      const handle = api.create({ title, body, ...(icon ? { icon } : {}) })
       alive.add(handle)
       handle.on('click', () => {
         alive.delete(handle)

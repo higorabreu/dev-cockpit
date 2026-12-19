@@ -1,25 +1,18 @@
 import type { AgentProfile } from '@dck/core'
 
-const claudeCodeInstall =
-  'claude plugin marketplace add higorabreu/dev-cockpit && claude plugin install dck@dev-cockpit'
-
-// The agents the cockpit recognizes in a tab; core and the interface only see this data
+// The agents the cockpit recognizes in a tab, by the process in its foreground
 export const agentProfiles: readonly AgentProfile[] = [
   {
     id: 'claude-code',
     name: 'Claude Code',
     processes: ['claude'],
-    connect: {
-      shell: claudeCodeInstall,
-      // Claude Code runs a line that starts with `!` in a shell, so it installs without quitting
-      inAgent: `!${claudeCodeInstall}`,
-    },
+    // Connected by the terminal itself: every cockpit terminal loads the dck plugin (D99)
   },
   {
     id: 'codex',
     name: 'Codex',
     // The npm launcher hands its process to the native `codex` binary with execve, so this is the name
     processes: ['codex'],
-    // Nothing to connect: its TUI reports its own state to the terminal (OSC 7501) since 0.163.0
+    // Its TUI reports its own state to the terminal (OSC 7501) since 0.163.0
   },
 ]

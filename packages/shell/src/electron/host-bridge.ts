@@ -1,6 +1,6 @@
 import { isAbsolute } from 'node:path'
 import {
-  type AgentProfile,
+  type AgentHistory,
   type Autostart,
   type Clipboard,
   type ComposeStatus,
@@ -35,6 +35,7 @@ import {
   VIEW_ID_MAX,
 } from '@dck/core'
 import { z } from 'zod'
+import type { ProgramResume } from '../agents/program-resume.ts'
 import type { ViewsGateway } from '../daemon/views-gateway.ts'
 import { savedTabsSchema } from '../tabs/saved-tabs-file.ts'
 import { createTerminalPaths, type TerminalFiles } from './terminal-paths.ts'
@@ -62,10 +63,18 @@ const viewRequestSchema = z.object({
   maxAgeMs: z.number().int().nonnegative().optional(),
 })
 
+// The mascot drawn by the window: a PNG small enough to cross the bridge on every notification
+const NOTIFICATION_ICON_MAX = 256_000
+
 const notificationSchema = z.object({
   title: z.string().max(200),
   body: z.string().max(500),
   tabId: z.string().max(100),
+  icon: z
+    .string()
+    .max(NOTIFICATION_ICON_MAX)
+    .regex(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/)
+    .optional(),
 })
 
 // Only addresses from the origin of a connected account; the data comes from the server, so it is not trusted
@@ -130,6 +139,15 @@ const notesSchema = z.object({
   markdown: z.string().max(MAX_NOTES_LENGTH),
 })
 
+// A page is drawn whole, so a query asks for a bounded number of rows
+const MAX_HISTORY_ROWS = 1000
+const MAX_HISTORY_SEARCH = 200
+const historyQuerySchema = z.object({
+  within: absolutePathSchema.optional(),
+  search: z.string().max(MAX_HISTORY_SEARCH),
+  limit: z.number().int().min(1).max(MAX_HISTORY_ROWS),
+})
+
 // The picker's answer becomes `projects.root`, so it must fit the setting and be an absolute folder
 const chosenRootSchema = pathText(LIMITS.projectsRoot.max).refine((text) => isAbsolute(text))
 
@@ -149,6 +167,7 @@ export interface BridgeOptions {
   readonly ptyHost: PtyHost
   readonly clipboard: Clipboard
   readonly projects: ProjectCatalog
+  readonly history: AgentHistory
   readonly fonts: SystemFonts
   // The tabs of the last run, read on start and written as they change
   readonly savedTabs: {
@@ -181,7 +200,10 @@ export interface BridgeOptions {
     activity(pid: number): Promise<SessionActivityInfo | undefined>
     snapshot(pid: number): Promise<SessionSnapshot | undefined>
   }
-  readonly agents: readonly AgentProfile[]
+  // What a new terminal adds to its environment so agents report to their tab (D99), read at each spawn
+  agentEnvironment(): Record<string, string>
+  // Each terminal's token for the programs that report how to bring them back (OSC 7577)
+  readonly programResume: ProgramResume
   readonly shell: Pick<PtyOptions, 'file' | 'args'>
   readonly home: string
   readonly logger: Logger
@@ -213,13 +235,18 @@ export function registerHostBridge(options: BridgeOptions) {
       args: options.shell.args,
       cwd,
       // Anything running in this terminal, like an agent's hooks, knows which tab it belongs to
-      env: { DCK_PTY_ID: String(id) },
+      env: {
+        ...options.agentEnvironment(),
+        ...options.programResume.issue(id),
+        DCK_PTY_ID: String(id),
+      },
       cols: create.cols,
       rows: create.rows,
     })
     session.onData((data) => send(hostChannels.ptyData, id, data))
     session.onExit((exit) => {
       sessions.delete(id)
+      options.programResume.forget(id)
       send(hostChannels.ptyExit, id, exit)
     })
     sessions.set(id, session)
@@ -235,7 +262,13 @@ export function registerHostBridge(options: BridgeOptions) {
   ipcMain.on(hostChannels.ptyKill, (_event, id: number) => {
     sessions.get(id)?.kill()
     sessions.delete(id)
+    options.programResume.forget(id)
   })
+  ipcMain.handle(hostChannels.ptyResume, (_event, id: unknown, report: unknown) =>
+    typeof id === 'number' && typeof report === 'string'
+      ? options.programResume.read(id, report)
+      : undefined,
+  )
   ipcMain.handle(hostChannels.clipboardRead, () => clipboard.readText())
   ipcMain.handle(hostChannels.clipboardWrite, (_event, text: string) => clipboard.writeText(text))
   ipcMain.on(hostChannels.notificationsShow, (_event, payload: unknown) => {
@@ -406,7 +439,12 @@ export function registerHostBridge(options: BridgeOptions) {
     const session = sessions.get(id)
     return session ? options.sessions.snapshot(session.pid) : undefined
   })
-  ipcMain.handle(hostChannels.agentProfiles, () => options.agents)
+  ipcMain.handle(hostChannels.historyList, (_event, query: unknown) => {
+    const parsed = historyQuerySchema.safeParse(query)
+    if (parsed.success) return options.history.list(parsed.data)
+    logger.warn('history query refused')
+    return { items: [], more: false }
+  })
   ipcMain.handle(hostChannels.projectsList, () => options.projects.list())
   ipcMain.handle(hostChannels.projectsToggleFavorite, (_event, path: string) =>
     options.projects.toggleFavorite(path),

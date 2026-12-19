@@ -271,3 +271,44 @@ button.notice-icon:focus-visible {
   justify-content: space-between;
   gap: 24px;
 }
+
+/* The session mascot's helmet colors: a label, then one swatch per color. The light theme rims each one so a
+   pale color still meets the surface; the chosen one wears a ring and the focused one an outline */
+#tab-menu .menu-swatch-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 14px 12px;
+}
+
+#tab-menu .menu-label {
+  color: var(--muted);
+}
+
+#tab-menu .menu-swatches {
+  display: flex;
+  gap: 8px;
+}
+
+#tab-menu .menu-swatch,
+#tab-menu .menu-swatch:hover,
+#tab-menu .menu-swatch:focus-visible {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  flex: none;
+  border: var(--size-hairline) solid light-dark(var(--control-line), transparent);
+  border-radius: 50%;
+  background: var(--swatch);
+}
+
+#tab-menu .menu-swatch[aria-checked="true"] {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--fg);
+}
+
+#tab-menu .menu-swatch:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 5px;
+}

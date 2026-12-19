@@ -61,6 +61,14 @@ await build({
 
 cpSync(join(root, '..', 'ui', 'dist'), join(dist, 'ui'), { recursive: true })
 cpSync(join(root, 'assets'), join(dist, 'assets'), { recursive: true })
+// Claude Code loads it from here in every cockpit terminal (D99), so it ships beside the app
+cpSync(
+  join(root, '..', '..', 'integrations', 'claude-code'),
+  join(dist, 'integrations', 'claude-code'),
+  {
+    recursive: true,
+  },
+)
 
 // Node's node-pty (used by tests) and Electron's have different ABIs: the shell's is a rebuilt copy
 const source = realpathSync(dirname(require.resolve('node-pty/package.json')))

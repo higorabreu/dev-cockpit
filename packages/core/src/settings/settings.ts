@@ -156,6 +156,8 @@ export const settingsSchema = z.preprocess(
       alwaysOnTop: z.boolean().catch(true),
       // The tabs of the last run open again on start, each in its folder and with its name
       restoreTabs: z.boolean().catch(true),
+      // A reopened tab that had an agent conversation resumes it at once
+      resumeAgents: z.boolean().catch(true),
     }),
     shortcuts: section({
       toggleWindow: z.string().trim().min(1).max(64).catch('F12'),
@@ -177,8 +179,8 @@ export const settingsSchema = z.preprocess(
         30,
         true,
       ),
-      // "Not now" on the Sessions hint turns it off; the System page turns it back on
-      agentConnectHint: z.boolean().catch(true),
+      // Claude Code in a cockpit terminal loads the dck plugin, read from the app's own folder (D99)
+      agentConnect: z.boolean().catch(true),
       // Off until the user opts in: the cockpit never contacts GitHub by itself (D71)
       updates: z.enum(UPDATE_MODES).catch('off'),
     }),

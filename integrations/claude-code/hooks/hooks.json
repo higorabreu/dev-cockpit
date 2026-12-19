@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -n \"$DCK_PTY_ID\" ] && command -v dck >/dev/null 2>&1 && dck agent signal your-turn || true",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/bin/signal\" your-turn",
             "async": true
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -n \"$DCK_PTY_ID\" ] && command -v dck >/dev/null 2>&1 && dck agent signal working || true",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/bin/signal\" working",
             "async": true
           }
         ]
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -n \"$DCK_PTY_ID\" ] && command -v dck >/dev/null 2>&1 && dck agent signal working || true",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/bin/signal\" working",
             "async": true
           }
         ]
@@ -39,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -n \"$DCK_PTY_ID\" ] && command -v dck >/dev/null 2>&1 && dck agent signal needs-you || true",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/bin/signal\" needs-you",
             "async": true
           }
         ]
@@ -51,7 +51,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -n \"$DCK_PTY_ID\" ] && command -v dck >/dev/null 2>&1 && dck agent signal needs-you || true",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/bin/signal\" needs-you",
             "async": true
           }
         ]
@@ -61,7 +61,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -n \"$DCK_PTY_ID\" ] && command -v dck >/dev/null 2>&1 && dck agent signal your-turn || true",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/bin/signal\" your-turn",
             "async": true
           }
         ]
@@ -72,7 +72,29 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -n \"$DCK_PTY_ID\" ] && command -v dck >/dev/null 2>&1 && dck agent signal your-turn || true",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/bin/signal\" your-turn",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/bin/signal\" subagent",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/bin/signal\" subagent",
             "async": true
           }
         ]
@@ -83,7 +105,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -n \"$DCK_PTY_ID\" ] && command -v dck >/dev/null 2>&1 && dck agent signal ended || true",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/bin/signal\" ended",
             "async": true
           }
         ]

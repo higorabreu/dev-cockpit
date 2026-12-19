@@ -131,6 +131,10 @@ copies when xterm has a selection, otherwise it passes through to Claude. F11 is
 Electron 45 does not expose the clipboard in the renderer, so copy and paste go through the main process
 over IPC (the core's Clipboard port); calls are asynchronous and, on X11, the two clipboard areas move
 together.
+**Since then:** a program that reads the mouse (Claude Code in full screen) no longer gets the right and
+middle buttons. It pasted on them by itself, so with `xclip` or `wl-paste` installed the text came twice;
+without them its own paste does nothing, so the cockpit's paste is the one kept. Left click and the wheel
+still reach it, and `Ctrl+V` stays its own paste, images included.
 
 ## D15. Window
 
@@ -2208,3 +2212,166 @@ was left out: it answers another need and changes more behavior.
 window under it was to close the cockpit.
 **How to revert:** drop the field from `core/src/settings/settings.ts`, its row and catalog entries, and
 create the window with `alwaysOnTop: true` again in `shell/src/main.ts`.
+
+## D97. Past agent conversations come from the agents' own transcripts
+
+**Decision:** the side panel lists past Claude Code and Codex conversations, read from the files the agents
+already keep (`~/.claude/projects/<folder>/<id>.jsonl`, `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`,
+honoring `CLAUDE_CONFIG_DIR` and `CODEX_HOME`). Nothing is read until the section opens; then the files are
+listed by time and only the head and tail of each are read, newest first and only until a page of 20 is
+full, kept in memory while a file keeps its size and time. The search runs over titles, first requests,
+folders and branches. A row opens a new tab in the conversation's folder (the home folder when it is gone)
+and types `claude --resume <id>` or `codex resume <id>`, the id checked to be a UUID; the agent reads the
+transcript itself. The reading runs in the shell's main process beside the project catalog, the window being
+its only client. Transcript text never goes to a log and never leaves the machine. The section has no
+scroll of its own: the panel's list is the one scrollbar and only the rows in its view exist. The hold
+menu names no agent: "Start agent" runs the agent of the user's latest conversation in the tab's project,
+else anywhere, else Claude Code (asked by the maintainer on 2026-12-18).
+**Reason:** asked by the maintainer on 2026-12-18: going back to an old conversation meant starting the agent
+and searching its own picker; the agents' files already hold what a row needs, so no index of our own is kept.
+**How to revert:** drop `core/src/agent-history`, the `AgentHistory` port, `createNodeTranscriptFiles`, the
+`history` host channel and `ui/src/panel/history-section.ts`, and point the hold menu's Resume back at typing
+`claude --resume`.
+
+## D98. A mascot shows each session's state
+
+**Decision:** the sessions list and the system notification show a mascot: the logo's helmet with a face
+behind a glass visor. The face carries the tab's state in shape and color together (working, needs you, your
+turn, done, an agent without signals, a command running, a plain shell); the helmet takes one of eight muted
+colors per tab, the first no open tab wears, changed from the tab's menu and kept with the saved tabs. Its
+colors are the `mascot` tokens, checked for contrast (each face on the visor, each helmet on both panels).
+It moves only inside `prefers-reduced-motion: no-preference`: a short gesture when the state changes and,
+while an agent works, a slow bob and a glance, on the svg's transform, stopped while the panel is closed;
+with an agent working and the panel open the window used about 2% CPU, 0.3% with it closed or hidden. The
+notification's image is the mascot drawn once per face and helmet as a 256 px PNG, rimmed so it reads on a
+light or dark notification; the shell accepts only a bounded PNG data URL. This is the one exception to "AI
+is not a character" and to motion only for what opens or closes; no other figure follows it.
+**Reason:** approved by the maintainer on 2026-12-18 from the prototype: with several agents open, a face
+reads at a glance which tab needs you, faster than a glyph and a line of text.
+**How to revert:** drop `ui/src/mascot/`, `styles/mascot.css`, the `mascot` tokens and their checks,
+`core/src/attention/mascot.ts` and `core/src/tabs/helmet.ts` with the tab's `helmet` field, the tab menu's
+swatch row, and the notification's `icon`; the sessions rows go back to the activity glyph.
+
+## D99. Claude Code connects by itself in every cockpit terminal
+
+**Decision:** every terminal the cockpit opens gets `CLAUDE_CODE_PLUGIN_DIRS` naming the dck plugin shipped
+in the app (`integrations/claude-code/`, copied into `dist`), after any folders the user already set, plus
+`DCK_NODE` and `DCK_CLI` naming the cockpit's own CLI (the packaged Electron and `resources/dck.mjs`, or
+`node` and the repository's CLI in development). Claude Code v2.1.280 or later loads the folder for that
+session as `--plugin-dir` does, so the tab shows working, needs you and your turn with no step by the user.
+The hooks run the plugin's `bin/signal`, which runs that CLI, else `dck` on PATH, and does nothing outside a
+cockpit terminal. The cockpit writes nothing to `~/.claude` or `~/.codex`; Claude Code itself counts the
+plugin's use in `~/.claude.json` and keeps an empty data folder for it. `system.agentConnect` (default on,
+in System) turns it off for new terminals. A shell function per shell (Orca's way) was left out: the public
+variable holds for any shell, alias or PATH order. This replaces D39's invitation: the Sessions hint, the
+hold menu's Connect, `system.agentConnectHint`, the profile's `connect` texts and the `agent:profiles`
+channel are gone; a silent agent shows as running without signals.
+**Reason:** chosen by the maintainer on 2026-12-18 after reading how Orca connects agents ("gostei do dck
+conectar sozinho"): an invitation the user has to accept left most tabs without marks.
+**How to revert:** drop `shell/src/agents/agent-environment.ts`, its call in the PTY spawn, the setting and
+the plugin copy in `scripts/build.mjs`, and bring back D39's hint and profile texts.
+
+## D100. A tab that had an agent conversation reopens on it
+
+**Decision:** Claude Code's hooks already run `dck agent signal`; the CLI now reads the hook's JSON from stdin
+(bounded) and sends the conversation id (a UUID, else dropped) and whether the user ended it. The window
+keeps the latest id per tab, saves it in `open-tabs.json` as `conversation`, and on start types the agent's
+own resume command (`claude --resume <id>`) at the tab's first prompt. A conversation ended by the user
+(`/exit`, `/clear`, logout) is forgotten; one cut by the terminal closing or the cockpit quitting comes
+back. The id is saved again only when the resumed agent reports it, so a lost conversation is tried once.
+`window.resumeAgents` (default on) turns it off. Codex is left out until its hooks can be installed with
+the user's approval; the cockpit still writes nothing to `~/.codex`.
+**Reason:** asked by the maintainer ("era para estar abrindo o agente depois de reiniciar o dck") and
+answered "at once" in `plans/agent-sessions.md`; `--continue` was left out because two tabs in one folder
+would reopen the same conversation.
+**How to revert:** drop `conversation` from `SavedTab`, the setting, `conversationAfter` and the stdin
+read in `cli/src/hook-input.ts`; the signal schema's two optional fields can stay.
+
+## D101. A held click on a link stays in the cockpit when the program reads the mouse
+
+**Decision:** when the program in a tab has mouse reporting on and the pointer is over a link the cockpit
+shows (a web address, an OSC 8 hyperlink or a file path), the link's held click (Ctrl, or Cmd on a Mac)
+opens it in the cockpit and the press is not reported to the program. Every other click still reaches the
+program, and a terminal whose program does not read the mouse behaves as before. The other way round,
+leaving the click to the program, was left out: vim, htop or tmux read the mouse and open nothing, so the
+link would stop working there, and the cockpit's own checks (web addresses only, paths as D40) would apply
+only to some programs.
+**Reason:** reported by the maintainer on 2026-12-18 ("abre o link duas vezes"): Claude Code 2.1.352 turns on
+mouse reporting (`?1000h ?1002h ?1003h ?1006h`), prints addresses as OSC 8 links and opens one itself on a
+Ctrl+click, so the cockpit and the agent each opened it.
+**How to revert:** drop `keepLinkClicks` from `ui/src/terminal/terminal-links.ts` and the presence passed
+to `attachLinks` and `attachPaths`.
+
+## D102. A session row lists its subagents and opens a read-only live view of one
+
+**Decision:** Claude Code's `SubagentStart` and `SubagentStop` hooks run `dck agent signal subagent`, which
+sends the subagent's id, type, the description from its `agent-<id>.meta.json` and its transcript path
+over the daemon's new `subagent` topic (protocol 6). OSC 7501 child records (a report with an `id`) are
+kept as children of the tab instead of dropped. The window keeps the running children per tab
+(`subagentsAfter` in `core/src/attention`); a session row with children is folded by default and shows their
+count before its folder, with a toggle that takes the folder's place on hover, on keyboard focus or while open
+(as Orca does, so every row keeps its folder in one column); the children leave on stop, when the agent ends or when the shell returns to idle, not on the parent's
+`Stop` (subagents run in the background). A click on a child with a transcript opens a read-only view over
+the tab, served by the shell's main process through the `TranscriptFollower` port: it accepts only a
+subagent transcript under Claude Code's projects folder, reads the last 256 KB once and then only appended
+bytes on a file watch, follows at most four files and stops when the view closes. Esc or back returns to
+the parent; a tab switch closes the view.
+**Reason:** phase 3 of `plans/agent-sessions.md`, asked by the maintainer ("a linha da sessão abriria e
+mostraria os subagentes em execução. Um clique abriria a vista ao vivo de um deles, só para leitura"). A
+subagent can only be talked to from inside its parent session, so the view does not take input; reading
+the agent's own files keeps idle cost at zero.
+**How to revert:** drop the two hooks, `signalSubagent` and the `agent.subagent` method, the `subagent`
+topic, the `agentSubagent` and `subagents*` host channels, `subagent-feed.ts`, `transcript-follow.ts`,
+`ui/src/subagents/` and the chevron in `sessions-section.ts`; `readProgramChild` can stay unused.
+**Since then:** Claude Code 2.1.353 writes an OSC 7501 child record for each of its subagents
+(`state=working:app=claude-code:id=<agent_id>:title=<description>`, then `state=clear:id=<agent_id>` when it
+ends), with the same id its `SubagentStart` hook sends, so one subagent showed twice. A record whose id
+matches a hook subagent now updates that row's state (a blocked child shows as needing the user) and a
+record at rest or cleared removes it; a hook that starts after the record takes the record's row in place.
+Records with no matching hook, such as another program's children, still show on their own. Matching by id
+was preferred over ignoring a tab's records while its agent reports through hooks (another terminal
+manager's rule), since it keeps the record's live state and needs no timer.
+
+## D103. Codex reopens on its conversation through the terminal's program resume report
+
+**Decision:** every cockpit terminal gets its own random token in `OSC7577_TOKEN` (32 bytes, base64url) and
+reads the draft [Program Resume Protocol](https://www.superlogical.com/rex/docs/build/program-resume) (OSC
+7577), which Codex's TUI writes since 0.176.0 (`codex-rs/tui/src/app/terminal_resume.rs`): the command that
+brings the conversation back (`<codex> resume <id>`, base64 words), its folder, the process id and the time,
+signed with SHA-256 over the body and the token; `clear=1` when the user quits Codex or switches to a
+conversation not yet saved. The window hands each report to the main process, the only holder of the tokens,
+which checks the signature, a 60 s window and a time not older than the same process's last report, and
+answers with the conversation (`reportedConversation` in `core/src/agent-history`) or "none". The cockpit
+never runs the reported command: only a known agent's resume with a UUID passes, and the tab types its own
+`codex resume <id>` as for Claude Code (D100). A report from another program changes nothing. The token is
+issued only while `window.resumeAgents` is on, and a token the cockpit itself inherited is dropped at start.
+Claude Code's signal now names its agent (`DCK_AGENT=claude-code` from the plugin's script, in the environment
+so an older `dck` on PATH still takes the state); a signal without it, from an older plugin, still counts as
+Claude Code. This replaces D100's "Codex is left out" and the plan's hooks in `~/.codex/hooks.json`: the
+cockpit still writes nothing to `~/.codex`.
+**Reason:** asked by the maintainer ("retomada do Codex ao reabrir o dck"). The protocol needs no setup and no
+write to the user's Codex configuration, the lightest of the options (D99's rule), and it comes from the tab's
+own terminal, so it is right also with Codex's shared background server, where hooks run with the environment
+of the first tab (D59). Codex's hooks give `session_id` too, but would need the user's approval to edit
+`~/.codex/hooks.json` and still could not tell the tabs apart. The protocol also says what the user ended:
+Codex clears the record when the user quits it (`/exit`) and leaves it when the terminal hangs up. The process
+id is not looked up (the protocol allows skipping it): the signature already limits reports to programs
+started in that terminal, and the most such a program could do is name another Codex conversation.
+**How to revert:** drop `program-resume.ts` in `core/src/attention`, `shell/src/agents` and `ui/src/terminal`,
+the `pty:resume` channel and the token in the PTY spawn; Codex tabs then reopen as plain shells, as before.
+
+## D106. The arc of something in progress turns
+
+**Decision:** the glyph of something in progress (`busy` and `starting`: a subagent at work, a Docker action
+running, a container coming up) turns while its arc grows and shrinks, one cycle per `--motion-busy`
+(1400 ms). It is a circle drawn three quarters from the top, so at rest, under `prefers-reduced-motion:
+reduce`, it is the same still arc as before. The turn is on the arc's transform and the breath on its
+stroke (`stroke-dasharray`, `stroke-dashoffset`), the one keyframe allowed to change something other than
+opacity, transform or a size; it runs only inside `prefers-reduced-motion: no-preference`, stops while the
+panel is closed, and Chromium stops it with the window hidden. The arc shows only while work runs, so at rest
+nothing moves. Together with the mascot (D98) it is the only motion that is not something opening or closing.
+**Reason:** approved by the maintainer on 2026-12-18, variant B of three prototypes (a plain turn, a turn
+with a growing arc, a stepped turn): a still arc read as a state that might be stuck.
+**How to revert:** give `busy` and `starting` back the arc path in `ui/src/panel/glyphs.ts`; drop the
+`.garc` rules and the `glyph-turn` and `glyph-breathe` keyframes in `styles/panel.css`, the `busy` motion
+token, their checks in `styles/motion.test.ts` and the exception in `.claude/rules/ui-design-system.md`.

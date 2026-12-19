@@ -62,6 +62,46 @@ describe('createSavedTabsFile', () => {
     expect(loaded?.tabs[0]?.recent).toEqual(recent.slice(0, MAX_RECENT_FILES))
   })
 
+  it('should keep the tab and drop its helmet when the saved color is unknown', async () => {
+    // Arrange
+    const store = createSavedTabsFile(file, silentLogger)
+    await store.save(saved)
+    const tabs = [
+      { name: 'api', helmet: 'teal' },
+      { name: 'web', helmet: 'purple' },
+    ]
+    await writeFile(file, JSON.stringify({ tabs, active: 0 }))
+
+    // Act
+    const loaded = await store.load()
+
+    // Assert
+    expect(loaded?.tabs).toEqual([{ name: 'api', helmet: 'teal' }, { name: 'web' }])
+  })
+
+  it('should keep the tab and drop its conversation when the id is not a UUID or the agent is unknown', async () => {
+    // Arrange
+    const store = createSavedTabsFile(file, silentLogger)
+    await store.save(saved)
+    const id = '3f2a9c1e-7b4d-4e8a-9c2f-1a2b3c4d5e6f'
+    const tabs = [
+      { name: 'api', conversation: { agent: 'claude-code', id } },
+      { name: 'web', conversation: { agent: 'claude-code', id: `${id}; rm -rf /home/ana` } },
+      { name: 'ops', conversation: { agent: 'other', id } },
+    ]
+    await writeFile(file, JSON.stringify({ tabs, active: 0 }))
+
+    // Act
+    const loaded = await store.load()
+
+    // Assert
+    expect(loaded?.tabs).toEqual([
+      { name: 'api', conversation: { agent: 'claude-code', id } },
+      { name: 'web' },
+      { name: 'ops' },
+    ])
+  })
+
   it('should have no tabs when the file is not valid', async () => {
     const store = createSavedTabsFile(file, silentLogger)
     await store.save(saved)

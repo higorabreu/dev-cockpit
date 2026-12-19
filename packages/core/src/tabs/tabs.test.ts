@@ -8,10 +8,12 @@ import {
   emptyTabs,
   MAX_TAB_NAME,
   openTab,
+  paintTab,
   projectTabLabel,
   renameTab,
   reorderTabs,
   stepTab,
+  wornHelmets,
 } from './tabs.ts'
 
 const tab = (id: string) => ({ id, label: id })
@@ -201,6 +203,32 @@ describe('duplicateLabel', () => {
     const labels = ['dev-cockpit', 'dev-cockpit(2)']
 
     expect(duplicateLabel(labels, 'dev-cockpit(2)')).toBe('dev-cockpit(3)')
+  })
+})
+
+describe('paintTab', () => {
+  it("should change only that tab's helmet when the user picks a color", () => {
+    const state = withTabs('a', 'b')
+
+    const next = paintTab(state, 'b', 'teal')
+
+    expect(next.tabs.map((entry) => entry.helmet)).toEqual([undefined, 'teal'])
+    expect(wornHelmets(next)).toEqual(['teal'])
+  })
+
+  it('should keep the helmet when the tab is renamed', () => {
+    const painted = paintTab(withTabs('a'), 'a', 'coral')
+
+    const renamed = renameTab(painted, 'a', 'api')
+
+    expect(renamed.tabs[0]).toEqual({ id: 'a', label: 'api', autoLabel: 'a', helmet: 'coral' })
+  })
+
+  it('should leave the state alone when the color does not change', () => {
+    const painted = paintTab(withTabs('a'), 'a', 'coral')
+
+    expect(paintTab(painted, 'a', 'coral')).toBe(painted)
+    expect(paintTab(painted, 'missing', 'blue')).toBe(painted)
   })
 })
 

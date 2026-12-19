@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { ProgramStatus } from '@dck/core'
+import type { ProgramChild, ProgramStatus } from '@dck/core'
 import { Terminal } from '@xterm/xterm'
 import { describe, expect, it } from 'vitest'
 import { attachProgramStatus } from './program-status.ts'
@@ -9,16 +9,31 @@ function setup() {
   const terminal = new Terminal()
   const replies: string[] = []
   const reports: ProgramStatus[] = []
+  const children: ProgramChild[] = []
   const handler = attachProgramStatus(terminal.parser, {
     reply: (data) => void replies.push(data),
     report: (status) => void reports.push(status),
+    child: (child) => void children.push(child),
   })
   const write = (data: string) => new Promise<void>((resolve) => terminal.write(data, resolve))
   const screen = () => terminal.buffer.active.getLine(0)?.translateToString(true) ?? ''
-  return { terminal, handler, replies, reports, write, screen }
+  return { terminal, handler, replies, reports, children, write, screen }
 }
 
 describe('attachProgramStatus', () => {
+  it("should report a child record apart from the program's own when the report carries an id", async () => {
+    // Arrange
+    const { reports, children, write, screen } = setup()
+
+    // Act
+    await write('\x1b]7501;id=tests:state=working:msg=UnVubmluZw==\x1b\\')
+
+    // Assert
+    expect(reports).toEqual([])
+    expect(children).toEqual([{ id: 'tests', status: 'working', msg: 'Running' }])
+    expect(screen()).toBe('')
+  })
+
   it('should report each state when Codex writes its status around a turn', async () => {
     // Arrange: what Codex 0.169.0 wrote to its terminal through a prompt, an approval, an answer and /exit
     const { reports, write } = setup()

@@ -9,6 +9,7 @@ import {
   type Logger,
   ok,
   type Result,
+  subagentSignalSchema,
   VIEW_ID_MAX,
   type ViewsService,
 } from '@dck/core'
@@ -69,6 +70,9 @@ export async function startDaemon(
       // A coding agent tells what it is doing in a tab; the daemon only relays it to the window
       'agent.signal': (params) => ({
         delivered: hub.publish('agent', agentSignalSchema.parse(params)),
+      }),
+      'agent.subagent': (params) => ({
+        delivered: hub.publish('subagent', subagentSignalSchema.parse(params)),
       }),
       'views.configure': async (params) => {
         const { connector, account } = configureParams.parse(params)

@@ -981,6 +981,12 @@ export function createSettingsView(
             checkbox('window.restoreTabs'),
             t('settings.restoreTabs.hint'),
           ),
+          row(
+            'window.resumeAgents',
+            t('settings.resumeAgents'),
+            checkbox('window.resumeAgents'),
+            t('settings.resumeAgents.hint'),
+          ),
         ),
       ],
       appearance: [
@@ -1143,10 +1149,10 @@ export function createSettingsView(
             ),
           ),
           row(
-            'system.agentConnectHint',
-            t('settings.agentConnectHint'),
-            checkbox('system.agentConnectHint'),
-            t('settings.agentConnectHint.hint'),
+            'system.agentConnect',
+            t('settings.agentConnect'),
+            checkbox('system.agentConnect'),
+            t('settings.agentConnect.hint'),
           ),
         ),
         group(

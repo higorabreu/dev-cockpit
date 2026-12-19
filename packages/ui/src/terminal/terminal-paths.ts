@@ -8,6 +8,7 @@ import {
   type LinkHint,
   type LinkModifier,
   type LinkOptions,
+  type LinkPresence,
   opensLink,
   showLinkTip,
 } from './terminal-links.ts'
@@ -109,7 +110,7 @@ export function tipText(path: string, { line, column }: FilePlace): string {
 }
 
 // Paths printed in the terminal become links only when they exist; a file opens, a folder offers a menu
-export function attachPaths(terminal: Terminal, options: PathLinkOptions) {
+export function attachPaths(terminal: Terminal, options: PathLinkOptions, presence: LinkPresence) {
   const resolve = createResolveCache(options.resolve)
 
   const linkFor = (line: LogicalLine, candidate: PathCandidate, target: ResolvedPath) => {
@@ -126,10 +127,14 @@ export function attachPaths(terminal: Terminal, options: PathLinkOptions) {
         else options.openFile(path, place, event.shiftKey)
       },
       hover: () => {
+        presence.enter()
         const text = tipText(options.shown(path), place)
         showLinkTip(terminal, options.tip, range, text, options.hint(kind), true)
       },
-      leave: () => hideLinkTip(terminal, options.tip),
+      leave: () => {
+        presence.leave()
+        hideLinkTip(terminal, options.tip)
+      },
     }
     return [link]
   }
