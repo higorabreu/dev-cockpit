@@ -3,6 +3,16 @@
 Newest first. Generated from Conventional Commits by release-please. The 0.1.0 entry at the end was
 written by hand for a private build, before the first public release.
 
+## [0.18.0](https://github.com/higorabreu/dev-cockpit/compare/v0.17.0...v0.18.0) (2026-12-19)
+
+
+### Features
+
+* **cli:** install and remove extensions from a folder, git or npm ([#178](https://github.com/higorabreu/dev-cockpit/issues/178)) ([a6381ca](https://github.com/higorabreu/dev-cockpit/commit/a6381ca6374536c4bba2265b3a474789687b0404))
+* let installed extensions bring color themes ([#179](https://github.com/higorabreu/dev-cockpit/issues/179)) ([1a8443f](https://github.com/higorabreu/dev-cockpit/commit/1a8443ff1511da69036f82e1cf53049cc3cab4c4))
+* notifications can sound with the cockpit's own tones ([#173](https://github.com/higorabreu/dev-cockpit/issues/173)) ([07e22a6](https://github.com/higorabreu/dev-cockpit/commit/07e22a6be7d9906864ad4f97e7cbb5cf5e46df5e))
+* **ui:** underline the ticket key inside the branch name ([#180](https://github.com/higorabreu/dev-cockpit/issues/180)) ([76fa508](https://github.com/higorabreu/dev-cockpit/commit/76fa508bf217bd2d0b39e5904c85b16ba145a105))
+
 ## [0.17.0](https://github.com/higorabreu/dev-cockpit/compare/v0.16.0...v0.17.0) (2026-12-19)
 
 
