@@ -147,6 +147,44 @@ describe('startDaemonLink', () => {
     link.stop()
   })
 
+  it('should report the daemon as unavailable again when it stops after being reached', async () => {
+    // Arrange
+    const hub = createHub({ info: () => ({ protocol: DAEMON_PROTOCOL }) }, silentLogger)
+    const scheduler = new FakeScheduler()
+    const first = connectLoopback(hub)
+    const attempts: Attempt[] = [
+      () => fail(errorBody('DCK-DMN-002')),
+      () => ok(first),
+      () => fail(errorBody('DCK-DMN-002')),
+      () => fail(errorBody('DCK-DMN-002')),
+    ]
+    let reports = 0
+    const link = startDaemonLink({
+      connect: async () => attempts.shift()?.() ?? fail(errorBody('DCK-DMN-002')),
+      scheduler,
+      logger: silentLogger,
+      onToggle: () => {},
+      onUnavailable: () => {
+        reports += 1
+      },
+      retryMs: 2000,
+    })
+    await tick()
+    scheduler.advance(2000)
+    await tick()
+
+    // Act
+    first.close()
+    scheduler.advance(2000)
+    await tick()
+    scheduler.advance(2000)
+    await tick()
+
+    // Assert
+    expect(reports).toBe(2)
+    link.stop()
+  })
+
   it('should pass an agent signal to the handler when the daemon publishes a valid one', async () => {
     const hub = createHub({}, silentLogger)
     const { signals, link } = start([() => ok(connectLoopback(hub))])

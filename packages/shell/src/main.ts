@@ -24,7 +24,7 @@ import {
 import { connectTo, defaultConfigDir, defaultEndpoint, defaultLogDir } from '@dck/adapter-node-net'
 import { createNodePtyHost } from '@dck/adapter-node-pty'
 import { createFolderWalk, createNodeProjectScanner } from '@dck/adapter-node-walk'
-import { BUILT_IN_CONNECTORS } from '@dck/connectors'
+import { BUILT_IN_DECLARATIONS } from '@dck/connectors/declarations'
 import {
   type ConnectionFields,
   checkProfile,
@@ -69,6 +69,7 @@ import { transcriptSources } from './agent-history/transcript-sources.ts'
 import { agentEnvironment, cockpitCli } from './agents/agent-environment.ts'
 import { createProgramResume, dropInheritedTokens } from './agents/program-resume.ts'
 import { createConnectorConnections } from './connections/connector-connections.ts'
+import { createConnectorsGateway } from './daemon/connectors-gateway.ts'
 import { launchDaemon } from './daemon/daemon-launcher.ts'
 import { type DaemonLink, startDaemonLink } from './daemon/daemon-link.ts'
 import { createViewsGateway } from './daemon/views-gateway.ts'
@@ -341,10 +342,12 @@ app.whenReady().then(async () => {
   logger.info('notifications available', { supported: Notification.isSupported() })
 
   const http = createFetchHttpClient()
+  let daemonLink: DaemonLink | undefined
+  const daemonRequest = async (method: string, params?: unknown) =>
+    daemonLink ? daemonLink.request(method, params) : fail(errorBody('DCK-DMN-002'))
   const implementations = createConnectorConnections({
     secrets: platform.secrets,
-    http,
-    clock: { now: Date.now },
+    checks: createConnectorsGateway({ request: daemonRequest, logger }),
     profile: profile.profile,
     account: (id) => ({
       get: () => storedAccount(settingsStore.get().settings, id),
@@ -355,13 +358,13 @@ app.whenReady().then(async () => {
         }),
     }),
     logger,
-    connectors: BUILT_IN_CONNECTORS,
+    connectors: BUILT_IN_DECLARATIONS,
   })
   // Which connectors are enabled follows `extensions.disabled`; it is read again when that list changes
   const readCatalog = () =>
     connectorCatalog({
       appVersion: app.getVersion(),
-      connectors: BUILT_IN_CONNECTORS,
+      connectors: BUILT_IN_DECLARATIONS,
       disabled: new Set(settingsStore.get().settings.extensions.disabled),
     })
   let catalog = readCatalog()
@@ -374,12 +377,7 @@ app.whenReady().then(async () => {
   const accountOf = (settings: Settings, id: string): ConnectionFields | null =>
     catalog.ready.some((connector) => connector.id === id) ? storedAccount(settings, id) : null
 
-  let daemonLink: DaemonLink | undefined
-  const views = createViewsGateway({
-    request: async (method, params) =>
-      daemonLink ? daemonLink.request(method, params) : fail(errorBody('DCK-DMN-002')),
-    logger,
-  })
+  const views = createViewsGateway({ request: daemonRequest, logger })
   // A disabled connector is configured with no account: its views empty out, its token and address stay
   const configureViews = () => {
     const { settings } = settingsStore.get()

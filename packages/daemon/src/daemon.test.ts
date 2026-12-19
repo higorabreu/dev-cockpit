@@ -5,6 +5,7 @@ import { connectTo } from '@dck/adapter-node-net'
 import { createClient, DAEMON_PROTOCOL, silentLogger } from '@dck/core'
 import { createFakeViews } from '@dck/core/testing'
 import { afterEach, describe, expect, it } from 'vitest'
+import type { AccountChecker } from './account-checks.ts'
 import { type RunningDaemon, startDaemon } from './daemon.ts'
 
 const cleanups: Array<() => Promise<void>> = []
@@ -12,12 +13,13 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup()
 })
 
-async function boot() {
+async function boot(checks: ReadonlyMap<string, AccountChecker> = new Map()) {
   const endpoint = join(mkdtempSync(join(tmpdir(), 'dck-daemon-')), 'daemon.sock')
   const started = await startDaemon({
     endpoint,
     logger: silentLogger,
     views: new Map([['gitlab', createFakeViews()]]),
+    checks,
   })
   if (!started.ok) throw new Error(started.error.message)
   const daemon: RunningDaemon = started.value
@@ -72,6 +74,7 @@ describe('startDaemon', () => {
       endpoint,
       logger: silentLogger,
       views: new Map([['gitlab', createFakeViews()]]),
+      checks: new Map(),
     })
 
     expect(second.ok).toBe(false)
@@ -127,6 +130,7 @@ describe('startDaemon', () => {
     const endpoint = join(mkdtempSync(join(tmpdir(), 'dck-daemon-')), 'daemon.sock')
     const started = await startDaemon({
       views: new Map([['gitlab', createFakeViews()]]),
+      checks: new Map(),
       endpoint,
       logger: silentLogger,
       onShutdown: () => {
@@ -219,5 +223,126 @@ describe('views per connector', () => {
     const result = await client.request('views.snapshot', { view: 'mine' })
 
     expect(result).toMatchObject({ ok: true, value: { view: 'mine', state: 'unconfigured' } })
+  })
+})
+
+// Records what each check received and answers as a connected account
+function recordingChecker() {
+  const asked: unknown[] = []
+  const checker: AccountChecker = {
+    async verify(fields, token) {
+      asked.push({ verify: fields, token })
+      return { kind: 'connected', account: { url: 'https://gitlab.example.com' }, user: ana }
+    },
+    async status(account) {
+      asked.push({ status: account })
+      return { kind: 'error', url: account.url, code: 'DCK-GLB-001' }
+    },
+  }
+  return { checker, asked }
+}
+
+const ana = { username: 'ana', name: 'Ana' }
+
+describe('account checks', () => {
+  it("should check the typed account with the connector's checker when the window verifies one", async () => {
+    // Arrange
+    const { checker, asked } = recordingChecker()
+    const { newClient } = await boot(new Map([['gitlab', checker]]))
+    const window = await newClient()
+
+    // Act
+    const result = await window.request('connectors.verify', {
+      connector: 'gitlab',
+      fields: { url: 'https://gitlab.example.com/acme/' },
+      token: 'glpat-secret',
+    })
+
+    // Assert
+    expect(result).toEqual({
+      ok: true,
+      value: { kind: 'connected', account: { url: 'https://gitlab.example.com' }, user: ana },
+    })
+    expect(asked).toEqual([
+      { verify: { url: 'https://gitlab.example.com/acme/' }, token: 'glpat-secret' },
+    ])
+  })
+
+  it("should check the stored account with the connector's checker when the window asks its status", async () => {
+    // Arrange
+    const { checker, asked } = recordingChecker()
+    const { newClient } = await boot(new Map([['gitlab', checker]]))
+    const window = await newClient()
+
+    // Act
+    const result = await window.request('connectors.status', {
+      connector: 'gitlab',
+      account: { url: 'https://gitlab.example.com' },
+    })
+
+    // Assert
+    expect(result).toEqual({
+      ok: true,
+      value: { kind: 'error', url: 'https://gitlab.example.com', code: 'DCK-GLB-001' },
+    })
+    expect(asked).toEqual([{ status: { url: 'https://gitlab.example.com' } }])
+  })
+
+  it('should refuse a connector this daemon has no code for when the window verifies an account', async () => {
+    // Arrange
+    const { newClient } = await boot(new Map([['gitlab', recordingChecker().checker]]))
+    const window = await newClient()
+
+    // Act
+    const result = await window.request('connectors.verify', {
+      connector: 'tracker',
+      fields: { url: 'https://tracker.example.com' },
+      token: 'secret',
+    })
+
+    // Assert
+    expect(!result.ok && result.error.data?.code).toBe('DCK-IPC-003')
+  })
+
+  it.each([
+    ['an empty token', { connector: 'gitlab', fields: { url: '' }, token: '' }],
+    ['no fields', { connector: 'gitlab', token: 'glpat-secret' }],
+    [
+      'an address too long',
+      { connector: 'gitlab', fields: { url: 'x'.repeat(513) }, token: 'glpat-secret' },
+    ],
+  ])(
+    'should refuse the request without echoing the token when it has %s',
+    async (_label, params) => {
+      // Arrange
+      const { checker, asked } = recordingChecker()
+      const { newClient } = await boot(new Map([['gitlab', checker]]))
+      const window = await newClient()
+
+      // Act
+      const result = await window.request('connectors.verify', params)
+
+      // Assert
+      expect(!result.ok && result.error.data?.code).toBe('DCK-IPC-003')
+      expect(JSON.stringify(result)).not.toContain('glpat-secret')
+      expect(asked).toEqual([])
+    },
+  )
+
+  it('should refuse a stored account with no address when the window asks its status', async () => {
+    // Arrange
+    const { checker, asked } = recordingChecker()
+    const { newClient } = await boot(new Map([['gitlab', checker]]))
+    const window = await newClient()
+
+    // Act
+    const result = await window.request('connectors.status', {
+      connector: 'gitlab',
+      account: { url: '' },
+    })
+
+    // Assert
+    expect(!result.ok && result.error.data?.code).toBe('DCK-IPC-003')
+    expect(asked).toEqual([])
   })
 })

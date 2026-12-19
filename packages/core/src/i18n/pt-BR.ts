@@ -573,6 +573,8 @@ export const ptBR = {
   'connections.error.DCK-GHB-006': 'O endereço respondeu, mas não parece ser um GitHub.',
   'connections.error.DCK-GHB-007':
     'Endereço inválido. Deixe vazio para o github.com ou informe o do GitHub Enterprise, com https://.',
+  'connections.error.DCK-DMN-002':
+    'Não foi possível falar com o daemon, que verifica a conta. Tente novamente em instantes.',
   'connections.error.DCK-NET-001': 'Sem resposta do servidor. Verifique a rede e o endereço.',
   'connections.error.DCK-SEC-001':
     'O cofre de segredos do sistema não está disponível. No Linux, instale libsecret-tools.',

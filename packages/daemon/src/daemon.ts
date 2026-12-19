@@ -1,6 +1,10 @@
 import { listenOn } from '@dck/adapter-node-net'
 import {
+  ACCOUNT_EMAIL_MAX,
+  ACCOUNT_TOKEN_MAX,
+  ACCOUNT_URL_MAX,
   agentSignalSchema,
+  CONNECTOR_ID_MAX,
   createHub,
   DAEMON_PROTOCOL,
   DckError,
@@ -14,6 +18,7 @@ import {
   type ViewsService,
 } from '@dck/core'
 import { z } from 'zod'
+import type { AccountChecker } from './account-checks.ts'
 
 const viewParams = z.object({
   view: z.string().min(1).max(VIEW_ID_MAX),
@@ -21,19 +26,37 @@ const viewParams = z.object({
   maxAgeMs: z.number().int().nonnegative().optional(),
 })
 
-// The account of one connector; null when it is not connected or its extension is disabled
-const configureParams = z.object({
-  connector: z.string().min(1).max(32),
-  account: z
-    .object({ url: z.string().min(1).max(512), email: z.string().min(1).max(254).optional() })
-    .nullable(),
+const connectorId = z.string().min(1).max(CONNECTOR_ID_MAX)
+
+// An account as the window stored it, after a check
+const storedAccount = z.object({
+  url: z.string().min(1).max(ACCOUNT_URL_MAX),
+  email: z.string().min(1).max(ACCOUNT_EMAIL_MAX).optional(),
 })
+
+// The account of one connector; null when it is not connected or its extension is disabled
+const configureParams = z.object({ connector: connectorId, account: storedAccount.nullable() })
+
+// The account as the user typed it: an empty address or e-mail reaches the connector's own rules, which
+// say what is wrong with it. The token is never logged nor kept
+const verifyParams = z.object({
+  connector: connectorId,
+  fields: z.object({
+    url: z.string().max(ACCOUNT_URL_MAX),
+    email: z.string().max(ACCOUNT_EMAIL_MAX).optional(),
+  }),
+  token: z.string().min(1).max(ACCOUNT_TOKEN_MAX),
+})
+
+const statusParams = z.object({ connector: connectorId, account: storedAccount })
 
 export interface DaemonOptions {
   readonly endpoint: string
   readonly logger: Logger
   // One views service per connector this daemon has code for, by connector id
   readonly views: ReadonlyMap<string, ViewsService>
+  // The account checks of the same connectors, by connector id
+  readonly checks: ReadonlyMap<string, AccountChecker>
   // Called when a client asks the daemon to shut down, for example to replace it with a newer one
   onShutdown?(): void
 }
@@ -46,9 +69,9 @@ export interface RunningDaemon {
 export async function startDaemon(
   options: DaemonOptions,
 ): Promise<Result<RunningDaemon, ErrorBody>> {
-  const { endpoint, logger, views } = options
-  const connectorOf = (id: string) => {
-    const found = views.get(id)
+  const { endpoint, logger, views, checks } = options
+  const known = <T>(services: ReadonlyMap<string, T>, id: string) => {
+    const found = services.get(id)
     if (!found) throw new DckError('DCK-IPC-003', `unknown connector ${id}`)
     return found
   }
@@ -76,8 +99,17 @@ export async function startDaemon(
       }),
       'views.configure': async (params) => {
         const { connector, account } = configureParams.parse(params)
-        await connectorOf(connector).configure(account ?? undefined)
+        await known(views, connector).configure(account ?? undefined)
         return {}
+      },
+      // The window checks an account here, so the connectors' code runs only in the daemon (D112)
+      'connectors.verify': (params) => {
+        const { connector, fields, token } = verifyParams.parse(params)
+        return known(checks, connector).verify(fields, token)
+      },
+      'connectors.status': (params) => {
+        const { connector, account } = statusParams.parse(params)
+        return known(checks, connector).status(account)
       },
       'views.snapshot': (params) => {
         const { view } = viewParams.parse(params)
