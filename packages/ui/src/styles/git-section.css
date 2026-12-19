@@ -67,22 +67,31 @@
 
 /* The branch line opens the review: a row like the files', so its hover and focus match theirs */
 .brow-open {
+  position: relative;
+  box-sizing: border-box;
   width: calc(100% + 12px);
   margin-inline: -6px;
   padding: 3px 6px;
-  border: 0;
   border-radius: var(--radius-medium);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
+  cursor: pointer;
 }
 
 .brow-open:hover {
   background: var(--hover);
 }
 
-.brow-open:focus-visible {
+/* Laid over the row for the keyboard only; the mouse reaches the row and the ticket's key under it */
+.brow-hit {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  pointer-events: none;
+}
+
+.brow-hit:focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: -2px;
 }
@@ -147,24 +156,31 @@
   gap: 8px;
 }
 
-/* A ticket's key, as a pill beside the branch */
-.ticket {
-  flex: none;
-  padding: 0 8px;
-  border: var(--size-hairline) solid var(--line);
-  border-radius: 999px;
+/* A ticket's key inside the branch name, underlined as a link to its issue */
+.branch .ticket {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
   background: none;
-  color: var(--fg);
-  font: 500 11px / 18px var(--font-mono);
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-decoration-thickness: var(--size-hairline);
+  text-underline-offset: 3px;
 }
 
-.ticket:hover {
+.branch .ticket:hover {
+  text-decoration-color: var(--fg);
+}
+
+/* The letters beside the key touch its box, so a ring would cross them: focus fills it and thickens the line */
+.branch .ticket:focus-visible {
+  outline: none;
   background: var(--hover);
-}
-
-.ticket:focus-visible {
-  outline: 2px solid var(--fg);
-  outline-offset: 1px;
+  text-decoration-color: var(--fg);
+  text-decoration-thickness: 2px;
 }
 
 .upstream {

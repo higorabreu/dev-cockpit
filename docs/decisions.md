@@ -225,8 +225,8 @@ collapsible and the state is stored. The width is adjustable by dragging the edg
 panel opens by itself. The panel is read-only, except for switching tabs through Sessions.
 **Content:** Sessions of all tabs with state and a finished notice (`Ctrl+Shift+J` goes to the next one,
 plus a system notification when a background tab finishes); Git with changed files, last commit, ahead
-and behind, a ticket chip extracted from the branch and submodules with pending changes (outdated parent
-pointer); Environment with the compose containers and only the state of each; Claude with the session's
+and behind, the ticket key as a link inside the branch name, and submodules with pending changes
+(outdated parent pointer); Environment with the compose containers and only the state of each; Claude with the session's
 context and cost. Pinned favorites on top of the project list in the menu and in the search.
 **Refinements after the prototype:** neutral design system palette, with color only on the pending bump
 notice (a stopped container is a state, not a problem, and open ports were removed). Git follows VS
@@ -784,10 +784,10 @@ changes come with it. The projects folder has no default: `projects.root` stays 
 user picks a folder, and the project search then shows a calm empty state with one action, "Choose the
 projects folder", which opens the system folder picker (`projects:choose-root`, an absolute path validated
 by the host), saves the choice through the settings model and goes straight into the search; cancelling
-leaves it unset, and the Settings row still changes it. The Git section's ticket chip shows only with Jira
+leaves it unset, and the Settings row still changes it. The Git section's ticket link (the key underlined inside the branch name) shows only with Jira
 connected and only for a key in Jira's own format whose project is the project of one of the user's Jira
 tasks the window already holds for the Tasks view (read from the daemon's store when the window shows,
-never fetched for this); the chip is a link to `<site>/browse/<KEY>`, opened in the browser through the
+never fetched for this); the key is a link to `<site>/browse/<KEY>`, opened in the browser through the
 same check as the other connector links.
 **Reason:** the maintainer found the cockpit assuming a `~/projetos` folder, a Portuguese name that is not
 everyone's, and reading any `ABC-123` in a branch name as a ticket, a pattern many teams do not follow
