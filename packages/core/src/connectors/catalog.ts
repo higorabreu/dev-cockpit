@@ -1,4 +1,5 @@
 import {
+  type BuiltInConnector,
   builtInExtensions,
   CONTRIBUTION_POINTS,
   EXTENSION_API_VERSION,
@@ -18,6 +19,8 @@ export interface ConnectorCatalog {
 
 export interface ConnectorCatalogOptions {
   readonly appVersion: string
+  // The connectors of the registry, each declared by its built-in extension
+  readonly connectors: readonly BuiltInConnector[]
   // The `extensions.disabled` setting
   readonly disabled: ReadonlySet<string>
   // The connector ids whose implementation ships in the running process
@@ -27,7 +30,7 @@ export interface ConnectorCatalogOptions {
 // Only built-in extensions may declare a connector, so the other sources are not read here
 export function connectorCatalog(options: ConnectorCatalogOptions): ConnectorCatalog {
   const report = loadExtensions({
-    candidates: builtInExtensions(options.appVersion),
+    candidates: builtInExtensions(options.appVersion, options.connectors),
     points: CONTRIBUTION_POINTS,
     disabled: options.disabled,
     apiVersion: EXTENSION_API_VERSION,

@@ -1,5 +1,6 @@
 import { createNodeStateFiles } from '@dck/adapter-node-fs'
 import { defaultStateDir } from '@dck/adapter-node-net'
+import { BUILT_IN_CONNECTORS } from '@dck/connectors'
 import { checkProfile, createJsonLogger } from '@dck/core'
 import { createConnectorViews, startDaemon } from '@dck/daemon'
 import { systemSecretStore } from '@dck/daemon/secret-store'
@@ -19,6 +20,7 @@ export async function runDaemonProcess(endpoint: string): Promise<void> {
     logger,
     secrets: systemSecretStore(),
     profile: profile.profile,
+    connectors: BUILT_IN_CONNECTORS,
   })
   const started = await startDaemon({
     endpoint,

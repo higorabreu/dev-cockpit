@@ -41,7 +41,7 @@ stored renamed.
   tested without I/O and used as fixtures by the core and UI tests. The core no longer lists them: the
   registry is the one list. `builtInExtensions(appVersion, connectors)` and `connectorCatalog({ ...,
   connectors })` take the registry's entries (structurally `{ extension, connector }`), and the CLI's
-  `dck ext` gets them from its composition (`full-cli.ts`). Adding a connector is then: its adapter, its
+  `dck ext` gets them from its composition (`ext-deps.ts`, which builds its other dependencies too). Adding a connector is then: its adapter, its
   declaration file in the core, and one entry in the registry; no edit in the daemon, the shell, the UI, the
   CLI or a core list.
 - **Rate limits (D57).** `clients(context)` takes `{ http, clock, keepLimits }`. With `keepLimits` (the
@@ -99,17 +99,17 @@ stored renamed.
 - [x] CR-T1. Core and UI: `issueLink` in `connectorSchema` and in Jira's declaration, with its tooltip key;
   `ticketLink` in `issue-link.ts` replacing `jiraTicketLink`; `viewsView.connectors()`; `app.ts` asks
   `ticketLink` with no connector id. (R8)
-- [ ] CR-T2. Package `@dck/connectors`: the entry types, the three entries and `BUILT_IN_CONNECTORS`, a
+- [x] CR-T2. Package `@dck/connectors`: the entry types, the three entries and `BUILT_IN_CONNECTORS`, a
   `testing` export with the fake connector; `package.json`, `tsconfig.json`, the release config and the
   lockfile importer added by hand. (R1, R2, R3, R7)
-- [ ] CR-T3. Core: `builtInExtensions` and `connectorCatalog` take the connector list; the core tests get the
+- [x] CR-T3. Core: `builtInExtensions` and `connectorCatalog` take the connector list; the core tests get the
   three declarations from a list in `core/src/testing`. (R11)
-- [ ] CR-T4. Daemon: `createConnectorViews` takes `connectors` and builds each service from its entry;
+- [x] CR-T4. Daemon: `createConnectorViews` takes `connectors` and builds each service from its entry;
   `issue-tracker-views.ts` replaces `jira-views.ts`; `daemon/src/main.ts` and `cli/src/daemon-process.ts`
   pass the registry. (R4, R6)
-- [ ] CR-T5. Shell: `createConnectorConnections` takes `connectors`; `issue-tracker-connection.ts` replaces
+- [x] CR-T5. Shell: `createConnectorConnections` takes `connectors`; `issue-tracker-connection.ts` replaces
   `jira-connection.ts`; `main.ts` passes the registry to the connections and the catalog. (R5, R6)
-- [ ] CR-T6. CLI: `dck ext` gets the registry's connectors from `full-cli.ts`. (R11)
+- [x] CR-T6. CLI: `dck ext` gets the registry's connectors from `ext-deps.ts`. (R11)
 - [ ] CR-T7. Conventions test for R9. (R9, R10)
 - [ ] CR-T8. Drop the catalog's `missing` and `implemented` once nothing can make them differ, in a
   commit of its own.

@@ -1,21 +1,15 @@
-import { createGitHubClient } from '@dck/adapter-github'
-import { createGitLabClient } from '@dck/adapter-gitlab'
-import { createJiraClient } from '@dck/adapter-jira'
+import type { ClientContext, ConnectorEntry } from '@dck/connectors'
 import {
+  type Clock,
   type Connection,
   type ConnectionFields,
   connectorTokenKey,
-  GITHUB_CONNECTOR,
-  GITLAB_CONNECTOR,
   type HttpClient,
-  JIRA_CONNECTOR,
   type Logger,
-  parseGitHubUrl,
-  parseServerUrl,
   type SecretStore,
 } from '@dck/core'
 import { createCodeReviewConnection } from './code-review-connection.ts'
-import { createJiraConnection } from './jira-connection.ts'
+import { createIssueTrackerConnection } from './issue-tracker-connection.ts'
 
 export interface ConnectionService extends Connection {
   // The address was erased another way (file, restore all): the token is not left orphaned
@@ -25,6 +19,7 @@ export interface ConnectionService extends Connection {
 export interface ConnectorConnectionsDeps {
   readonly secrets: SecretStore
   readonly http: HttpClient
+  readonly clock: Clock
   // Same profile as the daemon, so both read the same keyring keys
   readonly profile: string | undefined
   // The non-secret fields kept in the settings for one connector; null erases them
@@ -33,13 +28,17 @@ export interface ConnectorConnectionsDeps {
     set(fields: ConnectionFields | null): Promise<unknown>
   }
   readonly logger: Logger
+  // The connector registry (`@dck/connectors`)
+  readonly connectors: readonly ConnectorEntry[]
 }
 
-// The connectors this app has code for, by id; a declared connector missing here is reported, not drawn
+// One connection service per connector of the registry, by id
 export function createConnectorConnections(
   deps: ConnectorConnectionsDeps,
 ): ReadonlyMap<string, ConnectionService> {
-  const { secrets, http, logger } = deps
+  const { secrets, logger } = deps
+  // Each check may come with a new token, which must not inherit the limit an earlier one reached
+  const context: ClientContext = { http: deps.http, clock: deps.clock, keepLimits: false }
   // A code review account keeps only its address in the settings
   const address = (id: string) => {
     const account = deps.account(id)
@@ -48,36 +47,29 @@ export function createConnectorConnections(
       set: (url: string | null) => account.set(url === null ? null : { url }),
     }
   }
-  const gitlab = createCodeReviewConnection({
-    service: GITLAB_CONNECTOR.id,
-    secrets,
-    tokenKey: connectorTokenKey(GITLAB_CONNECTOR.id, deps.profile),
-    parseAddress: parseServerUrl,
-    invalidAddress: 'DCK-GLB-007',
-    createSource: (url, token) => createGitLabClient({ http, baseUrl: url, token }),
-    address: address(GITLAB_CONNECTOR.id),
-    logger,
-  })
-  const github = createCodeReviewConnection({
-    service: GITHUB_CONNECTOR.id,
-    secrets,
-    tokenKey: connectorTokenKey(GITHUB_CONNECTOR.id, deps.profile),
-    parseAddress: parseGitHubUrl,
-    invalidAddress: 'DCK-GHB-007',
-    createSource: (url, token) => createGitHubClient({ http, baseUrl: url, token }),
-    address: address(GITHUB_CONNECTOR.id),
-    logger,
-  })
-  const jira = createJiraConnection({
-    secrets,
-    tokenKey: connectorTokenKey(JIRA_CONNECTOR.id, deps.profile),
-    createSource: ({ url, email }, token) => createJiraClient({ http, baseUrl: url, email, token }),
-    account: deps.account(JIRA_CONNECTOR.id),
-    logger,
-  })
-  return new Map([
-    [GITHUB_CONNECTOR.id, github],
-    [GITLAB_CONNECTOR.id, gitlab],
-    [JIRA_CONNECTOR.id, jira],
-  ])
+  const connectionOf = (entry: ConnectorEntry): ConnectionService => {
+    const { id } = entry.connector
+    const common = {
+      service: id,
+      secrets,
+      tokenKey: connectorTokenKey(id, deps.profile),
+      parseAddress: entry.parseAddress,
+      invalidAddress: entry.invalidAddress,
+      logger,
+    }
+    return entry.kind === 'codeReview'
+      ? createCodeReviewConnection({
+          ...common,
+          createSource: entry.clients(context),
+          address: address(id),
+        })
+      : createIssueTrackerConnection({
+          ...common,
+          parseEmail: entry.parseEmail,
+          invalidEmail: entry.invalidEmail,
+          createSource: entry.clients(context),
+          account: deps.account(id),
+        })
+  }
+  return new Map(deps.connectors.map((entry) => [entry.connector.id, connectionOf(entry)]))
 }

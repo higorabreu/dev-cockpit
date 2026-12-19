@@ -5,6 +5,7 @@ import {
   EXTENSION_API_VERSION,
 } from '../extensions/built-in.ts'
 import { contributionsFor, type ExtensionCandidate, loadExtensions } from '../extensions/load.ts'
+import { BUILT_IN_CONNECTOR_DECLARATIONS } from '../testing/connectors.ts'
 import { connectorSchema, connectorsPoint } from './connector.ts'
 import { GITHUB_CONNECTOR } from './github.ts'
 import { GITLAB_CONNECTOR } from './gitlab.ts'
@@ -49,7 +50,7 @@ const load = (candidates: readonly ExtensionCandidate[], disabled: string[] = []
 
 describe('connectors contribution point', () => {
   it('should hand the built-in connectors to the consumer when the built-in extensions load', () => {
-    const report = load(builtInExtensions('0.3.0'))
+    const report = load(builtInExtensions('0.3.0', BUILT_IN_CONNECTOR_DECLARATIONS))
 
     const connectors = contributionsFor(report, connectorsPoint)
 
@@ -173,9 +174,10 @@ describe('connectors contribution point', () => {
   })
 
   it('should keep connector ids and view ids unique when listing the built-in connectors', () => {
-    const connectors = contributionsFor(load(builtInExtensions('0.3.0')), connectorsPoint).flatMap(
-      ({ declaration }) => declaration,
-    )
+    const connectors = contributionsFor(
+      load(builtInExtensions('0.3.0', BUILT_IN_CONNECTOR_DECLARATIONS)),
+      connectorsPoint,
+    ).flatMap(({ declaration }) => declaration)
     const views = connectors.flatMap((connector) => connector.views.map((view) => view.id))
 
     expect(new Set(connectors.map((connector) => connector.id)).size).toBe(connectors.length)
@@ -193,7 +195,10 @@ describe('connectors with clashing ids', () => {
   it('should refuse the later connector with the reason when its view id is already loaded', () => {
     const clashing = { ...tracker, views: [{ ...tracker.views[0], id: 'review' }] }
 
-    const report = load([...builtInExtensions('0.3.0'), builtIn('dck.tracker', [clashing])])
+    const report = load([
+      ...builtInExtensions('0.3.0', BUILT_IN_CONNECTOR_DECLARATIONS),
+      builtIn('dck.tracker', [clashing]),
+    ])
 
     expect(
       contributionsFor(report, connectorsPoint).map(({ extension }) => extension.manifest.id),
@@ -208,7 +213,7 @@ describe('connectors with clashing ids', () => {
 
   it('should refuse the later connector when its id is already loaded', () => {
     const report = load([
-      ...builtInExtensions('0.3.0'),
+      ...builtInExtensions('0.3.0', BUILT_IN_CONNECTOR_DECLARATIONS),
       builtIn('dck.other', [{ ...tracker, id: 'gitlab' }]),
     ])
 
@@ -219,7 +224,10 @@ describe('connectors with clashing ids', () => {
     const clashing = { ...tracker, views: [{ ...tracker.views[0], id: 'review' }] }
 
     const report = load(
-      [...builtInExtensions('0.3.0'), builtIn('dck.tracker', [clashing])],
+      [
+        ...builtInExtensions('0.3.0', BUILT_IN_CONNECTOR_DECLARATIONS),
+        builtIn('dck.tracker', [clashing]),
+      ],
       ['dck.gitlab'],
     )
 

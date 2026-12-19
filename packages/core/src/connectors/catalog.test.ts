@@ -1,4 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import {
+  BUILT_IN_CONNECTOR_DECLARATIONS,
+  TRACKER_CONNECTOR,
+  TRACKER_EXTENSION,
+} from '../testing/connectors.ts'
 import { connectedFirst, connectorCatalog, connectorOfView } from './catalog.ts'
 import { GITHUB_CONNECTOR } from './github.ts'
 import { GITLAB_CONNECTOR } from './gitlab.ts'
@@ -7,6 +12,7 @@ import { JIRA_CONNECTOR } from './jira.ts'
 const catalog = (disabled: string[], implemented: string[] = ['github', 'gitlab', 'jira']) =>
   connectorCatalog({
     appVersion: '0.3.0',
+    connectors: BUILT_IN_CONNECTOR_DECLARATIONS,
     disabled: new Set(disabled),
     implemented: new Set(implemented),
   })
@@ -61,6 +67,26 @@ describe('connectorCatalog', () => {
 
     expect(result.ready).toEqual([])
     expect(result.missing.map((connector) => connector.id)).toEqual(['github', 'gitlab', 'jira'])
+  })
+})
+
+describe('connectorCatalog with a connector added to the registry', () => {
+  it('should offer the added connector, ordered by its extension id, when the registry lists it', () => {
+    const tracker = { extension: TRACKER_EXTENSION, connector: TRACKER_CONNECTOR }
+
+    const result = connectorCatalog({
+      appVersion: '0.3.0',
+      connectors: [...BUILT_IN_CONNECTOR_DECLARATIONS, tracker],
+      disabled: new Set(),
+      implemented: new Set(['github', 'gitlab', 'jira', 'tracker']),
+    })
+
+    expect(result.ready.map((connector) => connector.id)).toEqual([
+      'tracker',
+      'github',
+      'gitlab',
+      'jira',
+    ])
   })
 })
 
