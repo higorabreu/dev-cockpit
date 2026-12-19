@@ -68,6 +68,7 @@
 /* The branch line opens the review: a row like the files', so its hover and focus match theirs */
 .brow-open {
   position: relative;
+  box-sizing: border-box;
   width: calc(100% + 12px);
   margin-inline: -6px;
   padding: 3px 6px;
