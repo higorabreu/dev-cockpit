@@ -3,8 +3,8 @@ import {
   createTranslator,
   type GitStatus,
   JIRA_CONNECTOR,
-  jiraTicketLink,
   type SessionSnapshot,
+  ticketLink,
 } from '@dck/core'
 import { describe, expect, it } from 'vitest'
 import { createGitSection } from './git-section.ts'
@@ -45,7 +45,11 @@ function draw(
     {
       snapshot: () => snapshot,
       requestRender: () => undefined,
-      ticket: (name) => jiraTicketLink(name, jira?.site, new Set(jira?.projects ?? [])),
+      ticket: (name) =>
+        ticketLink([JIRA_CONNECTOR], name, {
+          site: () => jira?.site,
+          projects: () => new Set(jira?.projects ?? []),
+        }),
       openTicket: (url) => void opened.push(url),
       openModule: (path) => void modules.push(path),
       openFile: (path) => void files.push(path),

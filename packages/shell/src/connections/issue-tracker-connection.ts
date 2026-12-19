@@ -1,26 +1,29 @@
+import type { IssueTrackerAccount } from '@dck/connectors'
 import {
   type ConnectionFields,
   type ConnectionStatus,
   type ErrorBody,
+  type ErrorCode,
   errorCodeOf,
   type IssueTrackerSource,
   type Logger,
-  parseAccountEmail,
-  parseJiraSiteUrl,
   type SecretStore,
 } from '@dck/core'
 import type { ConnectionService } from './connector-connections.ts'
 
-export interface JiraAccount {
-  readonly url: string
-  readonly email: string
-}
-
-export interface JiraConnectionDeps {
+// An address, the account's e-mail and a token, the account of an issue tracker such as Jira
+export interface IssueTrackerConnectionDeps {
+  // The connector id, which names the service in the logs
+  readonly service: string
   readonly secrets: SecretStore
   // Token key in the keyring; comes from the profile, so dev mode does not touch the installed app's token
   readonly tokenKey: string
-  readonly createSource: (account: JiraAccount, token: string) => IssueTrackerSource
+  // The address as the service keeps it, or undefined when it cannot be used; checked before any request
+  readonly parseAddress: (input: string) => string | undefined
+  readonly invalidAddress: ErrorCode
+  readonly parseEmail: (input: string) => string | undefined
+  readonly invalidEmail: ErrorCode
+  readonly createSource: (account: IssueTrackerAccount, token: string) => IssueTrackerSource
   // The address and the e-mail kept in the settings; the token never goes there
   readonly account: {
     get(): ConnectionFields | null
@@ -30,22 +33,22 @@ export interface JiraConnectionDeps {
 }
 
 // The e-mail is personal data, so the logs carry only the site address and the code
-export function createJiraConnection(deps: JiraConnectionDeps): ConnectionService {
-  const { secrets, account, logger } = deps
+export function createIssueTrackerConnection(deps: IssueTrackerConnectionDeps): ConnectionService {
+  const { service, secrets, account, logger } = deps
 
   const failed = (url: string | undefined, body: ErrorBody): ConnectionStatus => {
     const code = errorCodeOf(body)
-    logger.warn('jira connection failed', { url, code })
+    logger.warn(`${service} connection failed`, { url, code })
     return { kind: 'error', url, code }
   }
 
-  const refused = (code: 'DCK-JRA-007' | 'DCK-JRA-008'): ConnectionStatus => {
-    logger.warn('jira account refused before checking', { code })
+  const refused = (code: ErrorCode): ConnectionStatus => {
+    logger.warn(`${service} account refused before checking`, { code })
     return { kind: 'error', url: undefined, code }
   }
 
-  // Jira Cloud has no username; the display name is what the user recognizes
-  async function check(stored: JiraAccount, token: string): Promise<ConnectionStatus> {
+  // An issue tracker account may have no username; the display name is what the user recognizes
+  async function check(stored: IssueTrackerAccount, token: string): Promise<ConnectionStatus> {
     const user = await deps.createSource(stored, token).currentUser()
     if (!user.ok) return failed(stored.url, user.error)
     return {
@@ -58,7 +61,7 @@ export function createJiraConnection(deps: JiraConnectionDeps): ConnectionServic
   const forgetToken = async () => {
     const removed = await secrets.delete(deps.tokenKey)
     if (!removed.ok)
-      logger.warn('could not remove the jira token', { code: errorCodeOf(removed.error) })
+      logger.warn(`could not remove the ${service} token`, { code: errorCodeOf(removed.error) })
   }
 
   return {
@@ -72,23 +75,23 @@ export function createJiraConnection(deps: JiraConnectionDeps): ConnectionServic
     },
 
     async connect(fields, token) {
-      const url = parseJiraSiteUrl(fields.url)
-      if (!url) return refused('DCK-JRA-007')
-      const email = parseAccountEmail(fields.email ?? '')
-      if (!email) return refused('DCK-JRA-008')
+      const url = deps.parseAddress(fields.url)
+      if (!url) return refused(deps.invalidAddress)
+      const email = deps.parseEmail(fields.email ?? '')
+      if (!email) return refused(deps.invalidEmail)
       const status = await check({ url, email }, token)
       if (status.kind !== 'connected') return status
       const stored = await secrets.set(deps.tokenKey, token)
       if (!stored.ok) return failed(url, stored.error)
       await account.set({ url, email })
-      logger.info('jira connected', { url })
+      logger.info(`${service} connected`, { url })
       return status
     },
 
     async disconnect() {
       await forgetToken()
       await account.set(null)
-      logger.info('jira disconnected')
+      logger.info(`${service} disconnected`)
       return { kind: 'none' }
     },
 

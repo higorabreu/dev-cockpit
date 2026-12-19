@@ -1,0 +1,20 @@
+{
+  "name": "@dck/connectors",
+  "private": true,
+  "version": "0.17.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dck/adapter-github": "workspace:^",
+    "@dck/adapter-gitlab": "workspace:^",
+    "@dck/adapter-jira": "workspace:^",
+    "@dck/core": "workspace:^"
+  },
+  "license": "AGPL-3.0-only"
+}

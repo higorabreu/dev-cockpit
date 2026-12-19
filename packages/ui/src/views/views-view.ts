@@ -1,6 +1,7 @@
 import {
   attentionCount,
   type CiTerm,
+  type Connector,
   type ConnectorView,
   connectionErrorKey,
   filterViewItems,
@@ -99,6 +100,8 @@ export function createViewsView(overlay: HTMLElement, deps: ViewsViewDeps) {
   const { api, i18n } = deps
   const t = i18n.t
   const snapshots = new Map<string, ViewSnapshot>()
+  // The enabled connectors, in their declared order
+  let connectors: readonly Connector[] = []
   // Every view of the enabled connectors; a tab only shows once its account is connected
   let views: readonly ConnectorView[] = []
   // The name of the service each view comes from, which heads its group of tabs
@@ -689,7 +692,7 @@ export function createViewsView(overlay: HTMLElement, deps: ViewsViewDeps) {
 
   // The enabled connectors decide which views exist; a disabled one takes its tabs and its dot away
   async function loadViews() {
-    const connectors = await api.connections.list()
+    connectors = await api.connections.list()
     views = connectors.flatMap((connector) =>
       connector.views.filter((view) => DRAWN_KINDS.has(view.kind)),
     )
@@ -856,6 +859,8 @@ export function createViewsView(overlay: HTMLElement, deps: ViewsViewDeps) {
       drawStatic()
       if (isOpen()) redraw()
     },
+    // The enabled connectors as last loaded; none before the first load
+    connectors: (): readonly Connector[] => connectors,
     // The projects of the issues one connector has given the user, from what the window already holds
     issueProjects(connector: string): ReadonlySet<string> {
       const found = new Set<string>()

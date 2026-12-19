@@ -185,8 +185,8 @@ export function createGitSection(source: GitSource, i18n: Translator): PanelSect
         type: 'button',
         class: 'ticket',
         'data-focus': 'git-ticket',
-        'data-tip': i18n.t('git.ticketTip', { key: ticket.key }),
-        'aria-label': i18n.t('git.ticketTip', { key: ticket.key }),
+        'data-tip': i18n.t(ticket.tip, { key: ticket.key }),
+        'aria-label': i18n.t(ticket.tip, { key: ticket.key }),
       },
       ticket.key,
     )

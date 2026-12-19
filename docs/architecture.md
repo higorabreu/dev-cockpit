@@ -39,6 +39,7 @@ packages/
   ui/         the app: DOM, xterm, styles
   daemon/     local process: IPC server, views, cache
   cli/        the dck command (toggle, ping, daemon, agent signal, ext)
+  connectors/ the connector registry: one entry per connector, used by the daemon, the shell and the CLI
   shell/      Electron: window, global shortcut, PTY host, updates
   install/    the npm installer, `npx @devcockpit/install` (D76)
   adapters/   node-pty, node-git, node-fs, node-walk, node-net, node-fetch, github, gitlab, jira, docker-cli,
@@ -53,6 +54,14 @@ packages/
   `core/src/ports`, and each implementation is an *adapter* in `packages/adapters/<name>`. Logic lives
   in the core and is tested with fakes; an adapter only translates the port to a technology's API.
   Adapters never import each other.
+- **A connector is wired once.** `packages/connectors` holds one entry per connector (GitHub, GitLab,
+  Jira): its declaration and extension from the core, its address and e-mail rules with their error codes,
+  the client from its adapter, which list each view shows and its cache file. The daemon builds its views
+  services from that list, the shell its connections and the catalog of enabled connectors, and `dck ext`
+  its built-in extensions. The interface reads what it needs from the declarations it receives, such as
+  the page an issue key links to. The registry composes the core and the connector adapters and does no
+  I/O itself; it is not an adapter, and it is not in the daemon because the shell may import only the
+  daemon's secret store (D46, D109).
 - **The daemon is separate from the interface.** The window, the CLI and (later) the MCP server are
   clients of the daemon over JSON-RPC 2.0 (a Unix socket, a named pipe on Windows), so the app can be
   closed while the daemon keeps working. It holds what must outlive the window: the connector views and
@@ -82,8 +91,9 @@ packages/
   ([plans/extensions.md](../plans/extensions.md)).
 - **The boundaries are tested.** `core/src/conventions.test.ts` checks that the core imports no package
   but zod, that adapters do not import each other, that the UI imports only the core and the design
-  system from the workspace, and that only adapters, platform folders and entry points touch the file
-  system, processes or the operating system's name, with no exception list. The app's own files
+  system from the workspace, that the daemon, the shell, the UI and the CLI name no built-in connector,
+  and that only adapters, platform folders and entry points touch the file system, processes or the
+  operating system's name, with no exception list. The app's own files
   (settings, open tabs, themes, caches) go through the `StateFiles` port, and the project list through
   `ProjectScanner` ([plans/state-files.md](../plans/state-files.md)).
 
