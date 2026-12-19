@@ -232,12 +232,12 @@ export const en: Record<MessageKey, string> = {
   'tray.quit': 'Quit',
 
   'cli.usage':
-    'Usage: dck <command>\n\nCommands:\n  toggle   Show or hide the window\n  ping     Check that the daemon is answering\n  daemon   Run the daemon in the foreground\n  agent    Tell the cockpit what a coding agent in a tab is doing (signal)\n  ext      List or install the extensions, or turn one on or off (list, install, enable, disable)\n',
+    'Usage: dck <command>\n\nCommands:\n  toggle   Show or hide the window\n  ping     Check that the daemon is answering\n  daemon   Run the daemon in the foreground\n  agent    Tell the cockpit what a coding agent in a tab is doing (signal)\n  ext      List, install or remove the extensions, or turn one on or off (list, install, remove, enable, disable)\n',
   'cli.agent.usage': 'Usage: dck agent signal <working|needs-you|your-turn|ended>',
   'cli.startDaemon': 'Start the daemon with: dck daemon',
   'cli.noWindow': 'No window is connected to the daemon.',
   'cli.ext.usage':
-    'Usage: dck ext list | install <folder|git address|npm package> [--yes] | enable <id> | disable <id>',
+    'Usage: dck ext list | install <folder|git address|npm package> [--yes] | remove <id> | enable <id> | disable <id>',
   'cli.ext.enabled': '{id} enabled',
   'cli.ext.disabled': '{id} disabled',
   'cli.ext.unknown': 'No extension has the id {id}. See dck ext list.',
@@ -271,6 +271,10 @@ export const en: Record<MessageKey, string> = {
   'cli.ext.install.ask.replace': 'Replace {id} {from} with {version}? [y/N] ',
   'cli.ext.install.declined': 'Nothing was installed.',
   'cli.ext.install.done': '{id} {version} installed',
+  'cli.ext.remove.done': '{id} removed',
+  'cli.ext.remove.builtIn':
+    '{id} comes with the app and cannot be removed. Turn it off with dck ext disable {id}.',
+  'cli.ext.remove.notInstalled': 'No installed extension has the id {id}. See dck ext list.',
   'cli.ext.install.stillDisabled': '{id} stays disabled. Turn it on with dck ext enable {id}.',
 
   'menu.system.settings': 'Settings',

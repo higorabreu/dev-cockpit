@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import {
   type ErrorBody,
   type ExtensionFolders,
@@ -248,6 +248,29 @@ export function createExtensionFolders(options: ExtensionFoldersOptions): Extens
           )
       }
       return ok(target)
+    },
+
+    async remove(location) {
+      if (dirname(location) !== options.installedDir || basename(location).startsWith('.')) {
+        return fail(errorBody('DCK-EXT-008', `${location} is not in the extensions folder`))
+      }
+      const moved = join(stagingDir, `remove-${pid}-${random()}`)
+      try {
+        await system.makeFolder(stagingDir)
+        await removeStale()
+        await system.rename(location, moved)
+      } catch (error) {
+        // Another removal got there first: the outcome the user asked for
+        if (codeOf(error) === 'ENOENT') return ok(undefined)
+        return fail(errorBody('DCK-EXT-008', `could not remove ${location}: ${codeOf(error)}`))
+      }
+      // Out of the listed folder already; a leftover is deleted by the next run as a stale staging folder
+      await system
+        .remove(moved)
+        .catch((error: unknown) =>
+          logger.warn('removed extension not deleted', { folder: moved, error: String(error) }),
+        )
+      return ok(undefined)
     },
   }
 }

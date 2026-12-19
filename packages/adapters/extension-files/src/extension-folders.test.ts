@@ -290,3 +290,98 @@ describe('createExtensionFolders install', () => {
     expect((await lstat(join(extensions, 'acme.dusk'))).isDirectory()).toBe(true)
   })
 })
+
+describe('createExtensionFolders remove', () => {
+  it('should rename the folder out of the extensions folder before deleting it when removing', async () => {
+    await folders().install('acme.nord', files('1.0.0'))
+    const steps: string[] = []
+    const system: FolderSystem = {
+      ...nodeFolderSystem,
+      rename: async (from, to) => {
+        steps.push(`rename ${from.replace(root, '')} -> ${to.replace(root, '')}`)
+        await nodeFolderSystem.rename(from, to)
+      },
+      remove: async (path) => {
+        steps.push(`remove ${path.replace(root, '')}`)
+        await nodeFolderSystem.remove(path)
+      },
+    }
+
+    const result = await folders({ system, random: () => 'r1' }).remove(
+      join(extensions, 'acme.nord'),
+    )
+
+    expect(result).toEqual({ ok: true, value: undefined })
+    // The one change the extensions folder itself sees is the rename of the extension's folder
+    expect(steps).toEqual([
+      'rename /config/extensions/acme.nord -> /config/extensions/.staging/remove-4242-r1',
+      'remove /config/extensions/.staging/remove-4242-r1',
+    ])
+    expect(await readdir(extensions)).toEqual(['.staging'])
+    expect(await readdir(join(extensions, '.staging'))).toEqual([])
+  })
+
+  it('should succeed when the folder is already gone', async () => {
+    const result = await folders().remove(join(extensions, 'acme.nord'))
+
+    expect(result).toEqual({ ok: true, value: undefined })
+  })
+
+  it.each([
+    ['outside the extensions folder', () => join(root, 'src', 'nord')],
+    ['the extensions folder itself', () => extensions],
+    ['the hidden staging folder', () => join(extensions, '.staging')],
+    ['nested in an extension', () => join(extensions, 'acme.nord', 'themes')],
+  ])('should refuse and delete nothing when the folder is %s', async (_name, location) => {
+    await folders().install('acme.nord', files('1.0.0'))
+
+    const result = await folders().remove(location())
+
+    expect(codeOf(result)).toBe('DCK-EXT-008')
+    expect(await versionAt(join(extensions, 'acme.nord'))).toBe('1.0.0')
+  })
+
+  it('should keep the extension and fail with DCK-EXT-008 when the rename fails', async () => {
+    await folders().install('acme.nord', files('1.0.0'))
+    const system: FolderSystem = {
+      ...nodeFolderSystem,
+      rename: async () => {
+        throw Object.assign(new Error('denied'), { code: 'EACCES' })
+      },
+    }
+
+    const result = await folders({ system }).remove(join(extensions, 'acme.nord'))
+
+    expect(codeOf(result)).toBe('DCK-EXT-008')
+    expect(result.ok ? '' : result.error.message).toContain('EACCES')
+    expect(await versionAt(join(extensions, 'acme.nord'))).toBe('1.0.0')
+  })
+
+  it('should log and still succeed when the renamed copy cannot be deleted', async () => {
+    await folders().install('acme.nord', files('1.0.0'))
+    const { logger, lines } = recordingLogger()
+    const system: FolderSystem = {
+      ...nodeFolderSystem,
+      remove: async () => {
+        throw Object.assign(new Error('busy'), { code: 'EBUSY' })
+      },
+    }
+
+    const result = await folders({ system, logger, random: () => 'r1' }).remove(
+      join(extensions, 'acme.nord'),
+    )
+
+    expect(result.ok).toBe(true)
+    expect(await readdir(extensions)).toEqual(['.staging'])
+    expect(lines.map((line) => line.message)).toEqual(['removed extension not deleted'])
+  })
+
+  it('should remove what a crashed run left when it removes an extension', async () => {
+    await folders().install('acme.nord', files('1.0.0'))
+    await mkdir(join(extensions, '.staging', 'remove-77-dead'), { recursive: true })
+
+    await folders().remove(join(extensions, 'acme.nord'))
+
+    expect(await readdir(join(extensions, '.staging'))).toEqual([])
+  })
+})

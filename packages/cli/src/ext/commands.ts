@@ -11,6 +11,7 @@ import {
   type Translate,
 } from '@dck/core'
 import { type InstallDeps, runInstall } from './install.ts'
+import { runRemove } from './remove.ts'
 import { align, describeFailure, formatContributions } from './text.ts'
 
 // What happened to the settings file when the disabled list was written
@@ -136,6 +137,10 @@ export async function runExtCommand(
   if (subcommand === 'list' && rest.length === 0) return list(io, deps)
   if (subcommand === 'install') return runInstall(rest, io, deps)
   const [id, ...extra] = rest
+  if (subcommand === 'remove' && id && extra.length === 0) {
+    const { report } = await loadReport(deps)
+    return runRemove(id, report, io, deps)
+  }
   if ((subcommand === 'enable' || subcommand === 'disable') && id && extra.length === 0) {
     return setEnabled(id, subcommand === 'enable', io, deps)
   }

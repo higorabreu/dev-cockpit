@@ -231,12 +231,12 @@ export const ptBR = {
   'tray.quit': 'Sair',
 
   'cli.usage':
-    'Uso: dck <comando>\n\nComandos:\n  toggle   Mostra ou esconde a janela\n  ping     Confere se o daemon está respondendo\n  daemon   Roda o daemon em primeiro plano\n  agent    Informa ao cockpit o que um agente de código faz numa aba (signal)\n  ext      Lista ou instala as extensões, ou ativa e desativa uma (list, install, enable, disable)\n',
+    'Uso: dck <comando>\n\nComandos:\n  toggle   Mostra ou esconde a janela\n  ping     Confere se o daemon está respondendo\n  daemon   Roda o daemon em primeiro plano\n  agent    Informa ao cockpit o que um agente de código faz numa aba (signal)\n  ext      Lista, instala ou remove as extensões, ou ativa e desativa uma (list, install, remove, enable, disable)\n',
   'cli.agent.usage': 'Uso: dck agent signal <working|needs-you|your-turn|ended>',
   'cli.startDaemon': 'Inicie o daemon com: dck daemon',
   'cli.noWindow': 'Nenhuma janela está conectada ao daemon.',
   'cli.ext.usage':
-    'Uso: dck ext list | install <pasta|endereço git|pacote npm> [--yes] | enable <id> | disable <id>',
+    'Uso: dck ext list | install <pasta|endereço git|pacote npm> [--yes] | remove <id> | enable <id> | disable <id>',
   'cli.ext.enabled': '{id} ativada',
   'cli.ext.disabled': '{id} desativada',
   'cli.ext.unknown': 'Nenhuma extensão tem o id {id}. Veja dck ext list.',
@@ -271,6 +271,10 @@ export const ptBR = {
   'cli.ext.install.ask.replace': 'Substituir {id} {from} por {version}? [s/N] ',
   'cli.ext.install.declined': 'Nada foi instalado.',
   'cli.ext.install.done': '{id} {version} instalada',
+  'cli.ext.remove.done': '{id} removida',
+  'cli.ext.remove.builtIn':
+    '{id} acompanha o aplicativo e não pode ser removida. Desative-a com dck ext disable {id}.',
+  'cli.ext.remove.notInstalled': 'Nenhuma extensão instalada tem o id {id}. Veja dck ext list.',
   'cli.ext.install.stillDisabled': '{id} continua desativada. Ative-a com dck ext enable {id}.',
 
   'menu.system.settings': 'Configurações',

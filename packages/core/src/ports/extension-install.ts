@@ -19,6 +19,8 @@ export interface ExtensionFolders {
     files: readonly PackageFile[],
     replacing?: string,
   ): Promise<Result<string, ErrorBody>>
+  // Renames the folder into the hidden staging folder, then deletes it there; one already gone is fine
+  remove(location: string): Promise<Result<void, ErrorBody>>
   // Where an installed extension with this name lives
   locationOf(name: string): string
 }

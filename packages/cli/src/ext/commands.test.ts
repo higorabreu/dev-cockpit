@@ -70,6 +70,7 @@ function setup(
     folders: {
       read: () => Promise.reject(new Error('invariant: these tests install nothing')),
       install: () => Promise.reject(new Error('invariant: these tests install nothing')),
+      remove: () => Promise.reject(new Error('invariant: these tests remove nothing')),
       locationOf: (name: string) => `/home/ana/.config/dck/extensions/${name}`,
     },
     interactive: false,
@@ -227,7 +228,7 @@ describe('runExtCommand', () => {
 
     expect(code).toBe(EXIT.ok)
     expect(err.join('')).toBe(
-      'Usage: dck ext list | install <folder|git address|npm package> [--yes] | enable <id> | disable <id>\n',
+      'Usage: dck ext list | install <folder|git address|npm package> [--yes] | remove <id> | enable <id> | disable <id>\n',
     )
   })
 
@@ -291,7 +292,7 @@ describe('runExtCommand', () => {
 
     expect(code).toBe(EXIT.usage)
     expect(cli.err.join('')).toBe(
-      'Usage: dck ext list | install <folder|git address|npm package> [--yes] | enable <id> | disable <id>\n',
+      'Usage: dck ext list | install <folder|git address|npm package> [--yes] | remove <id> | enable <id> | disable <id>\n',
     )
     expect(cli.out).toEqual([])
   })
@@ -303,7 +304,7 @@ describe('runExtCommand', () => {
 
     expect(code).toBe(EXIT.usage)
     expect(cli.err.join('')).toBe(
-      'Uso: dck ext list | install <pasta|endereço git|pacote npm> [--yes] | enable <id> | disable <id>\n',
+      'Uso: dck ext list | install <pasta|endereço git|pacote npm> [--yes] | remove <id> | enable <id> | disable <id>\n',
     )
   })
 })
