@@ -245,6 +245,9 @@ importers:
       '@dck/adapter-docker-cli':
         specifier: workspace:^
         version: link:../adapters/docker-cli
+      '@dck/adapter-extension-files':
+        specifier: workspace:^
+        version: link:../adapters/extension-files
       '@dck/adapter-github':
         specifier: workspace:^
         version: link:../adapters/github

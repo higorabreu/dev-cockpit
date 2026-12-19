@@ -194,7 +194,11 @@ function setup(picked: string | undefined = undefined) {
       },
     },
     themes: {
-      list: async () => ({ folder: '/home/usuario/.config/dck/themes', themes: [] }),
+      list: async () => ({
+        folder: '/home/usuario/.config/dck/themes',
+        themes: [],
+        extensions: [],
+      }),
       create: async (theme) => {
         createdThemes.push(theme)
         return themeLocation

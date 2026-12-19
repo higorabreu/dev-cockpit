@@ -442,6 +442,10 @@ export const en: Record<MessageKey, string> = {
   'settings.colorTheme.issue.missing': 'is missing, dark is used',
   'settings.colorTheme.taken':
     '{file} is left out: a theme of its type already has the name {name}',
+  'settings.colorTheme.takenExtension':
+    '{file} from {extension} is left out: a theme of its type already has the name {name}',
+  'settings.colorTheme.origin.user': 'Your theme, in {file}',
+  'settings.colorTheme.origin.extension': 'From the extension {name} ({id})',
   'settings.colorCustomizations': 'Color overrides',
   'settings.colorCustomizations.hint':
     'Single colors over the theme, from colorCustomizations in settings.json',

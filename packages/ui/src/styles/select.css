@@ -107,10 +107,14 @@
   flex: 1;
 }
 
-/* Counts line up on the right, kept clear of the longest label */
+/* Counts line up on the right, kept clear of the longest label; a long name is cut, and the tooltip shows it whole */
 .select-detail {
   flex: none;
   min-width: 3ch;
+  max-width: var(--size-select-detail);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   margin-left: 8px;
   color: var(--muted);
   text-align: right;

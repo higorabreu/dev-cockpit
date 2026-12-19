@@ -162,16 +162,19 @@ describe('createFileExtensionFinder, installed', () => {
     ])
   })
 
-  it('should keep the candidate and warn when the manifest is not valid json', async () => {
-    const location = await install('acme.broken', '{ "id": ')
+  it('should keep the candidate and warn with the file alone when the manifest is not valid json', async () => {
+    const location = await install('acme.broken', 'TOKEN=abc123 { "id": ')
     const { logger, warnings } = recordingLogger()
 
     const candidates = await finder({ logger }).find()
 
     expect(candidates).toEqual([{ source: 'installed', location, manifest: undefined }])
-    expect(warnings).toHaveLength(1)
-    expect(warnings[0]?.message).toBe('extension manifest is not valid json')
-    expect(warnings[0]?.context).toMatchObject({ file: join(location, MANIFEST_FILE) })
+    expect(warnings).toEqual([
+      {
+        message: 'extension manifest is not valid json',
+        context: { file: join(location, MANIFEST_FILE) },
+      },
+    ])
   })
 
   it('should keep the candidate and warn when the manifest cannot be read', async () => {

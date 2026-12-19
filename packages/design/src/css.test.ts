@@ -54,6 +54,10 @@ describe('buildCss', () => {
     expect(css).toContain('--size-header: 36px;')
   })
 
+  it('should expose the widest select detail when building the css', () => {
+    expect(css).toContain('--size-select-detail: 160px;')
+  })
+
   it('should keep the bar and the header on whole device pixels at the usual scales when reading the tokens', () => {
     const scales = [1, 1.25, 1.5, 1.75, 2]
     const whole = (size: number) => scales.every((scale) => Number.isInteger(size * scale))

@@ -13,11 +13,11 @@ app reads the manifests, validates them, decides which ones win and reports the 
 | Shipped | Planned, not in the code |
 | --- | --- |
 | The manifest (version 1) and its validation | Extensions with code in a dedicated host process (phase 3) |
-| Contribution points as a mechanism, with one registered: `connectors` | Connectors from installed extensions (phase 3) |
+| Contribution points as a mechanism, with two registered: `connectors` and `themes` | Connectors from installed extensions (phase 3) |
 | Four sources with precedence and shadowing | Interface contributions and a shared index (phases 4 and 5) |
 | The built-in extensions: `dck.built-in` (empty), `dck.github`, `dck.gitlab` and `dck.jira` | |
 | The `extensions.disabled` and `extensions.registry` settings | `dck ext update` and `dck ext dev <folder>` |
-| `dck ext list`, `dck ext enable`, `dck ext disable` | Contribution points an installed extension can use (`themes` is next, D108) |
+| `dck ext list`, `dck ext enable`, `dck ext disable` | More contribution points an installed extension can use (`sections` is a candidate) |
 | `dck ext install` from a folder, a git address or an npm package, without running npm or git hooks, and `dck ext remove` (D77, D111) | |
 
 ## The manifest
@@ -76,9 +76,8 @@ precedence.
 A point can also limit the sources whose extensions may contribute to it. A declaration from another
 source refuses the whole extension (`DCK-EXT-002`), with the point and the allowed sources in the detail.
 
-One point is registered: `connectors`. Any other key in `contributes` is refused as unknown. `themes` comes
-next, once extensions can be installed: an extension's themes join the built-in ones and the user's files of
-the `themes` folder, which stays as it is (D93, D108). `sections` is a candidate.
+Two points are registered: `connectors` and `themes`. Any other key in `contributes` is refused as unknown;
+`sections` is a candidate.
 
 ### `connectors`
 
@@ -220,6 +219,65 @@ declaration never comes without its code. What a connector has in the product:
 | Daemon | One views service and one cache file per connector |
 | Work screen | One tab per view, only while the connector's account is connected, grouped under the connector's `name` in the declared order |
 
+### `themes`
+
+An installed extension can bring color themes (D110, after D108). They join the built-in themes and the
+user's own files of the `themes` folder beside `settings.json`, which stays as it is (D93): the theme picker
+in Settings lists all of them.
+
+`contributes.themes` is a list of 1 to 20 entries, each the path of one theme file inside the extension's
+folder:
+
+```json
+{
+  "id": "acme.themes",
+  "name": "Acme Themes",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "engines": { "dck": ">=0.18.0" },
+  "contributes": {
+    "themes": [{ "path": "themes/dusk-dark.json" }, { "path": "themes/dusk-light.json" }]
+  }
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `path` | Relative to the extension's folder, `/` between folders, up to 200 characters, ending in `.json`. Each folder or file name starts with a letter or a digit and then has letters, digits, `.`, `_` or `-`, so a path cannot leave the folder (`..`), name a hidden file or start at the root. The same path twice is an error |
+
+Each file is a theme file in the format of the user's folder ([plans/themes.md](../plans/themes.md): JSON with
+comments, `name`, `type`, `colors`, `terminal`, `syntax`), with one difference: it must give its own `name`
+and `type`, since the manifest does not repeat them. A declaration that breaks a rule refuses the whole
+extension (`DCK-EXT-001`).
+
+**Only installed extensions may declare themes**; any other source is refused with `DCK-EXT-002`:
+
+- The built-in themes ship inside the window, so the first paint has them.
+- The global folder is the config directory, whose `themes` folder already holds the user's own themes;
+  they stay outside the loader, so disabling `dck.global` could never hide them.
+- A repository's `.dck/` may not: a theme restyles the whole cockpit, every tab and every repository, and
+  a cloned repository must never do that by itself.
+
+The app reads each declared file of an enabled extension when it starts. A file over 256 KB, missing, not
+valid JSON with comments or without a valid `name` and `type` is left out and logged with its extension
+and path, never with its content. At most 100 themes from extensions are read in all, in the order below.
+
+A theme is known by its name and type, and the first one to take them keeps them: the built-in themes,
+then the user's files, then the extensions' themes by extension id, each in its declared order. A theme
+whose name and type are taken is left out and named under the picker of its type. So the user's own file
+always wins over an extension's, and installing an extension never changes a theme the user picked.
+
+An extension's theme is read-only. Its option in the picker shows the extension's name at the right and,
+in its tooltip, "From the extension Acme Themes (acme.themes)". Beside the picker it has Copy (New theme
+from this one), which writes the whole theme into the user's `themes` folder as `<name> copy`, and no Edit:
+the app never writes into an extension's folder.
+
+The themes follow the extensions as they change: the app watches the extensions folder (or the config
+directory until that folder exists) and `extensions.disabled`, so installing, updating, removing,
+disabling or enabling an extension updates the picker and, when its theme is in use, the colors. A mode
+whose theme came from an extension that is gone or disabled uses dck and says so. An edit inside an
+installed extension's folder applies at the next start or the next change to the extensions folder.
+
 ## Sources and precedence
 
 An extension comes from one of four sources, from the lowest to the highest precedence:
@@ -261,8 +319,8 @@ same loader as an installed extension: it can be disabled or refused by the same
 The global folder and a repository's `.dck/` have no manifest. Each is treated as one implicit extension,
 `dck.global` and `dck.repository`, whose `contributes` lists the contribution points it has a folder for
 (for example `.dck/standards/` for `standards`). A folder that holds nothing this version knows is not
-listed. `connectors` has no folder, because a connector only comes built in, so **neither shows up
-today**.
+listed. `connectors` has no folder, because a connector only comes built in, and neither has `themes`,
+which only installed extensions bring, so **neither shows up today**.
 
 ## Disabling an extension
 
@@ -403,7 +461,8 @@ acme.nord removed
 
 0 installed or removed; 1 declined, refused (`DCK-EXT-001` to `004`, `006`, `007`) or not written
 (`DCK-EXT-008`); 64 a usage error; 69 the source could not be reached (`DCK-EXT-005`, `DCK-GIT-005`).
-A running window does not pick an installed extension up yet: no point it consumes accepts one.
+A running window picks up an installed, upgraded or removed extension's themes at once (D110); it is the
+only point an installed extension can use today.
 
 ## What is refused
 
@@ -413,7 +472,7 @@ reported with its location, an error code and a detail.
 | Code | Message | When |
 | --- | --- | --- |
 | `DCK-EXT-001` | Invalid extension manifest | The manifest is not a JSON object; an installed extension uses the reserved `dck` owner; a field is missing, has the wrong shape or is not known (up to three problems are named, each with its field); a declaration does not fit the schema of its contribution point; the same `id` twice in one source |
-| `DCK-EXT-002` | Extension feature not supported by this version | The manifest has `run`, `main`, `permissions` or `activationEvents`; `contributes` names a contribution point this version does not know; it contributes to a point its source may not contribute to (a connector outside a built-in extension) |
+| `DCK-EXT-002` | Extension feature not supported by this version | The manifest has `run`, `main`, `permissions` or `activationEvents`; `contributes` names a contribution point this version does not know; it contributes to a point its source may not contribute to (a connector outside a built-in extension, themes outside an installed one) |
 | `DCK-EXT-003` | Extension not compatible with this version | `apiVersion` differs from the supported one; the app version is outside `engines.dck` |
 | `DCK-EXT-004` | Extension source not found | The folder does not exist or is not a folder; the package, version or tag is not in the registry; the package has no `dck-extension.json` |
 | `DCK-EXT-005` | Could not fetch the extension | The registry did not answer or answered with an error other than 404; git could not clone (network, authentication, unknown branch or tag), with git's last line in the detail |

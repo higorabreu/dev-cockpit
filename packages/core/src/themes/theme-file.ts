@@ -158,6 +158,16 @@ export interface UserThemes {
   readonly themes: readonly UserTheme[]
 }
 
+// A theme an installed extension declares: `file` is the path it declares, relative to its folder
+export interface ExtensionTheme extends UserTheme {
+  readonly extension: { readonly id: string; readonly name: string }
+}
+
+// What the window gets: the user's folder and the active extensions' themes, in the loader's order
+export interface ThemeFiles extends UserThemes {
+  readonly extensions: readonly ExtensionTheme[]
+}
+
 export const noUserThemes = (folder: string): UserThemes => ({ folder, themes: [] })
 
 // Reads a theme file's object (old, hand-edited or half-written) into a theme and what it did not use;
