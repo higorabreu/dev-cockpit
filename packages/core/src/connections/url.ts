@@ -23,3 +23,10 @@ export function parseServerUrl(input: string): string | undefined {
   if (!secure || url.username || url.password || url.search || url.hash) return undefined
   return normalized
 }
+
+// The root of a service that lives at the root of its host, so a pasted page link still finds it
+export function parseSiteRoot(input: string): string | undefined {
+  const url = URL.parse(input.trim())
+  if (url === null || url.username || url.password) return undefined
+  return parseServerUrl(url.origin)
+}

@@ -71,7 +71,6 @@ export const ptBR = {
   'git.showLess': 'Mostrar menos',
   'git.pullTip': 'Commits de {upstream} que ainda faltam trazer',
   'git.pushTip': 'Commits locais que ainda faltam enviar para {upstream}',
-  'git.ticketTip': 'Abrir {key} no Jira',
 
   'env.label': 'Docker',
   'env.summary.one': '{count} container',
@@ -500,6 +499,7 @@ export const ptBR = {
   'connections.gitlab.token.hint': 'Escopo read_api.',
   'connections.jira.token': 'Token de API',
   'connections.jira.token.hint': 'Crie em id.atlassian.com, em Segurança.',
+  'connections.jira.ticketTip': 'Abrir {key} no Jira',
   'connections.github.token': 'Token de acesso pessoal',
   'connections.github.token.hint': 'Fine-grained, somente leitura.',
   'connections.github.permission.pulls': 'Pull requests: somente leitura',

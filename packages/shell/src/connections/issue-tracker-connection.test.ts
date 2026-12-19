@@ -1,3 +1,4 @@
+import { type IssueTrackerAccount, JIRA_ENTRY } from '@dck/connectors'
 import {
   type ConnectionFields,
   errorBody,
@@ -9,7 +10,26 @@ import {
 } from '@dck/core'
 import { MemorySecretStore } from '@dck/core/testing'
 import { describe, expect, it } from 'vitest'
-import { createJiraConnection, type JiraAccount } from './jira-connection.ts'
+import {
+  createIssueTrackerConnection,
+  type IssueTrackerConnectionDeps,
+} from './issue-tracker-connection.ts'
+
+// Jira's own rules, from the registry
+const createJiraConnection = (
+  deps: Omit<
+    IssueTrackerConnectionDeps,
+    'service' | 'parseAddress' | 'invalidAddress' | 'parseEmail' | 'invalidEmail'
+  >,
+) =>
+  createIssueTrackerConnection({
+    ...deps,
+    service: JIRA_ENTRY.connector.id,
+    parseAddress: JIRA_ENTRY.parseAddress,
+    invalidAddress: JIRA_ENTRY.invalidAddress,
+    parseEmail: JIRA_ENTRY.parseEmail,
+    invalidEmail: JIRA_ENTRY.invalidEmail,
+  })
 
 const user = { id: '5b10a2844c20165700ede21g', name: 'Ana Souza' }
 const site = 'https://acme.atlassian.net'
@@ -20,7 +40,7 @@ function setup(
   const secrets = new MemorySecretStore()
   let stored: ConnectionFields | null = options.stored ?? null
   const saved: unknown[] = []
-  const seen: { account: JiraAccount; token: string }[] = []
+  const seen: { account: IssueTrackerAccount; token: string }[] = []
   const connection = createJiraConnection({
     secrets,
     tokenKey: 'jira.token',
@@ -205,5 +225,27 @@ describe('where the token and the e-mail go', () => {
     expect(JSON.stringify(logged)).not.toContain('ana@example.com')
     expect(JSON.stringify(logged)).not.toContain('not-an-email')
     expect(JSON.stringify([logged, good.saved, bad.saved])).not.toContain('atlassian-secret')
+  })
+
+  it('should log with the connector id as before when Jira connects, refuses and is refused', async () => {
+    const messages: string[] = []
+    const logger: Logger = {
+      info: (message) => void messages.push(message),
+      warn: (message) => void messages.push(message),
+      error: (message) => void messages.push(message),
+    }
+
+    await setup({ logger }).connection.connect({ url: site, email: 'ana@example.com' }, 'token')
+    await setup({ logger, valid: false }).connection.connect(
+      { url: site, email: 'ana@example.com' },
+      'token',
+    )
+    await setup({ logger }).connection.connect({ url: site, email: 'ana' }, 'token')
+
+    expect(messages).toEqual([
+      'jira connected',
+      'jira connection failed',
+      'jira account refused before checking',
+    ])
   })
 })

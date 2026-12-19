@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest'
+import {
+  BUILT_IN_CONNECTOR_DECLARATIONS,
+  TRACKER_CONNECTOR,
+  TRACKER_EXTENSION,
+} from '../testing/connectors.ts'
 import { connectedFirst, connectorCatalog, connectorOfView } from './catalog.ts'
 import { GITHUB_CONNECTOR } from './github.ts'
 import { GITLAB_CONNECTOR } from './gitlab.ts'
 import { JIRA_CONNECTOR } from './jira.ts'
 
-const catalog = (disabled: string[], implemented: string[] = ['github', 'gitlab', 'jira']) =>
+const catalog = (disabled: string[]) =>
   connectorCatalog({
     appVersion: '0.3.0',
+    connectors: BUILT_IN_CONNECTOR_DECLARATIONS,
     disabled: new Set(disabled),
-    implemented: new Set(implemented),
   })
 
 describe('connectorCatalog', () => {
@@ -27,16 +32,11 @@ describe('connectorCatalog', () => {
     const result = catalog(['dck.github', 'dck.gitlab', 'dck.jira'])
 
     expect(result.ready).toEqual([])
-    expect(result.missing).toEqual([])
     expect(result.disabled).toEqual([
       { extension: 'dck.github', id: 'github', name: 'GitHub' },
       { extension: 'dck.gitlab', id: 'gitlab', name: 'GitLab' },
       { extension: 'dck.jira', id: 'jira', name: 'Jira' },
     ])
-  })
-
-  it('should not offer to enable a disabled connector the process has no code for', () => {
-    expect(catalog(['dck.gitlab'], []).disabled).toEqual([])
   })
 
   it('should offer GitLab again when its extension is enabled after being disabled', () => {
@@ -55,12 +55,24 @@ describe('connectorCatalog', () => {
       JIRA_CONNECTOR,
     ])
   })
+})
 
-  it('should report a declared connector and leave it out when the process has no code for it', () => {
-    const result = catalog([], [])
+describe('connectorCatalog with a connector added to the registry', () => {
+  it('should offer the added connector, ordered by its extension id, when the registry lists it', () => {
+    const tracker = { extension: TRACKER_EXTENSION, connector: TRACKER_CONNECTOR }
 
-    expect(result.ready).toEqual([])
-    expect(result.missing.map((connector) => connector.id)).toEqual(['github', 'gitlab', 'jira'])
+    const result = connectorCatalog({
+      appVersion: '0.3.0',
+      connectors: [...BUILT_IN_CONNECTOR_DECLARATIONS, tracker],
+      disabled: new Set(),
+    })
+
+    expect(result.ready.map((connector) => connector.id)).toEqual([
+      'tracker',
+      'github',
+      'gitlab',
+      'jira',
+    ])
   })
 })
 

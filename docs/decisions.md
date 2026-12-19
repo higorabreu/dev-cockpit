@@ -2454,6 +2454,32 @@ adds the extension path where it pays off.
 **How to revert:** nothing is built yet; drop the `themes` point from `docs/extensions.md` and the line in
 `plans/themes.md`.
 
+## D109. One connector registry wires every connector
+
+**Decision:** each built-in connector is one entry of `@dck/connectors` (`packages/connectors`,
+`plans/connector-registry.md`): its declaration and built-in extension from the core, the rules and error
+codes of its address (and of its account e-mail for an issue tracker), its client factory from its adapter,
+which list of the code review port each view shows and the daemon's cache file. An entry is a code review
+service (address and token) or an issue tracker (address, e-mail and token). `BUILT_IN_CONNECTORS` is the
+one list: the daemon builds its views services from it, the window its connection services and the catalog
+of enabled connectors, and `dck ext` its built-in extensions; the core no longer lists the connectors, and
+a convention test keeps the daemon, the window, the interface and the CLI from naming one. A client takes
+`keepLimits`: the daemon keeps one GitHub rate gate per address for its whole life (D57), the window starts
+every check with a fresh one, so a new token never inherits an older one's limit. The window's ticket link
+became a capability of the declaration, `issueLink` (the issue page's path from the root of the account's
+host, with `{key}`, and the catalog key of its tooltip), so the interface names no connector. Since a
+declaration can no longer come without its code, the catalog dropped the list of connectors without one.
+Stored names did not change: the cache files (`views-cache.json` for GitLab), the keyring keys
+`<id>.token`, `connections.<id>`, the error codes and the log messages.
+**Reason:** adding a connector meant editing the daemon, the window, the core's list and a special case in
+the interface. The registry is a package of its own because every other place breaks a tested boundary:
+the core imports no adapter, an adapter imports no other adapter, the shell imports only the daemon's
+secret store (D46), and the daemon runs as a separate process that cannot import the shell.
+**Accepted cost:** one more workspace package, which the shell, the daemon and the CLI bundle; a connector
+still has its declaration in the core and its adapter, besides its entry.
+**How to revert:** revert the commits of the plan; nothing stored changed, so an existing setup keeps
+working on either side.
+
 ## D110. Installed extensions bring color themes beside the user's folder
 
 **Decision:** the `themes` contribution point ([plans/theme-extensions.md](../plans/theme-extensions.md)),

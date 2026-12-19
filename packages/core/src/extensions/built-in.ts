@@ -1,7 +1,4 @@
-import { connectorsPoint } from '../connectors/connector.ts'
-import { GITHUB_CONNECTOR, GITHUB_EXTENSION } from '../connectors/github.ts'
-import { GITLAB_CONNECTOR, GITLAB_EXTENSION } from '../connectors/gitlab.ts'
-import { JIRA_CONNECTOR, JIRA_EXTENSION } from '../connectors/jira.ts'
+import { type Connector, connectorsPoint } from '../connectors/connector.ts'
 import { themesPoint } from '../themes/themes-point.ts'
 import type { ContributionPoint } from './contribution-points.ts'
 import type { ExtensionCandidate } from './load.ts'
@@ -18,11 +15,20 @@ export const CONTRIBUTION_POINTS: readonly ContributionPoint<unknown>[] = [
   themesPoint,
 ]
 
-interface BuiltInManifest {
+export interface BuiltInExtensionInfo {
   readonly id: string
   readonly name: string
   readonly description: string
+}
+
+interface BuiltInManifest extends BuiltInExtensionInfo {
   readonly contributes: Readonly<Record<string, unknown>>
+}
+
+// A connector that ships with the app, in the built-in extension of its own that declares it
+export interface BuiltInConnector {
+  readonly extension: BuiltInExtensionInfo
+  readonly connector: Connector
 }
 
 const candidate = (appVersion: string, manifest: BuiltInManifest): ExtensionCandidate => ({
@@ -46,12 +52,16 @@ export function builtInExtension(appVersion: string): ExtensionCandidate {
   })
 }
 
-// Everything that ships with the app, the connectors included; each one can be disabled on its own
-export function builtInExtensions(appVersion: string): readonly ExtensionCandidate[] {
+// Everything that ships with the app, the connectors of the registry included; each one can be disabled
+// on its own
+export function builtInExtensions(
+  appVersion: string,
+  connectors: readonly BuiltInConnector[],
+): readonly ExtensionCandidate[] {
   return [
     builtInExtension(appVersion),
-    candidate(appVersion, { ...GITLAB_EXTENSION, contributes: { connectors: [GITLAB_CONNECTOR] } }),
-    candidate(appVersion, { ...JIRA_EXTENSION, contributes: { connectors: [JIRA_CONNECTOR] } }),
-    candidate(appVersion, { ...GITHUB_EXTENSION, contributes: { connectors: [GITHUB_CONNECTOR] } }),
+    ...connectors.map(({ extension, connector }) =>
+      candidate(appVersion, { ...extension, contributes: { connectors: [connector] } }),
+    ),
   ]
 }

@@ -24,6 +24,7 @@ import {
 import { connectTo, defaultConfigDir, defaultEndpoint, defaultLogDir } from '@dck/adapter-node-net'
 import { createNodePtyHost } from '@dck/adapter-node-pty'
 import { createFolderWalk, createNodeProjectScanner } from '@dck/adapter-node-walk'
+import { BUILT_IN_CONNECTORS } from '@dck/connectors'
 import {
   type ConnectionFields,
   checkProfile,
@@ -339,6 +340,7 @@ app.whenReady().then(async () => {
   const implementations = createConnectorConnections({
     secrets: platform.secrets,
     http,
+    clock: { now: Date.now },
     profile: profile.profile,
     account: (id) => ({
       get: () => storedAccount(settingsStore.get().settings, id),
@@ -349,18 +351,15 @@ app.whenReady().then(async () => {
         }),
     }),
     logger,
+    connectors: BUILT_IN_CONNECTORS,
   })
   // Which connectors are enabled follows `extensions.disabled`; it is read again when that list changes
-  const readCatalog = () => {
-    const found = connectorCatalog({
+  const readCatalog = () =>
+    connectorCatalog({
       appVersion: app.getVersion(),
+      connectors: BUILT_IN_CONNECTORS,
       disabled: new Set(settingsStore.get().settings.extensions.disabled),
-      implemented: new Set(implementations.keys()),
     })
-    for (const connector of found.missing)
-      logger.warn('connector declared without an implementation, left out', { id: connector.id })
-    return found
-  }
   let catalog = readCatalog()
   const connections = createConnections({
     connectors: () => catalog.ready,

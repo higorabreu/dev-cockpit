@@ -1,6 +1,5 @@
 import { join } from 'node:path'
 import {
-  builtInExtensions,
   CONTRIBUTION_POINTS,
   contributionsFor,
   EXTENSION_API_VERSION,
@@ -45,8 +44,9 @@ export function createExtensionThemes(options: ExtensionThemesOptions) {
   }
 
   async function declared(): Promise<readonly Declared[]> {
+    // Built-in extensions bring no themes, and their reserved owner keeps them apart from installed ids
     const report = loadExtensions({
-      candidates: [...builtInExtensions(options.appVersion), ...(await finder.find())],
+      candidates: await finder.find(),
       points: CONTRIBUTION_POINTS,
       disabled: options.disabled(),
       apiVersion: EXTENSION_API_VERSION,

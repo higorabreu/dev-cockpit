@@ -1,12 +1,5 @@
-import {
-  type CodeReviewSource,
-  errorBody,
-  fail,
-  ok,
-  parseGitHubUrl,
-  parseServerUrl,
-  silentLogger,
-} from '@dck/core'
+import { GITHUB_ENTRY, GITLAB_ENTRY } from '@dck/connectors'
+import { type CodeReviewSource, errorBody, fail, ok, silentLogger } from '@dck/core'
 import { MemorySecretStore } from '@dck/core/testing'
 import { describe, expect, it } from 'vitest'
 import {
@@ -14,15 +7,15 @@ import {
   createCodeReviewConnection,
 } from './code-review-connection.ts'
 
-// GitLab's own rules, as `connector-connections.ts` wires them
+// GitLab's own rules, from the registry
 const createGitLabConnection = (
   deps: Omit<CodeReviewConnectionDeps, 'service' | 'parseAddress' | 'invalidAddress'>,
 ) =>
   createCodeReviewConnection({
     ...deps,
-    service: 'gitlab',
-    parseAddress: parseServerUrl,
-    invalidAddress: 'DCK-GLB-007',
+    service: GITLAB_ENTRY.connector.id,
+    parseAddress: GITLAB_ENTRY.parseAddress,
+    invalidAddress: GITLAB_ENTRY.invalidAddress,
   })
 
 const user = { id: '7', username: 'higor', name: 'Higor' }
@@ -192,11 +185,11 @@ describe('a GitHub account', () => {
     let url: string | null = null
     const seen: string[] = []
     const connection = createCodeReviewConnection({
-      service: 'github',
+      service: GITHUB_ENTRY.connector.id,
       secrets,
       tokenKey: 'github.token',
-      parseAddress: parseGitHubUrl,
-      invalidAddress: 'DCK-GHB-007',
+      parseAddress: GITHUB_ENTRY.parseAddress,
+      invalidAddress: GITHUB_ENTRY.invalidAddress,
       logger: silentLogger,
       address: {
         get: () => url,

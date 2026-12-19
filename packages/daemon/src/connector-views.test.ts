@@ -1,17 +1,20 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createNodeStateFiles } from '@dck/adapter-node-fs'
+import { BUILT_IN_CONNECTORS } from '@dck/connectors'
+import { trackerEntry } from '@dck/connectors/testing'
 import {
   connectorTokenKey,
   GITHUB_CONNECTOR,
   GITLAB_CONNECTOR,
   JIRA_CONNECTOR,
+  ok,
   silentLogger,
 } from '@dck/core'
-import { MemorySecretStore } from '@dck/core/testing'
+import { MemorySecretStore, TRACKER_CONNECTOR } from '@dck/core/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { CODE_REVIEW_LISTS, createConnectorViews } from './connector-views.ts'
+import { createConnectorViews } from './connector-views.ts'
 
 // Records which keys are read; the store stays empty, so no view reaches the network
 class RecordingSecretStore extends MemorySecretStore {
@@ -38,6 +41,7 @@ describe('createConnectorViews', () => {
       logger: silentLogger,
       secrets,
       profile: 'dev',
+      connectors: BUILT_IN_CONNECTORS,
     })
     const gitlab = views.get(GITLAB_CONNECTOR.id)
     const jira = views.get(JIRA_CONNECTOR.id)
@@ -60,10 +64,52 @@ describe('createConnectorViews', () => {
     expect((await gitlab?.snapshot(GITLAB_CONNECTOR.views[0].id))?.state).toBe('unconfigured')
   })
 
-  it('should give every view a code review connector declares a list when reading the mapping', () => {
-    for (const connector of [GITHUB_CONNECTOR, GITLAB_CONNECTOR])
-      expect(Object.keys(CODE_REVIEW_LISTS[connector.id])).toEqual(
-        connector.views.map((view) => view.id),
-      )
+  it('should build one views service per connector of the registry when given the built-in list', () => {
+    const views = createConnectorViews({
+      stateDir,
+      files: createNodeStateFiles(),
+      logger: silentLogger,
+      secrets: new MemorySecretStore(),
+      connectors: BUILT_IN_CONNECTORS,
+    })
+
+    expect([...views.keys()]).toEqual(['github', 'gitlab', 'jira'])
+    expect([...views.values()].map((service) => service.views)).toEqual([
+      ['github-review', 'github-mine'],
+      ['review', 'mine'],
+      ['tasks'],
+    ])
+  })
+
+  it('should serve a connector added only to the registry with its own token and cache file when it refreshes', async () => {
+    // Arrange
+    const secrets = new MemorySecretStore()
+    await secrets.set(connectorTokenKey(TRACKER_CONNECTOR.id, undefined), 'tracker-token')
+    const created: { url: string; token: string }[] = []
+    const tracker = trackerEntry(
+      {
+        currentUser: async () => ok({ id: '1', username: 'ana', name: 'Ana' }),
+        mergeRequests: async () => ok([]),
+      },
+      created,
+    )
+    const views = createConnectorViews({
+      stateDir,
+      files: createNodeStateFiles(),
+      logger: silentLogger,
+      secrets,
+      connectors: [...BUILT_IN_CONNECTORS, tracker],
+    })
+    const service = views.get(TRACKER_CONNECTOR.id)
+    await service?.configure({ url: 'https://tracker.example.com' })
+
+    // Act
+    await service?.refresh('tracker-review')
+
+    // Assert
+    expect(service?.views).toEqual(['tracker-review'])
+    expect(created).toEqual([{ url: 'https://tracker.example.com', token: 'tracker-token' }])
+    expect((await service?.snapshot('tracker-review'))?.state).toBe('idle')
+    expect(await readdir(stateDir)).toContain('tracker-views-cache.json')
   })
 })

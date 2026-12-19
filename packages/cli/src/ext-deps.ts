@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { createFileExtensionFinder } from '@dck/adapter-extension-files'
+import { BUILT_IN_CONNECTORS } from '@dck/connectors'
 import {
   EXTENSION_API_VERSION,
   type Logger,
@@ -30,6 +31,7 @@ export function createExtDeps(options: ExtDepsOptions): ExtDeps {
   const settingsFile = join(configDir, 'settings.json')
   return {
     appVersion,
+    connectors: BUILT_IN_CONNECTORS,
     finder: createFileExtensionFinder({
       installedDir: join(configDir, 'extensions'),
       globalDir: configDir,

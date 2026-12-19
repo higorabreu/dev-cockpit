@@ -1,4 +1,5 @@
 import {
+  type BuiltInConnector,
   builtInExtensions,
   CONTRIBUTION_POINTS,
   describeError,
@@ -27,6 +28,8 @@ export interface ExtDeps {
   // Replaces the `extensions.disabled` setting; a running window picks the change up
   saveDisabled(ids: ReadonlySet<string>): Promise<SaveDisabled>
   readonly appVersion: string
+  // The connectors of the registry, each in its own built-in extension
+  readonly connectors: readonly BuiltInConnector[]
 }
 
 interface Io {
@@ -113,7 +116,7 @@ export function formatExtensionList(report: LoadReport, t: Translate): string[] 
 async function loadReport(deps: ExtDeps) {
   const [found, disabled] = await Promise.all([deps.finder.find(), deps.disabled()])
   const report = loadExtensions({
-    candidates: [...builtInExtensions(deps.appVersion), ...found],
+    candidates: [...builtInExtensions(deps.appVersion, deps.connectors), ...found],
     points: CONTRIBUTION_POINTS,
     disabled,
     apiVersion: EXTENSION_API_VERSION,
