@@ -72,7 +72,6 @@ export const en: Record<MessageKey, string> = {
   'git.showLess': 'Show less',
   'git.pullTip': 'Commits on {upstream} not pulled yet',
   'git.pushTip': 'Local commits not pushed to {upstream} yet',
-  'git.ticketTip': 'Open {key} in Jira',
 
   'env.label': 'Docker',
   'env.summary.one': '{count} container',
@@ -497,6 +496,7 @@ export const en: Record<MessageKey, string> = {
   'connections.gitlab.token.hint': 'read_api scope.',
   'connections.jira.token': 'API token',
   'connections.jira.token.hint': 'Create it at id.atlassian.com, under Security.',
+  'connections.jira.ticketTip': 'Open {key} in Jira',
   'connections.github.token': 'Personal access token',
   'connections.github.token.hint': 'Fine-grained, read-only.',
   'connections.github.permission.pulls': 'Pull requests: Read',

@@ -125,6 +125,53 @@ describe('connectors contribution point', () => {
     expect(connectorSchema.safeParse(tracker).success).toBe(true)
   })
 
+  it('should accept an issue page when the connector has an issue view', () => {
+    const parsed = connectorSchema.safeParse({
+      ...tracker,
+      issueLink: { path: '/issues/{key}', tip: 'connections.jira.ticketTip' },
+    })
+
+    expect(parsed.success).toBe(true)
+  })
+
+  it('should refuse the issue page when its text is not a key of the catalogs', () => {
+    const parsed = connectorSchema.safeParse({
+      ...tracker,
+      issueLink: { path: '/issues/{key}', tip: 'Open {key}' },
+    })
+
+    expect(parsed.success).toBe(false)
+  })
+
+  it.each([
+    ['starts with two slashes', '//tracker.example.com/{key}'],
+    ['does not start with a slash', 'issues/{key}'],
+    ['has no key', '/issues'],
+    ['has the key twice', '/issues/{key}/{key}'],
+    ['has a space', '/issues/{key} view'],
+    ['is longer than 100 characters', `/${'a'.repeat(95)}/{key}`],
+  ])('should refuse the issue page when its path %s', (_label, path) => {
+    const parsed = connectorSchema.safeParse({
+      ...tracker,
+      issueLink: { path, tip: 'connections.jira.ticketTip' },
+    })
+
+    expect(parsed.success).toBe(false)
+  })
+
+  it('should refuse the issue page when the connector has no issue view', () => {
+    const reviews = {
+      ...tracker,
+      views: [{ ...tracker.views[0], kind: 'mergeRequest' }],
+      issueLink: { path: '/issues/{key}', tip: 'connections.jira.ticketTip' },
+    }
+
+    const parsed = connectorSchema.safeParse(reviews)
+
+    expect(parsed.success).toBe(false)
+    expect(parsed.error?.issues[0]?.message).toBe('an issue link needs an issue view')
+  })
+
   it('should keep connector ids and view ids unique when listing the built-in connectors', () => {
     const connectors = contributionsFor(load(builtInExtensions('0.3.0')), connectorsPoint).flatMap(
       ({ declaration }) => declaration,
