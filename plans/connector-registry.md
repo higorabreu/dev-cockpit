@@ -2,7 +2,7 @@
 
 ## Status
 
-Planned (D109).
+Done (D109).
 
 ## Goal
 
@@ -41,9 +41,9 @@ stored renamed.
   tested without I/O and used as fixtures by the core and UI tests. The core no longer lists them: the
   registry is the one list. `builtInExtensions(appVersion, connectors)` and `connectorCatalog({ ...,
   connectors })` take the registry's entries (structurally `{ extension, connector }`), and the CLI's
-  `dck ext` gets them from its composition (`ext-deps.ts`, which builds its other dependencies too). Adding a connector is then: its adapter, its
-  declaration file in the core, and one entry in the registry; no edit in the daemon, the shell, the UI, the
-  CLI or a core list.
+  `dck ext` gets them from its composition (`ext-deps.ts`, which builds its other dependencies too).
+  Adding a connector is then: its adapter, its declaration file in the core, and one entry in the registry;
+  no edit in the daemon, the shell, the UI, the CLI or a core list.
 - **Rate limits (D57).** `clients(context)` takes `{ http, clock, keepLimits }`. With `keepLimits` (the
   daemon) GitHub's client shares one rate gate per address for the life of that `clients` call, as today;
   without it (the window) each client starts with its own gate, as today, so a new token checked in
@@ -86,7 +86,7 @@ stored renamed.
 | R3 | The stored names are unchanged: the three cache files, `<id>.token` with the profile, `connections.<id>`, and the four address and e-mail codes | `built-in.test.ts` pins them; existing daemon and shell tests |
 | R4 | The daemon builds its views services only from the registry: `github`, `gitlab` and `jira`, each reading its own token key | `daemon/src/connector-views.test.ts` |
 | R5 | The window builds its connection services only from the registry, with each connector's address rules, codes and logs as before | `shell/src/connections/*.test.ts` (existing tests, same intent) and a new `connector-connections.test.ts` |
-| R6 | A fake connector registered only in a registry list appears in the daemon's views, the window's connections and the catalog's ready connectors (one section in Settings, Connections) | Tests in `daemon`, `shell` and `core` with one shared fixture from `@dck/connectors/testing` |
+| R6 | A fake connector registered only in a registry list appears in the daemon's views, the window's connections and the catalog's ready connectors (one section in Settings, Connections) | Tests in `daemon`, `shell` and `core` with one declaration from `@dck/core/testing`, wrapped as an entry by `@dck/connectors/testing` |
 | R7 | With `keepLimits` a GitHub limit reached on an address holds for the next client of that address with no request; without it the next client asks the server | `built-in.test.ts` with a fake HTTP client |
 | R8 | The Git section's ticket link is the same (`https://acme.atlassian.net/browse/ABC-12`, "Abrir ABC-12 no Jira") under the same conditions (an address, a project of the user's tasks, the connector enabled), and comes from the declared `issueLink` | `core/src/connectors/issue-link.test.ts`, `git-section.test.ts`, `connector.test.ts` for the schema |
 | R9 | No source in `daemon`, `shell`, `ui` or `cli` names a built-in connector (its constants, its client factory or its id as a string) | New test in `core/src/conventions.test.ts` |
@@ -115,8 +115,8 @@ stored renamed.
 - [x] CR-T7. Conventions test for R9. (R9, R10)
 - [x] CR-T8. Drop the catalog's `missing` and `implemented` once nothing can make them differ, in a
   commit of its own.
-- [ ] CR-T9. `docs/extensions.md`, `docs/architecture.md`, AGENTS.md layout and D109. (R14)
-- [ ] CR-T10. Gate at each commit; Settings, Connections screenshots in pt-BR before (on the base commit)
+- [x] CR-T9. `docs/extensions.md`, `docs/architecture.md`, AGENTS.md layout and D109. (R14)
+- [x] CR-T10. Gate at each commit; Settings, Connections screenshots in pt-BR before (on the base commit)
   and after; daemon smoke; the bundles carry the registry. (R12, R13)
 
 ## Out of scope
@@ -125,6 +125,13 @@ stored renamed.
 - Connectors from installed extensions and the extension host (D35, phase 3).
 - A third account shape (a token only, OAuth); it becomes a new `kind` when a connector needs it.
 
-## Open questions
+## Results
 
-- None that change visible behavior; the choices above are listed for review.
+- Settings, Connections in pt-BR at 07e22a6 and on this branch, same size: pixel-identical apart from
+  run-to-run antialiasing at the overlay's corner (a second run on the branch matched the base exactly).
+- The Git section's ticket chip from a stored Jira task, base and branch: pixel-identical, "Abrir ACME-12 no
+  Jira", opening `https://acme.atlassian.net/browse/ACME-12`.
+- The built daemon answers `views.snapshot` for the five views (`unconfigured`) and refuses an unknown view
+  and connector with `DCK-IPC-003`, as at the base.
+- `main.cjs`, `daemon.cjs` and the packaged `dck.mjs` carry the registry and require no `@dck/*` package;
+  `pnpm package` builds the `.deb`, and its `dck ext list` lists the same four extensions.
