@@ -206,9 +206,10 @@ error.
 A connector or view id that an extension loaded before already uses refuses the later extension
 (`DCK-EXT-001`, with the id and its owner in the detail), so a view id always names one view.
 
-The app finds the code of a connector by its `id`, in the window and in the daemon. An enabled connector
-with no code in the app is logged and left out, never drawn half-working. What a connector has in the
-product:
+A built-in connector is one entry of the connector registry (`packages/connectors`): its declaration
+and extension, the rules and error codes of its address (and e-mail), its client, which list each view
+shows and its cache file. The window, the daemon and `dck ext` derive everything from that list, so a
+declaration never comes without its code. What a connector has in the product:
 
 | Where | What |
 | --- | --- |

@@ -72,8 +72,10 @@ stored renamed.
   from before connectors) and `jira-views-cache.json`; keyring keys `<id>.token` with the profile prefix;
   settings `connections.<id>`; error codes `DCK-GHB-007`, `DCK-GLB-007`, `DCK-JRA-007`, `DCK-JRA-008`. No
   migration, no new error code.
-- **The catalog keeps `implemented`.** The shell still passes the ids it has code for, so `missing` keeps
-  guarding a declaration without code, although the registry now pairs them by construction.
+- **The catalog loses `implemented` and `missing`.** They guarded a declaration without code; the registry
+  now pairs each declaration with its code, the shell passed the registry's own ids as `implemented`, and
+  the only reader of `missing` was a warning in `shell/src/main.ts`, so neither could differ any more.
+  Removed in a commit of its own (maintainer's ruling).
 
 ## Acceptance criteria
 
@@ -111,7 +113,7 @@ stored renamed.
   `jira-connection.ts`; `main.ts` passes the registry to the connections and the catalog. (R5, R6)
 - [x] CR-T6. CLI: `dck ext` gets the registry's connectors from `ext-deps.ts`. (R11)
 - [x] CR-T7. Conventions test for R9. (R9, R10)
-- [ ] CR-T8. Drop the catalog's `missing` and `implemented` once nothing can make them differ, in a
+- [x] CR-T8. Drop the catalog's `missing` and `implemented` once nothing can make them differ, in a
   commit of its own.
 - [ ] CR-T9. `docs/extensions.md`, `docs/architecture.md`, AGENTS.md layout and D109. (R14)
 - [ ] CR-T10. Gate at each commit; Settings, Connections screenshots in pt-BR before (on the base commit)
@@ -122,7 +124,6 @@ stored renamed.
 - The MCP server, which will read the same registry when it exists.
 - Connectors from installed extensions and the extension host (D35, phase 3).
 - A third account shape (a token only, OAuth); it becomes a new `kind` when a connector needs it.
-- Removing the catalog's `missing` list.
 
 ## Open questions
 

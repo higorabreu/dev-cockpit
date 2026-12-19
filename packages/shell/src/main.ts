@@ -331,17 +331,12 @@ app.whenReady().then(async () => {
     connectors: BUILT_IN_CONNECTORS,
   })
   // Which connectors are enabled follows `extensions.disabled`; it is read again when that list changes
-  const readCatalog = () => {
-    const found = connectorCatalog({
+  const readCatalog = () =>
+    connectorCatalog({
       appVersion: app.getVersion(),
       connectors: BUILT_IN_CONNECTORS,
       disabled: new Set(settingsStore.get().settings.extensions.disabled),
-      implemented: new Set(implementations.keys()),
     })
-    for (const connector of found.missing)
-      logger.warn('connector declared without an implementation, left out', { id: connector.id })
-    return found
-  }
   let catalog = readCatalog()
   const connections = createConnections({
     connectors: () => catalog.ready,

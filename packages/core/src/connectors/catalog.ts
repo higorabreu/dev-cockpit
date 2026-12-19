@@ -9,22 +9,18 @@ import type { DisabledConnector } from '../ports/connections.ts'
 import { type Connector, connectorsPoint } from './connector.ts'
 
 export interface ConnectorCatalog {
-  // Enabled and implemented by this app: these are drawn and connected
+  // Enabled: these are drawn and connected
   readonly ready: readonly Connector[]
-  // Enabled, but this app has no code for them: reported and left out, never half-loaded
-  readonly missing: readonly Connector[]
-  // Implemented, but their extension is disabled
+  // Their extension is disabled
   readonly disabled: readonly DisabledConnector[]
 }
 
 export interface ConnectorCatalogOptions {
   readonly appVersion: string
-  // The connectors of the registry, each declared by its built-in extension
+  // The connectors of the registry, each declared by its built-in extension with its code beside it
   readonly connectors: readonly BuiltInConnector[]
   // The `extensions.disabled` setting
   readonly disabled: ReadonlySet<string>
-  // The connector ids whose implementation ships in the running process
-  readonly implemented: ReadonlySet<string>
 }
 
 // Only built-in extensions may declare a connector, so the other sources are not read here
@@ -36,21 +32,15 @@ export function connectorCatalog(options: ConnectorCatalogOptions): ConnectorCat
     apiVersion: EXTENSION_API_VERSION,
     appVersion: options.appVersion,
   })
-  const declared = contributionsFor(report, connectorsPoint).flatMap(
+  const ready = contributionsFor(report, connectorsPoint).flatMap(
     (contribution) => contribution.declaration,
   )
   const disabled = report.disabled.flatMap((extension) => {
     const parsed = connectorsPoint.schema.safeParse(extension.declarations.get(connectorsPoint.id))
     if (!parsed.success) return []
-    return parsed.data
-      .filter((connector) => options.implemented.has(connector.id))
-      .map(({ id, name }) => ({ extension: extension.manifest.id, id, name }))
+    return parsed.data.map(({ id, name }) => ({ extension: extension.manifest.id, id, name }))
   })
-  return {
-    ready: declared.filter((connector) => options.implemented.has(connector.id)),
-    missing: declared.filter((connector) => !options.implemented.has(connector.id)),
-    disabled,
-  }
+  return { ready, disabled }
 }
 
 // The connector a view belongs to, among the given ones

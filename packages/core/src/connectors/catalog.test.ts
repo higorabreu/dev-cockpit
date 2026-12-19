@@ -9,12 +9,11 @@ import { GITHUB_CONNECTOR } from './github.ts'
 import { GITLAB_CONNECTOR } from './gitlab.ts'
 import { JIRA_CONNECTOR } from './jira.ts'
 
-const catalog = (disabled: string[], implemented: string[] = ['github', 'gitlab', 'jira']) =>
+const catalog = (disabled: string[]) =>
   connectorCatalog({
     appVersion: '0.3.0',
     connectors: BUILT_IN_CONNECTOR_DECLARATIONS,
     disabled: new Set(disabled),
-    implemented: new Set(implemented),
   })
 
 describe('connectorCatalog', () => {
@@ -33,16 +32,11 @@ describe('connectorCatalog', () => {
     const result = catalog(['dck.github', 'dck.gitlab', 'dck.jira'])
 
     expect(result.ready).toEqual([])
-    expect(result.missing).toEqual([])
     expect(result.disabled).toEqual([
       { extension: 'dck.github', id: 'github', name: 'GitHub' },
       { extension: 'dck.gitlab', id: 'gitlab', name: 'GitLab' },
       { extension: 'dck.jira', id: 'jira', name: 'Jira' },
     ])
-  })
-
-  it('should not offer to enable a disabled connector the process has no code for', () => {
-    expect(catalog(['dck.gitlab'], []).disabled).toEqual([])
   })
 
   it('should offer GitLab again when its extension is enabled after being disabled', () => {
@@ -61,13 +55,6 @@ describe('connectorCatalog', () => {
       JIRA_CONNECTOR,
     ])
   })
-
-  it('should report a declared connector and leave it out when the process has no code for it', () => {
-    const result = catalog([], [])
-
-    expect(result.ready).toEqual([])
-    expect(result.missing.map((connector) => connector.id)).toEqual(['github', 'gitlab', 'jira'])
-  })
 })
 
 describe('connectorCatalog with a connector added to the registry', () => {
@@ -78,7 +65,6 @@ describe('connectorCatalog with a connector added to the registry', () => {
       appVersion: '0.3.0',
       connectors: [...BUILT_IN_CONNECTOR_DECLARATIONS, tracker],
       disabled: new Set(),
-      implemented: new Set(['github', 'gitlab', 'jira', 'tracker']),
     })
 
     expect(result.ready.map((connector) => connector.id)).toEqual([
