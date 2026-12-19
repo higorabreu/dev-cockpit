@@ -245,8 +245,8 @@ system's) and its color theme, opacity, the interface and code fonts, the termin
 panel opens at full height, reopening the tabs on start, the review layout, global key, hold menu key or
 button, every interface key, projects folder and how deep to search it, whether files save and merge a
 change on disk by themselves and where a path clicked in the terminal opens, start with the system, the
-threshold to notify a long command, the hint to connect an agent, and the GitHub, GitLab and Jira
-connections; an About page shows the version, the updates and the project's links. Everything applies at
+threshold to notify a long command, whether agents connect by themselves, and the GitHub, GitLab and
+Jira connections; an About page shows the version, the updates and the project's links. Everything applies at
 once. Settings live in a `settings.json` that can also be edited by hand, like VS Code's: the button
 beside the screen's close (or Open the settings file in the hold menu's System list) opens it in a tab of
 its own, at its folder, where only Ctrl+S (⌘S on a Mac) saves it, so a half-typed edit never applies; it
