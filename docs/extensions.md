@@ -128,8 +128,9 @@ second and third connectors, Jira and GitHub, fitted it without a change.
 | `connection.email` | Optional; when present the account e-mail is asked too, with its `placeholder` |
 | `connection.token` | Always asked; `label` and `hint` are keys of the text catalogs; `permissions`, optional, is a list of 1 to 6 keys shown under a "Permissions" disclosure below the hint |
 | `views` | 1 to 8 views. `id` is unique across connectors; `kind` is `mergeRequest` or `issue`; `title`, `description` and `empty` are catalog keys (the tab's name, its tooltip saying what the list holds, and the text of an empty list); `badge`, optional, is what the view counts toward the dot on the Work button: `review` every item, `attention` only the merge requests whose CI failed or whose open discussion changed since the user last saw the tab |
+| `issueLink` | Optional, only with an `issue` view: the web page of an issue. `path` goes after the root of the account address's host, starts with one `/` and has `{key}` once, for at most 100 characters; `tip` is the catalog key of the text that offers to open it, with `{key}`. The Git section links a branch named after an issue of the user's tasks to that page |
 
-Jira declares the e-mail too, and a view of the other kind:
+Jira declares the e-mail too, a view of the other kind and the page of an issue:
 
 ```json
 {
@@ -148,7 +149,8 @@ Jira declares the e-mail too, and a view of the other kind:
       "description": "views.tasks.description",
       "empty": "views.empty.tasks"
     }
-  ]
+  ],
+  "issueLink": { "path": "/browse/{key}", "tip": "connections.jira.ticketTip" }
 }
 ```
 
@@ -204,9 +206,10 @@ error.
 A connector or view id that an extension loaded before already uses refuses the later extension
 (`DCK-EXT-001`, with the id and its owner in the detail), so a view id always names one view.
 
-The app finds the code of a connector by its `id`, in the window and in the daemon. An enabled connector
-with no code in the app is logged and left out, never drawn half-working. What a connector has in the
-product:
+A built-in connector is one entry of the connector registry (`packages/connectors`, D109): its declaration
+and extension, the rules and error codes of its address (and e-mail), its client, which list each view
+shows and its cache file. The window, the daemon and `dck ext` derive everything from that list, so a
+declaration never comes without its code. What a connector has in the product:
 
 | Where | What |
 | --- | --- |

@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { createExtensionFolders, createFileExtensionFinder } from '@dck/adapter-extension-files'
 import { createFetchHttpClient, createTarballDownload } from '@dck/adapter-node-fetch'
 import { createGitSnapshot, type GitRun } from '@dck/adapter-node-git'
+import { BUILT_IN_CONNECTORS } from '@dck/connectors'
 import {
   EXTENSION_API_VERSION,
   type Logger,
@@ -41,6 +42,7 @@ export function createExtDeps(options: ExtDepsOptions): ExtDeps {
   const installedDir = join(configDir, 'extensions')
   return {
     appVersion,
+    connectors: BUILT_IN_CONNECTORS,
     interactive: options.interactive,
     ask: options.ask,
     folders: createExtensionFolders({ installedDir, cwd: options.cwd, logger }),

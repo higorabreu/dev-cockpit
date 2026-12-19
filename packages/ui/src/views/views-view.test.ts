@@ -502,6 +502,16 @@ describe('views view issue projects', () => {
 
     expect(view.issueProjects('gitlab').size).toBe(0)
   })
+
+  it('should list the enabled connectors in their order when the views have loaded', async () => {
+    const { view } = setup({ connectors: [GITLAB_CONNECTOR, JIRA_CONNECTOR], snapshots: jiraTasks })
+    const before = view.connectors()
+
+    await view.warm()
+
+    expect(before).toEqual([])
+    expect(view.connectors()).toEqual([GITLAB_CONNECTOR, JIRA_CONNECTOR])
+  })
 })
 
 const tasks = [

@@ -9,6 +9,7 @@ import {
   type Locale,
   loadExtensions,
 } from '@dck/core'
+import { BUILT_IN_CONNECTOR_DECLARATIONS } from '@dck/core/testing'
 import { describe, expect, it } from 'vitest'
 import { EXIT, runCli } from '../cli.ts'
 import { formatExtensionList, runExtCommand, type SaveDisabled } from './commands.ts'
@@ -67,6 +68,7 @@ function setup(
       return options.save ?? { kind: 'saved' as const }
     },
     appVersion: APP_VERSION,
+    connectors: BUILT_IN_CONNECTOR_DECLARATIONS,
     folders: {
       read: () => Promise.reject(new Error('invariant: these tests install nothing')),
       install: () => Promise.reject(new Error('invariant: these tests install nothing')),

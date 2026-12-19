@@ -214,7 +214,7 @@ export async function runInstall(args: readonly string[], io: Io, deps: ExtDeps)
   const plan = planInstall({
     files: files.value,
     source: fetched.value.record,
-    candidates: [...builtInExtensions(deps.appVersion), ...found],
+    candidates: [...builtInExtensions(deps.appVersion, deps.connectors), ...found],
     points: CONTRIBUTION_POINTS,
     disabled,
     appVersion: deps.appVersion,

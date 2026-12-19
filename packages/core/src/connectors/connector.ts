@@ -35,25 +35,42 @@ export type BadgeRole = (typeof BADGE_ROLES)[number]
 export const CI_TERMS = ['pipeline', 'checks'] as const
 export type CiTerm = (typeof CI_TERMS)[number]
 
-export const connectorSchema = z.strictObject({
-  id: z.string().regex(CONNECTOR_ID_PATTERN, 'must be a short lowercase id'),
-  // A product name, the same in every language
-  name: z.string().min(1).max(60),
-  // `pipeline` when absent
-  ciTerm: z.enum(CI_TERMS).optional(),
-  // What the user fills in to connect; an absent field is not asked for
-  connection: z.strictObject({
-    address: field,
-    email: field.optional(),
-    // `permissions` lists what the token needs, shown on demand under the hint
-    token: z.strictObject({
-      label: messageKey,
-      hint: messageKey,
-      permissions: z.array(messageKey).min(1).max(6).optional(),
+// One `/` first, so the link never leaves the account's host; `{key}` once and no space
+const ISSUE_LINK_PATH = /^\/(?!\/)[^{}\s]*\{key\}[^{}\s]*$/
+
+export const connectorSchema = z
+  .strictObject({
+    id: z.string().regex(CONNECTOR_ID_PATTERN, 'must be a short lowercase id'),
+    // A product name, the same in every language
+    name: z.string().min(1).max(60),
+    // `pipeline` when absent
+    ciTerm: z.enum(CI_TERMS).optional(),
+    // What the user fills in to connect; an absent field is not asked for
+    connection: z.strictObject({
+      address: field,
+      email: field.optional(),
+      // `permissions` lists what the token needs, shown on demand under the hint
+      token: z.strictObject({
+        label: messageKey,
+        hint: messageKey,
+        permissions: z.array(messageKey).min(1).max(6).optional(),
+      }),
     }),
-  }),
-  views: z.array(connectorViewSchema).min(1).max(8),
-})
+    views: z.array(connectorViewSchema).min(1).max(8),
+    // The web page of an issue: a path from the root of the account address's host, `{key}` for the key,
+    // and the text that offers to open it, with `{key}` too
+    issueLink: z
+      .strictObject({
+        path: z.string().max(100).regex(ISSUE_LINK_PATH, 'must be /path/{key}'),
+        tip: messageKey,
+      })
+      .optional(),
+  })
+  .refine(
+    (connector) =>
+      connector.issueLink === undefined || connector.views.some((view) => view.kind === 'issue'),
+    { message: 'an issue link needs an issue view', path: ['issueLink'] },
+  )
 
 export type Connector = z.output<typeof connectorSchema>
 export type ConnectorView = z.output<typeof connectorViewSchema>

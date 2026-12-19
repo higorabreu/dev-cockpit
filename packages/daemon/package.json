@@ -12,14 +12,12 @@
     "start": "node src/main.ts"
   },
   "dependencies": {
-    "@dck/adapter-github": "workspace:^",
-    "@dck/adapter-gitlab": "workspace:^",
-    "@dck/adapter-jira": "workspace:^",
     "@dck/adapter-macos-keychain": "workspace:^",
     "@dck/adapter-node-fetch": "workspace:^",
     "@dck/adapter-node-fs": "workspace:^",
     "@dck/adapter-node-net": "workspace:^",
     "@dck/adapter-secret-tool": "workspace:^",
+    "@dck/connectors": "workspace:^",
     "@dck/core": "workspace:^",
     "zod": "^4.6.7"
   },

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import { BUILT_IN_CONNECTOR_DECLARATIONS } from '../../testing/connectors.ts'
 import { builtInExtensions, CONTRIBUTION_POINTS } from '../built-in.ts'
 import { defineContributionPoint } from '../contribution-points.ts'
 import type { ExtensionCandidate } from '../load.ts'
@@ -44,7 +45,7 @@ function plan(content: unknown, overrides: Partial<InstallOptions> = {}) {
   return planInstall({
     files: packageOf(content),
     source: { kind: 'folder', path: '/home/ana/src/nord' },
-    candidates: builtInExtensions(APP_VERSION),
+    candidates: builtInExtensions(APP_VERSION, BUILT_IN_CONNECTOR_DECLARATIONS),
     points: [...CONTRIBUTION_POINTS, snippets],
     disabled: new Set(),
     appVersion: APP_VERSION,
@@ -94,7 +95,7 @@ describe('planInstall', () => {
     'should name the change and the copy it replaces when %s is installed',
     (_label, current, kind) => {
       const candidates = [
-        ...builtInExtensions(APP_VERSION),
+        ...builtInExtensions(APP_VERSION, BUILT_IN_CONNECTOR_DECLARATIONS),
         installed('acme.nord', manifest({ version: current })),
       ]
 
@@ -106,7 +107,10 @@ describe('planInstall', () => {
   )
 
   it('should replace the copy where it is when it was copied by hand under another folder name', () => {
-    const candidates = [...builtInExtensions(APP_VERSION), installed('nord-copy', manifest())]
+    const candidates = [
+      ...builtInExtensions(APP_VERSION, BUILT_IN_CONNECTOR_DECLARATIONS),
+      installed('nord-copy', manifest()),
+    ]
 
     const result = plan(manifest({ version: '1.3.0' }), { candidates })
 
@@ -116,7 +120,7 @@ describe('planInstall', () => {
 
   it('should replace a broken copy when it sits in the folder the install writes to', () => {
     const candidates = [
-      ...builtInExtensions(APP_VERSION),
+      ...builtInExtensions(APP_VERSION, BUILT_IN_CONNECTOR_DECLARATIONS),
       installed('acme.nord', { id: 'acme.nord' }),
     ]
 
@@ -161,7 +165,7 @@ describe('planInstall', () => {
 
   it('should refuse the package when an id it declares is taken by an extension loaded before', () => {
     const candidates = [
-      ...builtInExtensions(APP_VERSION),
+      ...builtInExtensions(APP_VERSION, BUILT_IN_CONNECTOR_DECLARATIONS),
       installed(
         'acme.base',
         manifest({ id: 'acme.base', contributes: { snippets: [{ id: 'a' }] } }),

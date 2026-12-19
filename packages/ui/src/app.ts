@@ -22,8 +22,6 @@ import {
   helmetColors,
   holdsMiddleButton,
   isHelmetColor,
-  JIRA_CONNECTOR,
-  jiraTicketLink,
   localeFor,
   type MenuCategory,
   nextHelmet,
@@ -56,6 +54,7 @@ import {
   type TabResume,
   type TabsState,
   tabsToSave,
+  ticketLink,
   wantsNotification,
   wornHelmets,
 } from '@dck/core'
@@ -350,7 +349,7 @@ export async function startApp(
     openSettings: () => settingsView.open('connections'),
     onWaiting: showWorkWaiting,
     seen: createSeenMarks(localStorage),
-    // The ticket link in the Git section follows the Jira tasks as they arrive
+    // The ticket link in the Git section follows the tasks as they arrive
     onItems: () => panel.render(),
     keymap,
   })
@@ -829,11 +828,10 @@ export async function startApp(
           snapshot: () => activeSnapshot,
           requestRender: () => panel.render(),
           ticket: (branch) =>
-            jiraTicketLink(
-              branch,
-              storedAccount(settings.current(), JIRA_CONNECTOR.id)?.url,
-              viewsView.issueProjects(JIRA_CONNECTOR.id),
-            ),
+            ticketLink(viewsView.connectors(), branch, {
+              site: (id) => storedAccount(settings.current(), id)?.url,
+              projects: (id) => viewsView.issueProjects(id),
+            }),
           openTicket: (url) => api.external.open(url),
           openModule(path) {
             if (state.activeId) reviews.showModule(showPanes(state.activeId), path)

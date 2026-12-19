@@ -1,5 +1,6 @@
 import { createNodeStateFiles } from '@dck/adapter-node-fs'
 import { defaultEndpoint, defaultStateDir } from '@dck/adapter-node-net'
+import { BUILT_IN_CONNECTORS } from '@dck/connectors'
 import { checkProfile, createJsonLogger } from '@dck/core'
 import { createConnectorViews } from './connector-views.ts'
 import { startDaemon } from './daemon.ts'
@@ -21,6 +22,7 @@ async function main() {
     logger,
     secrets: systemSecretStore(),
     profile: profile.profile,
+    connectors: BUILT_IN_CONNECTORS,
   })
 
   let stopDaemon = async () => process.exit(0)
