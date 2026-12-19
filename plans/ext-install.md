@@ -1,6 +1,6 @@
 # Installing extensions
 
-**Status:** Approved on 2026-12-19, in progress (D111).
+**Status:** Approved on 2026-12-19, done (D111). The deviations from the approved text are at the end.
 
 ## Goal
 
@@ -16,7 +16,7 @@ nothing yet or is refused. The `themes` point, added in parallel, is the first o
 extension can use; this plan does not depend on it and tests with an empty `contributes` and with refused
 points.
 
-## Decisions (proposed, for the orchestrator)
+## Decisions (approved, with the rulings in "Open questions")
 
 - **Scope of the first PR.** `install` from the three sources and `remove`. `dck ext dev <folder>` and
   `dck ext update` come in a later PR (see "Out of scope").
@@ -79,11 +79,11 @@ points.
   honouring only `path` and `size`; GNU long names, global pax records, links, devices and any other type
   are refused; header checksums checked; a truncated or malformed archive is `DCK-EXT-006`. Both git and npm feed it, so one tested reader guards both.
 - **Where it goes.** `<config dir>/extensions/<id>/`. The files are written into a hidden staging folder
-  beside it (`.install-<random>`), then: the current copy, if any, is renamed to `.remove-<random>`, the
-  staging folder is renamed to `<id>`, and the old copy is deleted. A failure before the second rename
+  beside it (`.staging/install-<pid>-<random>`), then: the current copy, if any, is renamed to
+  `.staging/remove-<pid>-<random>`, the staging folder is renamed to `<id>`, and the old copy is deleted. A failure before the second rename
   puts the old copy back, so the folder always holds either the old or the new extension. The finder skips
   hidden folders (a name starting with `.`), so a staging folder is never listed; leftovers from a killed
-  process are deleted by the next install or remove. If the installed copy of that id lives in a folder
+  process (its pid no longer alive) are deleted and logged by the next install or remove. If the installed copy of that id lives in a folder
   with another name (copied by hand), that folder is the one replaced.
 - **Provenance.** The install writes `.dck-source.json` inside the extension folder (part of the same
   rename): the source kind, what the user typed (folder path, git url and ref, npm name), the resolved
@@ -95,8 +95,8 @@ points.
 - **Confirmation.** After the summary, `Install? [y/N]` (Portuguese `[s/N]`, `y`, `yes`, `s` and `sim`
   accepted, anything else declines). `--yes` (or `-y`) skips the question for scripts. Without a terminal
   on stdin and without `--yes`, nothing is written and the command exits with 64 and says to add `--yes`.
-- **Remove.** `dck ext remove <id>` deletes an installed extension's folder (renamed to `.remove-*`, then
-  deleted, so a half deletion is never listed). It also accepts the folder name of an installed extension
+- **Remove.** `dck ext remove <id>` deletes an installed extension's folder (renamed to `.staging/remove-*`,
+  then deleted, so a half deletion is never listed). It also accepts the folder name of an installed extension
   the loader refused, so a broken one can be removed. A built-in id says it ships with the app and points
   to `dck ext disable` (64); an unknown id is 64 like `enable`. No question asked, like `npm uninstall`.
   `extensions.disabled` is left as it is (an id there can still be enabled after a removal, as today).
@@ -117,23 +117,23 @@ points.
 $ dck ext install @acme/dck-nord
 acme.nord 1.2.0  Nord
   Nord color themes for the cockpit
-  From   npm @acme/dck-nord@1.2.0 (registry.npmjs.org)
-  Adds   themes (2)
-  Into   /home/ana/.config/dev-cockpit/extensions/acme.nord
+  From  npm @acme/dck-nord@1.2.0 (registry.npmjs.org)
+  Adds  themes (2)
+  Into  /home/ana/.config/dev-cockpit/extensions/acme.nord
 Install acme.nord 1.2.0? [y/N] y
 acme.nord 1.2.0 installed
 
 $ dck ext install ./nord --yes
 acme.nord 1.3.0  Nord
-  From   folder /home/ana/src/nord
-  Adds   themes (2)
-  Into   /home/ana/.config/dev-cockpit/extensions/acme.nord
+  From  folder /home/ana/src/nord
+  Adds  themes (2)
+  Into  /home/ana/.config/dev-cockpit/extensions/acme.nord
   Upgrade from 1.2.0
 acme.nord 1.3.0 installed
 
 $ dck ext install https://git.example.com/acme/nord.git#v1.3.0
 ...
-  From   git https://git.example.com/acme/nord.git (v1.3.0, 4f2c9e1)
+  From  git https://git.example.com/acme/nord.git v1.3.0 at 4f2c9e1a0b3d
 
 $ dck ext remove acme.nord
 acme.nord removed
@@ -142,7 +142,7 @@ acme.nord removed
 "Adds" lists each contribution point with the number of entries when the declaration is a list; an
 extension with nothing declared says "Adds nothing yet". Third-party text (name, description) goes through
 the same `printable` filter as `dck ext list`. The usage becomes
-`Usage: dck ext list | install <folder|git url|npm package> [--yes] | remove <id> | enable <id> | disable <id>`
+`Usage: dck ext list | install <folder|git address|npm package> [--yes] | remove <id> | enable <id> | disable <id>`
 and the `ext` line of `dck --help` names install and remove.
 
 ## Error codes
@@ -212,7 +212,7 @@ One commit each, in this order, the gate green after every one (the orchestrator
   `node-fetch`, codes `DCK-EXT-005` and `007`. (I5 to I7)
 - [x] XI-T4. git: the source shape and `GitSnapshot` in `node-git`. (I8, I9)
 - [x] XI-T5. `dck ext remove`. (I13)
-- [ ] XI-T6. Docs and D111. (I16)
+- [x] XI-T6. Docs and D111. (I16)
 
 ## Out of scope
 
@@ -226,9 +226,15 @@ One commit each, in this order, the gate green after every one (the orchestrator
 - A private registry that needs a token (it would go to the system secret store, never the settings),
   `.npmrc`, npm version ranges, a commit hash as a git ref, a subfolder of a git repository, and
   `https://` tarball addresses as a source.
+- A proxy for the npm source: Node's `fetch` ignores `HTTPS_PROXY` (checked with a bogus proxy: the request
+  went out directly; only `NODE_USE_ENV_PROXY=1` makes Node use it). git keeps its own proxy settings.
 - Any change to a running window (see "A running window").
 
 ## Open questions
+
+All answered by the orchestrator on 2026-12-19: Q1 one PR in six commits; Q2 later; Q3 `https` and `ssh` only,
+explicitly, with fsmonitor off and the clone in a fresh temporary folder; Q4 yes, named in the docs and
+ignored by the loader; Q5, Q6, Q7 and Q9 as proposed; Q8 deferred, noted in `plans/extensions.md`.
 
 | Id | Question | Proposal |
 | --- | --- | --- |
@@ -241,3 +247,15 @@ One commit each, in this order, the gate green after every one (the orchestrator
 | Q7 | `remove` without a question? | Yes, like `npm uninstall` and `code --uninstall-extension`; it only touches the app's own folder |
 | Q8 | Official `@devcockpit` packages cannot use the reserved `dck` owner. Reserve an owner (for example `devcockpit`) for packages from that scope? | Not in this PR; decide when the first official extension is published |
 | Q9 | Which yes words in Portuguese? | `s` and `sim`, with `y` and `yes` also accepted in both languages |
+
+## Deviations from the approved plan
+
+- The staging folders live in one hidden `extensions/.staging/` folder (`install-<pid>-<random>`,
+  `remove-<pid>-<random>`) instead of `.install-*` and `.remove-*` beside the extensions. A non-recursive
+  watch on `extensions/` then sees only the creation of `.staging` once and the rename of `<id>`, and the
+  pid in the name lets a later run delete only what a dead process left.
+- The port fakes are inline in the tests (each rejects with `invariant:` when a test should not reach it),
+  not in `core/src/testing/fakes.ts`; `core/src/testing/tar.ts` (`tarOf`) is the one shared helper.
+- git archives `HEAD^{tree}`, not `HEAD`: a commit's archive starts with a pax global header, which the
+  hardened tar reader refuses; a tree's has none. Time limit 120 s instead of 60 s, for slow ssh remotes.
+- A link and a special file are named apart in the `DCK-EXT-006` detail, found by the smoke test.
