@@ -1,6 +1,6 @@
 # Roadmap
 
-Five milestones, no dates. Only the current milestone has a detailed plan (in `plans/`); the following
+Six milestones, no dates. Only the current milestone has a detailed plan (in `plans/`); the following
 ones stay here as intent until their turn comes.
 
 | Milestone | Delivers | Proof | State |
@@ -10,6 +10,7 @@ ones stay here as intent until their turn comes.
 | 2. Flow | Real GitLab and Jira, day-to-day views, a user settings screen | The Mine and Review views replace opening Jira and GitLab | In progress: GitLab and Jira Cloud (0.4.0, D41) and GitHub (0.9.0, D57) connected as built-in connectors, with a dot on the Work button while something waits (D73); the settings screen and a `settings.json` like VS Code's (D65), every interface key the user's to change (D69) |
 | E. Extensions | A small foundation (manifest, contribution points, sources), then connectors and interface contributions in an extension host, then a shared index | Each phase has its own criteria in the plan | Foundation done; the harness and packs were dropped (D36); installing from a folder, a git URL or npm is planned (D77); the next phase waits for a real use: [plans/extensions.md](../plans/extensions.md) (D35) |
 | 3. Polish | A diff reader with comments, task refinement | Each item with its own criterion | In progress: the read-only review beside or below the terminal (Ctrl+Shift+D, D47, D48) is phases 1 and 1b of [plans/review.md](../plans/review.md), phase 1c keeps it up with the agent (D55) and phase 2 sends comments on its lines back to the agent (D56); it reads inside submodules and lists every changed file ([plans/submodule-review.md](../plans/submodule-review.md), D70). Task refinement is not started |
+| 4. Agent tools | An MCP server, a client of the daemon like the window and the CLI, so the agent asks dck for the next task, the state of the pull request and its checks, review comments and the project's context | The agent gets them without the developer pasting anything | Planned (D2); the scope comes in its own plan |
 
 ## Recent releases
 

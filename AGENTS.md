@@ -33,7 +33,7 @@ under 100 ms; idle memory (shell plus daemon) under 350 MB; cold start under 2 s
 
 Node 24, pnpm workspaces, strict TypeScript, Electron, xterm.js (DOM renderer) with node-pty, zod at the
 edges, Biome, Vitest. The UI is plain TypeScript on the DOM with Vite and plain CSS over generated design
-tokens (no framework). Planned and not in the code yet: Radix UI, Tailwind, a local database, an MCP server.
+tokens (no framework). Planned and not in the code yet: an MCP server (roadmap).
 
 ```
 packages/core       pure domain, no I/O: ports, ipc, settings, tabs, views, i18n
@@ -47,7 +47,7 @@ packages/adapters   one package per technology: node-pty, node-git, gitlab, secr
 docs/               architecture, decisions, roadmap        plans/   active plans (plans/local is git-ignored)
 ```
 
-- `core` imports nothing from outside (no packages, no `node:`). Everything that touches the system is a
+- `core` imports no package but zod (validation at the edges) and no `node:` module. Everything that touches the system is a
   port in `core/src/ports` implemented by an adapter in `packages/adapters/<name>`; an adapter never
   imports another adapter. Window, CLI and later MCP are clients of the daemon.
 - No Unix assumption: paths through a library, never a fixed `~/.config`; IPC behind an interface.

@@ -41,20 +41,24 @@ packages/
   cli/        the dck command (toggle, ping, daemon, agent signal, ext)
   shell/      Electron: window, global shortcut, PTY host, updates
   install/    the npm installer, `npx @devcockpit/install` (D76)
-  adapters/   node-pty, node-git, node-fs, node-net, node-fetch, github, gitlab, jira, docker-cli, jsonc,
-              extension-files, gnome-shortcuts, secret-tool, linux-proc, macos-keychain, macos-proc
+  adapters/   node-pty, node-git, node-fs, node-walk, node-net, node-fetch, github, gitlab, jira, docker-cli,
+              jsonc, extension-files, gnome-shortcuts, secret-tool, linux-proc, macos-keychain, macos-proc
 ```
 
 ## How the pieces fit
 
-- **`core` is pure.** It imports nothing from outside. Everything that touches the system (PTY, global
+- **`core` is pure.** It imports no package but zod, which validates at the edges, and no Node module.
+  Everything that touches the system (PTY, global
   shortcut, notifications, secret store, window, git, files, clock, HTTP) is a *port* in
   `core/src/ports`, and each implementation is an *adapter* in `packages/adapters/<name>`. Logic lives
   in the core and is tested with fakes; an adapter only translates the port to a technology's API.
   Adapters never import each other.
 - **The daemon is separate from the interface.** The window, the CLI and (later) the MCP server are
   clients of the daemon over JSON-RPC 2.0 (a Unix socket, a named pipe on Windows), so the app can be
-  closed while the daemon keeps working. The daemon is versioned and the shell replaces an outdated one.
+  closed while the daemon keeps working. It holds what must outlive the window: the connector views and
+  their cache, the agents' signals and subagent reports relayed to the window, and the toggle. The rest
+  (PTY, git, files, Docker, projects, themes) runs in the shell (D2). The daemon is versioned and the
+  shell replaces an outdated one.
 - **The shell hosts the window.** `shell` is the Electron main process: the anchored window, the global
   shortcut, the PTY host, settings storage, the opt-in updater (D71) and the bridge to the UI. It composes adapters at startup
   (`shell/src/main.ts`) and passes them to the code that needs them.
@@ -72,7 +76,15 @@ packages/
   interface. The global shortcut has a plan B: `dck toggle`, which the user can bind to any system
   shortcut. macOS runs through its own adapters (Keychain, process inspection, launchd, the panel window)
   and is still being tested ([plans/macos.md](../plans/macos.md)); Windows arrives the same way.
-- **Modules are a code boundary at first.** An external plugin contract only after two real connectors.
+- **Extensions.** A manifest, contribution points and four sources with precedence exist, and `dck ext`
+  lists, enables and disables them ([extensions.md](extensions.md)). Today only the built-in extensions
+  contribute, with the connectors; installing and running third-party code is the next phase
+  ([plans/extensions.md](../plans/extensions.md)).
+- **The boundaries are tested.** `core/src/conventions.test.ts` checks that the core imports no package
+  but zod, that adapters do not import each other, that the UI imports only the core and the design
+  system from the workspace, and that only adapters, platform folders and entry points touch the file
+  system, processes or the operating system's name. The state files the shell still writes with `node:fs`
+  are listed there and leave the list as they move behind a port.
 
 ## Source layout
 
@@ -80,10 +92,12 @@ Source folders in `ui` and `shell` are grouped by feature or area, with tests be
 
 ```
 ui/src/        main.ts, app.ts, then terminal/ tabs/ panes/ review/ hold-menu/ panel/ projects/
-               views/ agents/ settings/ updates/ quit/ window/ kit/ platform/ styles/ types/
-               files/ (a file over its tab) editor/ (CodeMirror, loaded on the first file)
+               views/ settings/ updates/ quit/ window/ kit/ platform/ styles/ types/ themes/
+               mascot/ subagents/ file-search/ files/ (a file over its tab) viewers/ (Markdown,
+               images) editor/ (CodeMirror, loaded on the first file)
 shell/src/     main.ts, preload.ts, then electron/ daemon/ tabs/ projects/ settings/ inspectors/
-               connections/ updates/ quit/ platform/linux/ platform/darwin/
+               connections/ updates/ quit/ themes/ agents/ agent-history/ files/ file-search/
+               platform/linux/ platform/darwin/
 ```
 
 A folder holds at most 12 source files and file names are lowercase kebab case; a test enforces both.
