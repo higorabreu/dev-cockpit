@@ -257,7 +257,7 @@ export const en: Record<MessageKey, string> = {
   'cli.ext.install.label.from': 'From',
   'cli.ext.install.label.adds': 'Adds',
   'cli.ext.install.label.into': 'Into',
-  'cli.ext.install.addsNothing': 'nothing yet',
+  'cli.ext.install.addsNothing': 'nothing',
   'cli.ext.install.from.folder': 'folder {path}',
   'cli.ext.install.from.npm': 'npm {name}@{version} ({registry})',
   'cli.ext.install.from.git': 'git {url} at {commit}',

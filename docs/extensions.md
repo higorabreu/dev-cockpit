@@ -356,7 +356,7 @@ $ dck ext install ./nord
 acme.nord 1.3.0  Nord
   Nord colors
   From  folder /home/ana/src/nord
-  Adds  nothing yet
+  Adds  nothing
   Into  /home/ana/.config/dev-cockpit/extensions/acme.nord
   Upgrade from 1.2.0
 Replace acme.nord 1.2.0 with 1.3.0? [y/N] y

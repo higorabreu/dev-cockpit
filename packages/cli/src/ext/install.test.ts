@@ -103,7 +103,7 @@ describe('dck ext install from a folder', () => {
         'acme.nord 1.2.0  Nord',
         '  Nord colors',
         `  From  folder ${join(root, 'src', 'nord')}`,
-        '  Adds  nothing yet',
+        '  Adds  nothing',
         `  Into  ${target()}`,
         'acme.nord 1.2.0 installed',
         '',
@@ -237,9 +237,9 @@ describe('dck ext install from a folder', () => {
     const result = await run(['install', './nord', '--yes'], { locale: 'pt-BR' })
 
     expect(result.out.split('\n').slice(2, 5)).toEqual([
-      `  Origem    pasta ${join(root, 'src', 'nord')}`,
-      '  Adiciona  nada ainda',
-      `  Destino   ${target()}`,
+      `  Origem         pasta ${join(root, 'src', 'nord')}`,
+      '  Contribuições  nenhuma',
+      `  Destino        ${target()}`,
     ])
   })
 
@@ -498,7 +498,7 @@ describe('dck ext install from git', () => {
 
     expect(result.code).toBe(EXIT.ok)
     expect(result.out).toContain(
-      '  Origem    git git@gitlab.example.com:acme/dck-nord.git no commit 0123456789ab\n',
+      '  Origem         git git@gitlab.example.com:acme/dck-nord.git no commit 0123456789ab\n',
     )
     expect(repo.calls[0]).not.toContain('--branch')
     expect(JSON.parse(await readFile(join(target(), '.dck-source.json'), 'utf8'))).toEqual({

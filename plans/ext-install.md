@@ -140,7 +140,7 @@ acme.nord removed
 ```
 
 "Adds" lists each contribution point with the number of entries when the declaration is a list; an
-extension with nothing declared says "Adds nothing yet". Third-party text (name, description) goes through
+extension with nothing declared says "Adds nothing". Third-party text (name, description) goes through
 the same `printable` filter as `dck ext list`. The usage becomes
 `Usage: dck ext list | install <folder|git address|npm package> [--yes] | remove <id> | enable <id> | disable <id>`
 and the `ext` line of `dck --help` names install and remove.
