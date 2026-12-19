@@ -2,7 +2,9 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { scanProjects } from './project-scan.ts'
+import { createNodeProjectScanner } from './project-scan.ts'
+
+const scanProjects = (folder: string, depth = 2) => createNodeProjectScanner().scan(folder, depth)
 
 let root = ''
 
@@ -14,7 +16,7 @@ afterEach(() => rm(root, { recursive: true, force: true }))
 
 const repo = (...parts: string[]) => mkdir(join(root, ...parts, '.git'), { recursive: true })
 
-describe('createProjectScanner', () => {
+describe('createNodeProjectScanner', () => {
   it('should list a repository at the first level when scanning the root', async () => {
     await repo('alpha')
 

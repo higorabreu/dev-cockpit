@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createJsoncSettingsText } from '@dck/adapter-jsonc'
+import { createNodeStateFiles } from '@dck/adapter-node-fs'
 import { defaultSettings, type SettingsFileState, silentLogger } from '@dck/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createSettingsStore } from './settings-store.ts'
@@ -24,6 +25,7 @@ const make = (
 ) =>
   createSettingsStore({
     file,
+    files: createNodeStateFiles(),
     logger: silentLogger,
     env,
     text: createJsoncSettingsText(),

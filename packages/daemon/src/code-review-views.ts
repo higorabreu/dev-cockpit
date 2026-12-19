@@ -10,6 +10,7 @@ import {
   type MergeRequestView,
   ok,
   type SecretStore,
+  type StateFiles,
   type ViewSource,
   type ViewsService,
 } from '@dck/core'
@@ -34,6 +35,7 @@ export function mergeRequestViews(
 
 export interface CodeReviewViewsOptions {
   readonly stateDir: string
+  readonly files: StateFiles
   readonly logger: Logger
   readonly secrets: SecretStore
   // Same profile as the shell, so both read the same keyring key
@@ -61,7 +63,7 @@ export function createCodeReviewViews(options: CodeReviewViewsOptions): ViewsSer
         ? mergeRequestViews(options.createSource(account.url, token.value), options.lists)
         : undefined
     },
-    cache: createFileViewCache(join(stateDir, options.cacheFile), logger),
+    cache: createFileViewCache(join(stateDir, options.cacheFile), logger, options.files),
     clock: { now: Date.now },
     logger,
   })

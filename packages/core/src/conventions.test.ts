@@ -27,18 +27,6 @@ const offenders = (
   skip: (path: string) => boolean = () => false,
 ) => files.filter((file) => !skip(file.path) && pattern.test(file.text)).map((file) => file.path)
 
-// The state files still read and written with node:fs in place; each moves behind a port and leaves here
-const DIRECT_FILE_ACCESS = [
-  'cli/src/full-cli.ts',
-  'daemon/src/file-view-cache.ts',
-  'shell/src/projects/path-list-file.ts',
-  'shell/src/projects/project-scan.ts',
-  'shell/src/settings/settings-store.ts',
-  'shell/src/tabs/saved-tabs-file.ts',
-  'shell/src/themes/theme-store.ts',
-  'shell/src/updates/dismissed-file.ts',
-]
-
 // Each test here is the checkable version of an AGENTS.md rule that was already broken or could be
 describe('project conventions', () => {
   it('should return ErrorBody as the failure of every Result when listing the sources', () => {
@@ -96,16 +84,12 @@ describe('project conventions', () => {
       path.endsWith('/src/main.ts') ||
       path.startsWith('install/') ||
       path.startsWith('core/src/testing/') ||
-      path === 'design/src/build.ts' ||
-      DIRECT_FILE_ACCESS.includes(path)
+      path === 'design/src/build.ts'
     const system = /from\s+['"]node:(fs|fs\/promises|child_process|os)['"]/
 
     const found = offenders(sources, system, allowed)
-    const fixed = DIRECT_FILE_ACCESS.filter((path) => !offenders(sources, system).includes(path))
 
     expect(found).toEqual([])
-    // A file that moved behind a port leaves the list, so the list only shrinks
-    expect(fixed).toEqual([])
   })
 
   // D46: the daemon's secret store picks the system's store, shared with the window

@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createJsoncSettingsText } from '@dck/adapter-jsonc'
+import { createNodeStateFiles } from '@dck/adapter-node-fs'
 import { silentLogger, type ThemeFile, type UserThemes } from '@dck/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createThemeStore } from './theme-store.ts'
@@ -17,7 +18,12 @@ beforeEach(async () => {
 afterEach(() => rm(directory, { recursive: true, force: true }))
 
 const make = () =>
-  createThemeStore({ folder, text: createJsoncSettingsText(), logger: silentLogger })
+  createThemeStore({
+    folder,
+    text: createJsoncSettingsText(),
+    files: createNodeStateFiles(),
+    logger: silentLogger,
+  })
 
 const dusk: ThemeFile = {
   name: 'Dusk',

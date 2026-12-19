@@ -1,5 +1,3 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
 import {
   changedKeys,
   defaultSettings,
@@ -15,6 +13,7 @@ import {
   type SettingsText,
   type SettingsUpdate,
   type SettingsView,
+  type StateFiles,
   sameFileState,
   settingsEdits,
   settingsFileOk,
@@ -24,6 +23,7 @@ import { applyEnvOverrides } from './env-overrides.ts'
 
 export interface SettingsStoreOptions {
   readonly file: string
+  readonly files: StateFiles
   readonly logger: Logger
   readonly env: Readonly<Record<string, string | undefined>>
   readonly text: SettingsText
@@ -68,7 +68,7 @@ function pick(source: Settings, keys: readonly string[]): SettingsPatch {
 const pretty = (settings: Settings) => `${JSON.stringify(settings, null, 2)}\n`
 
 export function createSettingsStore(options: SettingsStoreOptions) {
-  const { file, logger, env, text } = options
+  const { file, files, logger, env, text } = options
   const listeners = new Set<Listener>()
   const fileListeners = new Set<FileListener>()
   // What the app uses before the environment variables; equal to the file but for refused keys
@@ -131,25 +131,17 @@ export function createSettingsStore(options: SettingsStoreOptions) {
   }
 
   async function write(content: string): Promise<boolean> {
-    try {
-      await mkdir(dirname(file), { recursive: true })
-      // Writes beside it and renames, so the file is never left half-written
-      const temporary = `${file}.tmp`
-      await writeFile(temporary, content)
-      await rename(temporary, file)
-      return true
-    } catch (error) {
-      logger.error('could not save settings', { file, error: String(error) })
-      return false
-    }
+    const written = await files.write(file, content)
+    if (!written.ok) logger.error('could not save settings', { file, error: written.error.message })
+    return written.ok
   }
 
-  const readText = () =>
-    readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== 'ENOENT')
-        logger.warn('settings file unreadable', { file, code: error.code })
-      return undefined
-    })
+  async function readText(): Promise<string | undefined> {
+    const read = await files.read(file)
+    if (read.ok) return read.value
+    logger.warn('settings file unreadable', { file, error: read.error.message })
+    return undefined
+  }
 
   // Undefined when the text is not JSON with comments: the file state then says where it broke
   function parse(content: string | undefined): Readonly<Record<string, unknown>> | undefined {

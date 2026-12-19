@@ -1,10 +1,12 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createNodeStateFiles } from '@dck/adapter-node-fs'
 import { type Logger, type MergeRequestSummary, silentLogger, type ViewItem } from '@dck/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createFileViewCache } from './file-view-cache.ts'
 
+const files = createNodeStateFiles()
 let dir = ''
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'dck-views-'))
@@ -31,7 +33,7 @@ const item: ViewItem = { kind: 'mergeRequest', ...summary }
 
 describe('createFileViewCache', () => {
   it('should read back what it saved when the file is intact', async () => {
-    const cache = createFileViewCache(join(dir, 'sub', 'views.json'), silentLogger)
+    const cache = createFileViewCache(join(dir, 'sub', 'views.json'), silentLogger, files)
     const data = { scope: 'https://gl.test', views: { review: { items: [item], updatedAt: 5 } } }
 
     await cache.save(data)
@@ -40,7 +42,7 @@ describe('createFileViewCache', () => {
   })
 
   it('should return nothing when the file does not exist', async () => {
-    const cache = createFileViewCache(join(dir, 'missing.json'), silentLogger)
+    const cache = createFileViewCache(join(dir, 'missing.json'), silentLogger, files)
 
     expect(await cache.load()).toBeUndefined()
   })
@@ -59,7 +61,7 @@ describe('createFileViewCache', () => {
     const file = join(dir, 'views.json')
     await writeFile(file, content)
 
-    expect(await createFileViewCache(file, silentLogger).load()).toBeUndefined()
+    expect(await createFileViewCache(file, silentLogger, files).load()).toBeUndefined()
   })
 
   it('should read a cache written before connectors as merge requests when its items have no kind', async () => {
@@ -72,13 +74,13 @@ describe('createFileViewCache', () => {
       }),
     )
 
-    const data = await createFileViewCache(file, silentLogger).load()
+    const data = await createFileViewCache(file, silentLogger, files).load()
 
     expect(data?.views.review?.items).toEqual([item])
   })
 
   it('should keep a view of issues when it was saved', async () => {
-    const cache = createFileViewCache(join(dir, 'views.json'), silentLogger)
+    const cache = createFileViewCache(join(dir, 'views.json'), silentLogger, files)
     const issue: ViewItem = {
       kind: 'issue',
       id: '10001',
@@ -101,7 +103,7 @@ describe('createFileViewCache', () => {
   it('should leave no temporary file behind when saving', async () => {
     const file = join(dir, 'views.json')
 
-    await createFileViewCache(file, silentLogger).save({ scope: 's', views: {} })
+    await createFileViewCache(file, silentLogger, files).save({ scope: 's', views: {} })
 
     expect(JSON.parse(await readFile(file, 'utf8')).scope).toBe('s')
     expect(await readdir(dir)).toEqual(['views.json'])
@@ -111,7 +113,7 @@ describe('createFileViewCache', () => {
     const errors: string[] = []
     const logger: Logger = { ...silentLogger, error: (message) => void errors.push(message) }
     const file = join(dir, 'views.json')
-    const cache = createFileViewCache(file, logger)
+    const cache = createFileViewCache(file, logger, files)
     const first = { scope: 's', views: { review: { items: [item], updatedAt: 1 } } }
     const second = { scope: 's', views: { mine: { items: [item], updatedAt: 2 } } }
 
@@ -129,7 +131,7 @@ describe('createFileViewCache', () => {
     // A folder in the file's place makes the final rename fail after the temporary was written
     await mkdir(join(file, 'blocker'), { recursive: true })
 
-    await createFileViewCache(file, logger).save({ scope: 's', views: {} })
+    await createFileViewCache(file, logger, files).save({ scope: 's', views: {} })
 
     expect(errors).toEqual(['could not save the views cache'])
     expect(await readdir(dir)).toEqual(['views.json'])

@@ -1,8 +1,11 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createNodeProjectScanner } from '@dck/adapter-node-walk'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createProjectCatalog } from './project-catalog.ts'
+
+const scanner = createNodeProjectScanner()
 
 function memoryFavorites(initial: string[] = []) {
   let pinned = initial
@@ -41,6 +44,7 @@ describe('createProjectCatalog', () => {
       { root: null, depth: 2 },
       memoryRecency([join(root, 'beta')]),
       memoryFavorites([join(root, 'alpha')]),
+      scanner,
     )
 
     const projects = await catalog.list()
@@ -53,6 +57,7 @@ describe('createProjectCatalog', () => {
       { root, depth: 2 },
       memoryRecency([join(root, 'beta')]),
       memoryFavorites(),
+      scanner,
     )
 
     const projects = await catalog.list()
@@ -61,7 +66,12 @@ describe('createProjectCatalog', () => {
   })
 
   it('should move a project to the top when it is touched', async () => {
-    const catalog = createProjectCatalog({ root, depth: 2 }, memoryRecency(), memoryFavorites())
+    const catalog = createProjectCatalog(
+      { root, depth: 2 },
+      memoryRecency(),
+      memoryFavorites(),
+      scanner,
+    )
 
     await catalog.touch(join(root, 'beta'))
     const projects = await catalog.list()
@@ -74,6 +84,7 @@ describe('createProjectCatalog', () => {
       { root, depth: 2 },
       memoryRecency([join(root, 'beta')]),
       memoryFavorites([join(root, 'alpha')]),
+      scanner,
     )
 
     const projects = await catalog.list()
@@ -83,7 +94,12 @@ describe('createProjectCatalog', () => {
   })
 
   it('should pin a project and report it when toggling through the catalog', async () => {
-    const catalog = createProjectCatalog({ root, depth: 2 }, memoryRecency(), memoryFavorites())
+    const catalog = createProjectCatalog(
+      { root, depth: 2 },
+      memoryRecency(),
+      memoryFavorites(),
+      scanner,
+    )
 
     expect(await catalog.toggleFavorite(join(root, 'beta'))).toBe(true)
     expect((await catalog.list())[0]?.name).toBe('beta')
@@ -95,6 +111,7 @@ describe('createProjectCatalog', () => {
       () => ({ root: folder, depth: 2 }),
       memoryRecency(),
       memoryFavorites(),
+      scanner,
     )
     expect(await catalog.list()).toHaveLength(2)
 

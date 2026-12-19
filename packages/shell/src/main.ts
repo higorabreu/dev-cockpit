@@ -8,7 +8,11 @@ import { createComposeControl, createComposeInspector } from '@dck/adapter-docke
 import { createGitHubReleaseSource } from '@dck/adapter-github'
 import { createJsoncSettingsText } from '@dck/adapter-jsonc'
 import { createFetchHttpClient } from '@dck/adapter-node-fetch'
-import { createNodeFileStore, createNodeTranscriptFiles } from '@dck/adapter-node-fs'
+import {
+  createNodeFileStore,
+  createNodeStateFiles,
+  createNodeTranscriptFiles,
+} from '@dck/adapter-node-fs'
 import {
   createGitDiffSource,
   createGitFiles,
@@ -18,7 +22,7 @@ import {
 } from '@dck/adapter-node-git'
 import { connectTo, defaultConfigDir, defaultEndpoint, defaultLogDir } from '@dck/adapter-node-net'
 import { createNodePtyHost } from '@dck/adapter-node-pty'
-import { createFolderWalk } from '@dck/adapter-node-walk'
+import { createFolderWalk, createNodeProjectScanner } from '@dck/adapter-node-walk'
 import {
   type ConnectionFields,
   checkProfile,
@@ -192,8 +196,10 @@ app.whenReady().then(async () => {
 
   // Changing the window key only holds if the system accepts the new one; otherwise the old one returns
   const settingsFile = join(app.getPath('userData'), 'settings.json')
+  const stateFiles = createNodeStateFiles()
   const settingsStore = createSettingsStore({
     file: settingsFile,
+    files: stateFiles,
     logger,
     env: process.env,
     text: createJsoncSettingsText(),
@@ -219,6 +225,7 @@ app.whenReady().then(async () => {
   const themeStore = createThemeStore({
     folder: themesFolder,
     text: createJsoncSettingsText(),
+    files: stateFiles,
     logger,
   })
   void themeStore.load()
@@ -363,7 +370,11 @@ app.whenReady().then(async () => {
   })
   const transcriptFiles = createNodeTranscriptFiles()
   const sources = transcriptSources(process.env, homedir())
-  const savedTabs = createSavedTabsFile(join(app.getPath('userData'), 'open-tabs.json'), logger)
+  const savedTabs = createSavedTabsFile(
+    join(app.getPath('userData'), 'open-tabs.json'),
+    logger,
+    stateFiles,
+  )
   const agentCli = cockpitCli({
     packaged: app.isPackaged,
     execPath: process.execPath,
@@ -410,8 +421,13 @@ app.whenReady().then(async () => {
         const { projects } = settingsStore.get().settings
         return { root: projects.root, depth: projects.depth }
       },
-      createRecencyStore(join(app.getPath('userData'), 'recent-projects.json'), logger),
-      createFavoritesStore(join(app.getPath('userData'), 'favorite-projects.json'), logger),
+      createRecencyStore(join(app.getPath('userData'), 'recent-projects.json'), logger, stateFiles),
+      createFavoritesStore(
+        join(app.getPath('userData'), 'favorite-projects.json'),
+        logger,
+        stateFiles,
+      ),
+      createNodeProjectScanner(),
     ),
     fonts: platform.fonts,
     savedTabs,
@@ -553,7 +569,11 @@ app.whenReady().then(async () => {
         return () => clearTimeout(timer)
       },
     },
-    dismissed: await loadDismissedFile(join(app.getPath('userData'), 'updates.json'), logger),
+    dismissed: await loadDismissedFile(
+      join(app.getPath('userData'), 'updates.json'),
+      logger,
+      stateFiles,
+    ),
     logger,
     onChange: (state) => send(hostChannels.updatesChanged, state),
   })

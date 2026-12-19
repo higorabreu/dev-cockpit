@@ -1,4 +1,4 @@
-import type { Logger } from '@dck/core'
+import type { Logger, StateFiles } from '@dck/core'
 import { createPathListFile } from './path-list-file.ts'
 
 export interface FavoritesStore {
@@ -7,8 +7,12 @@ export interface FavoritesStore {
   toggle(path: string): Promise<boolean>
 }
 
-export function createFavoritesStore(file: string, logger: Logger): FavoritesStore {
-  const storage = createPathListFile(file, logger, 'favorite projects')
+export function createFavoritesStore(
+  file: string,
+  logger: Logger,
+  files: StateFiles,
+): FavoritesStore {
+  const storage = createPathListFile(file, logger, 'favorite projects', files)
   let favorites: readonly string[] | undefined
 
   async function list() {

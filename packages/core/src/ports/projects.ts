@@ -7,6 +7,11 @@ export interface Project {
   readonly favorite?: boolean
 }
 
+// The repositories under a folder, down to `depth` levels of folders, with the submodules each declares
+export interface ProjectScanner {
+  scan(root: string, depth: number): Promise<readonly Project[]>
+}
+
 export interface ProjectCatalog {
   // Already sorted: pinned, then recently opened, then most active
   list(): Promise<readonly Project[]>

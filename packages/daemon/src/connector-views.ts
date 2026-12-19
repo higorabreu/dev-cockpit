@@ -7,6 +7,7 @@ import {
   JIRA_CONNECTOR,
   type Logger,
   type SecretStore,
+  type StateFiles,
   type ViewsService,
 } from '@dck/core'
 import { createCodeReviewViews } from './code-review-views.ts'
@@ -14,6 +15,8 @@ import { createJiraViews } from './jira-views.ts'
 
 export interface ConnectorViewsOptions {
   readonly stateDir: string
+  // Where each connector keeps its last lists
+  readonly files: StateFiles
   readonly logger: Logger
   // The store the window writes the tokens to
   readonly secrets: SecretStore
