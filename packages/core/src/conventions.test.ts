@@ -136,6 +136,19 @@ describe('project conventions', () => {
     expect(found).toEqual([])
   })
 
+  // D112: connector code runs only in the daemon; the window and `dck ext` read the declarations alone
+  it('should import the connector registry only through its declarations when listing the window and dck ext sources', () => {
+    const runsNoConnector = (path: string) => /^(shell\/src|cli\/src\/ext)\//.test(path)
+
+    const found = offenders(
+      sources,
+      /from\s+['"]@dck\/connectors(?!\/declarations['"])/,
+      (path) => !runsNoConnector(path),
+    )
+
+    expect(found).toEqual([])
+  })
+
   // D109: a connector is wired once, in `@dck/connectors`; the processes derive everything from that list
   it('should name no built-in connector in the daemon, window, interface or CLI when listing their sources', () => {
     const connectorWiring = new RegExp(

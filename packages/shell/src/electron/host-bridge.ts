@@ -1,8 +1,12 @@
 import { isAbsolute } from 'node:path'
 import {
+  ACCOUNT_EMAIL_MAX,
+  ACCOUNT_TOKEN_MAX,
+  ACCOUNT_URL_MAX,
   type AgentHistory,
   type Autostart,
   type Clipboard,
+  CONNECTOR_ID_MAX,
   type ComposeRequest,
   type ComposeStatus,
   type ConnectionStatus,
@@ -49,17 +53,17 @@ const patchSchema = z.record(z.string(), z.unknown())
 // A window height in pixels, beyond any screen there is
 const heightSchema = z.number().int().min(1).max(20_000)
 
-const connectorIdSchema = z.string().min(1).max(32)
+const connectorIdSchema = z.string().min(1).max(CONNECTOR_ID_MAX)
 
 // The token only passes through here, is never returned nor logged
 const connectSchema = z.object({
   id: connectorIdSchema,
   fields: z.object({
-    url: z.string().max(512),
+    url: z.string().max(ACCOUNT_URL_MAX),
     // An empty or malformed e-mail reaches the connector, which says what is wrong with it
-    email: z.string().trim().max(254).optional(),
+    email: z.string().trim().max(ACCOUNT_EMAIL_MAX).optional(),
   }),
-  token: z.string().trim().min(1).max(512),
+  token: z.string().trim().min(1).max(ACCOUNT_TOKEN_MAX),
 })
 
 const viewRequestSchema = z.object({

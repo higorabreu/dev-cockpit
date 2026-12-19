@@ -1,6 +1,6 @@
 # Extension host: code extensions in a process of their own
 
-**Status:** Approved (D112), step 1 done. The maintainer accepted the recommendation of every open question
+**Status:** Approved (D112), steps 1 and 2 done. The maintainer accepted the recommendation of every open question
 on 2026-12-19.
 
 ## Goal
@@ -435,13 +435,19 @@ Each step is one PR, useful on its own, gated and measured where it touches a bu
 
 Useful alone: connector code has one home and the window's bundle sheds three adapters.
 
-- [ ] XH-T2. Daemon methods `connectors.verify` and `connectors.status` with zod params, built from the
+- [x] XH-T2. Daemon methods `connectors.verify` and `connectors.status` with zod params, built from the
   registry entries (address and e-mail rules, `clients` without kept limits for `verify`, the stored token
   for `status`); `DAEMON_PROTOCOL` 7. (H19)
-- [ ] XH-T3. Shell connections call the daemon through a gateway beside `views-gateway.ts`; the window
+- [x] XH-T3. Shell connections call the daemon through a gateway beside `views-gateway.ts`; the window
   keeps writing and deleting the token and the address; a missing daemon shows `DCK-DMN-002`. (H19)
-- [ ] XH-T4. `@dck/connectors/declarations` subpath; the shell and the CLI's `dck ext` commands import
+- [x] XH-T4. `@dck/connectors/declarations` subpath; the shell and the CLI's `dck ext` commands import
   only it; a conventions rule keeps it so. `main.cjs` size recorded. (H19, H24)
+
+Done on 2026-12-19. The daemon's `account-checks.ts` holds the two kinds' rules that lived in the shell's
+`code-review-connection.ts` and `issue-tracker-connection.ts`; the shell keeps one `account-connection.ts`
+for both, which stores the token and the account the daemon gave. `main.cjs` went from 1,285,596 to
+1,264,273 bytes and `daemon.cjs` from 948,330 to 953,725. The GitLab and Jira adapters left the window;
+the GitHub one stays, for the updater's release feed, but not its client.
 
 ### Step 3: one connector source and the API package
 

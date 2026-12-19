@@ -573,6 +573,8 @@ export const en: Record<MessageKey, string> = {
   'connections.error.DCK-GHB-006': 'The address answered, but it does not look like GitHub.',
   'connections.error.DCK-GHB-007':
     'Invalid address. Leave it empty for github.com or enter the GitHub Enterprise one, with https://.',
+  'connections.error.DCK-DMN-002':
+    'Could not reach the daemon, which checks the account. Try again shortly.',
   'connections.error.DCK-NET-001':
     'No response from the server. Check the network and the address.',
   'connections.error.DCK-SEC-001':
