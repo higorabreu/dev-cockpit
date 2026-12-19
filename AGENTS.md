@@ -41,6 +41,7 @@ packages/design     tokens.json and the CSS, terminal theme and contrast checks 
 packages/ui         the app: DOM, xterm, styles
 packages/daemon     local process: IPC server, views, cache
 packages/cli        the dck command
+packages/connectors the connector registry: each connector's declaration, address rules, client and lists
 packages/shell      Electron: window, global shortcut, PTY host, updates
 packages/install    the npm installer, published as @devcockpit/install (npx @devcockpit/install)
 packages/adapters   one package per technology: node-pty, node-git, gitlab, secret-tool, ...
@@ -50,6 +51,8 @@ docs/               architecture, decisions, roadmap        plans/   active plan
 - `core` imports no package but zod (validation at the edges) and no `node:` module. Everything that touches the system is a
   port in `core/src/ports` implemented by an adapter in `packages/adapters/<name>`; an adapter never
   imports another adapter. Window, CLI and later MCP are clients of the daemon.
+- A connector (GitHub, GitLab, Jira) is wired once, as an entry in `packages/connectors`; the daemon, the
+  window and the CLI derive their maps from that list and never name a connector (tested).
 - No Unix assumption: paths through a library, never a fixed `~/.config`; IPC behind an interface.
 - Platform-specific code lives in `shell/src/platform/<os>/` or in a per-technology adapter.
 - `ui/src` and `shell/src` are grouped by feature or area with tests beside the code; only the entry points

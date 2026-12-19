@@ -1,5 +1,8 @@
 import { join } from 'node:path'
-import { createFileExtensionFinder } from '@dck/adapter-extension-files'
+import { createExtensionFolders, createFileExtensionFinder } from '@dck/adapter-extension-files'
+import { createFetchHttpClient, createTarballDownload } from '@dck/adapter-node-fetch'
+import { createGitSnapshot, type GitRun } from '@dck/adapter-node-git'
+import { BUILT_IN_CONNECTORS } from '@dck/connectors'
 import {
   EXTENSION_API_VERSION,
   type Logger,
@@ -8,8 +11,8 @@ import {
   type SettingsText,
   settingsEdits,
 } from '@dck/core'
-import type { ExtDeps } from './ext-commands.ts'
-import { settingsFromText } from './settings-file.ts'
+import { settingsFromText } from '../settings-file.ts'
+import type { ExtDeps } from './commands.ts'
 
 export interface ExtDepsOptions {
   // The window's data folder, where settings.json and the extensions folder live
@@ -23,15 +26,38 @@ export interface ExtDepsOptions {
   readFile(path: string): Promise<string | undefined>
   // Replaces the file as a whole (a temporary file, then a rename); false when it could not
   writeFile(path: string, text: string): Promise<boolean>
+  // What a relative folder given to `install` is read against
+  readonly cwd: string
+  readonly interactive: boolean
+  ask(question: string): Promise<string>
+  // The network, for npm packages; a test passes a fake
+  readonly fetch: typeof fetch
+  // The git command, for git addresses; a test passes a fake
+  readonly runGit?: GitRun
 }
 
 export function createExtDeps(options: ExtDepsOptions): ExtDeps {
   const { configDir, appVersion, logger } = options
   const settingsFile = join(configDir, 'settings.json')
+  const installedDir = join(configDir, 'extensions')
   return {
     appVersion,
+    connectors: BUILT_IN_CONNECTORS,
+    interactive: options.interactive,
+    ask: options.ask,
+    folders: createExtensionFolders({ installedDir, cwd: options.cwd, logger }),
+    http: createFetchHttpClient(options.fetch),
+    tarballs: createTarballDownload({
+      fetch: options.fetch,
+      userAgent: `dev-cockpit/${appVersion}`,
+    }),
+    git: createGitSnapshot({ run: options.runGit, logger }),
+    async registry() {
+      return settingsFromText(options.text, await options.readFile(settingsFile)).extensions
+        .registry
+    },
     finder: createFileExtensionFinder({
-      installedDir: join(configDir, 'extensions'),
+      installedDir,
       globalDir: configDir,
       repositoryDir: join(options.repositoryRoot, '.dck'),
       // No contribution point has a folder of its own: connectors only come built in

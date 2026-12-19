@@ -2454,6 +2454,64 @@ adds the extension path where it pays off.
 **How to revert:** nothing is built yet; drop the `themes` point from `docs/extensions.md` and the line in
 `plans/themes.md`.
 
+## D109. One connector registry wires every connector
+
+**Decision:** each built-in connector is one entry of `@dck/connectors` (`packages/connectors`,
+`plans/connector-registry.md`): its declaration and built-in extension from the core, the rules and error
+codes of its address (and of its account e-mail for an issue tracker), its client factory from its adapter,
+which list of the code review port each view shows and the daemon's cache file. An entry is a code review
+service (address and token) or an issue tracker (address, e-mail and token). `BUILT_IN_CONNECTORS` is the
+one list: the daemon builds its views services from it, the window its connection services and the catalog
+of enabled connectors, and `dck ext` its built-in extensions; the core no longer lists the connectors, and
+a convention test keeps the daemon, the window, the interface and the CLI from naming one. A client takes
+`keepLimits`: the daemon keeps one GitHub rate gate per address for its whole life (D57), the window starts
+every check with a fresh one, so a new token never inherits an older one's limit. The window's ticket link
+became a capability of the declaration, `issueLink` (the issue page's path from the root of the account's
+host, with `{key}`, and the catalog key of its tooltip), so the interface names no connector. Since a
+declaration can no longer come without its code, the catalog dropped the list of connectors without one.
+Stored names did not change: the cache files (`views-cache.json` for GitLab), the keyring keys
+`<id>.token`, `connections.<id>`, the error codes and the log messages.
+**Reason:** adding a connector meant editing the daemon, the window, the core's list and a special case in
+the interface. The registry is a package of its own because every other place breaks a tested boundary:
+the core imports no adapter, an adapter imports no other adapter, the shell imports only the daemon's
+secret store (D46), and the daemon runs as a separate process that cannot import the shell.
+**Accepted cost:** one more workspace package, which the shell, the daemon and the CLI bundle; a connector
+still has its declaration in the core and its adapter, besides its entry.
+**How to revert:** revert the commits of the plan; nothing stored changed, so an existing setup keeps
+working on either side.
+
+## D111. Extensions install from a folder, git or npm through one checked pipeline, and can be removed
+
+**Decision:** `dck ext install <source>` and `dck ext remove <id>` ship (`plans/ext-install.md`). The shape
+of the argument names the source: a path is a folder, an `https` or `ssh` address (or `user@host:path`)
+with an optional `#ref` is git, anything else an npm name with an optional version or dist tag. Every
+source becomes the same list of entries and goes through the same pure checks in the core: paths, links,
+collisions and limits (500 files, 10 MB, 16 folders deep), then the manifest through the loader with the
+extensions already found, so an install is refused exactly as `dck ext list` would refuse it. git clones
+shallow with nothing checked out, only `https` and `ssh` allowed (`protocol.allow=never`), hooks, templates
+and fsmonitor off, in a temporary folder outside the extensions folder, and archives the commit's tree; npm
+is read over HTTPS without npm (D77), the SHA-512 checked before the tarball is opened, dependencies
+refused, and the manifest version must equal the npm version. One tar reader in the core serves both and
+accepts only files, folders and pax `path`/`size` records. The user sees a summary (source, contributions,
+destination, upgrade or downgrade) and answers `[y/N]`; `--yes` is for scripts, and no terminal without
+`--yes` is a usage error. Files are staged in `extensions/.staging`, and every install, upgrade and removal
+ends with one rename of `extensions/<id>`, so the old or the new copy is always whole and a non-recursive
+watch on the folder sees the change. The install writes `.dck-source.json` (kind, address, version or
+commit, integrity, registry) for a later `update`; the loader ignores it and a package may not ship it.
+`remove` asks no question, accepts a refused copy's folder name and leaves `extensions.disabled` as it is.
+The npm registry is the setting `extensions.registry`, which, like `extensions.disabled`, has no row in the
+settings screen. `dck ext list` gained a last column with each contribution point and its count.
+**Reason:** D77 promised the three sources; a single pipeline keeps one set of tested rules between the
+user's disk and every source, and a summary with a question matches what `apt` and `code
+--install-extension` show before changing the system. Refusing anything that could run code at install time
+(lifecycle scripts, hooks, checkout filters, links) keeps an extension as data until the extension host
+exists.
+**Accepted cost:** no private registry token, no proxy for npm (Node's `fetch` ignores `HTTPS_PROXY`), no
+`update` or `dev` yet, and an extension a package manager would accept (a link, a dependency) is refused.
+A running window does not pick an install up until a point it consumes accepts installed extensions.
+**How to revert:** revert the commits of the plan; an installed folder is plain data the loader already
+listed before, and deleting `extensions/` takes everything out.
+
 ## D112. Code extensions run in one extension host that the daemon starts on demand (proposed)
 
 **Status:** proposed; the open questions of [plans/extension-host.md](../plans/extension-host.md) are

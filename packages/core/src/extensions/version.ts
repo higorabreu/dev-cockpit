@@ -47,3 +47,18 @@ export function satisfies(version: string, range: string): boolean {
     }
   })
 }
+
+// Orders two versions; a pre-release comes before its release, and two pre-releases compare as text
+export function compareVersions(a: string, b: string): number {
+  const left = parse(a)
+  const right = parse(b)
+  if (left === undefined || right === undefined) return a < b ? -1 : a > b ? 1 : 0
+  const order = compare(left, right)
+  if (order !== 0) return Math.sign(order)
+  const preA = a.split('-').slice(1).join('-')
+  const preB = b.split('-').slice(1).join('-')
+  if (preA === preB) return 0
+  if (preA === '') return 1
+  if (preB === '') return -1
+  return preA < preB ? -1 : 1
+}

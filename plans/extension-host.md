@@ -19,7 +19,7 @@ What the code does today, and what constrains the design:
 
 - **A connector's code runs in two processes.** The window checks an account (`currentUser`, in
   `shell/src/connections/`) and the daemon fetches the lists (`ViewSource.items`, in
-  `daemon/src/connector-views.ts`). The parallel registry work (D109, `plans/connector-registry.md`) puts
+  `daemon/src/connector-views.ts`). The connector registry (D109, `plans/connector-registry.md`) puts
   both behind one list, the composition package `@dck/connectors` (`packages/connectors`), whose entries
   have a `kind` (`codeReview`, `issueTracker`), the address and e-mail rules with their error codes, a
   cache file, and a `clients(context)` factory; the daemon and the shell both consume it.
@@ -33,10 +33,10 @@ What the code does today, and what constrains the design:
   (`views.configure`), and the daemon reads the token from the keyring on every fetch (D46).
 - **The manifest refuses code today:** `run`, `main`, `permissions` and `activationEvents` are
   `DCK-EXT-002`, and only `built-in` extensions may contribute `connectors`.
-- **Installing is being built in parallel** (D111, `plans/ext-install.md`): `dck ext install` from a folder,
+- **Installing exists** (D111, `plans/ext-install.md`): `dck ext install` from a folder,
   a git URL or npm, nothing run, `dependencies` and `bundleDependencies` refused, a `.dck-source.json`
   provenance file in the extension folder, a `[y/N]` confirmation, `--yes`/`-y` to skip it, and exit 64
-  without a terminal and without `--yes`. It owns `DCK-EXT-004` to `008`.
+  without a terminal and without `--yes`. It added `DCK-EXT-004` to `008`.
 - **Memory has little room.** The idle cockpit measured 322 MB on the maintainer's machine with the GPU,
   28 MB under the 350 MB budget (D89, D90, `plans/performance.md`); the daemon alone is about 42 MB PSS.
 

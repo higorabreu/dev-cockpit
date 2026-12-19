@@ -1,6 +1,5 @@
 import { z } from 'zod'
-import { parseServerUrl } from '../connections/url.ts'
-import { ticketFromBranch } from '../git/status.ts'
+import { parseSiteRoot } from '../connections/url.ts'
 import { LIMITS } from '../settings/settings.ts'
 import type { Connector } from './connector.ts'
 
@@ -21,6 +20,7 @@ export const JIRA_CONNECTOR = {
       empty: 'views.empty.tasks',
     },
   ],
+  issueLink: { path: '/browse/{key}', tip: 'connections.jira.ticketTip' },
 } as const satisfies Connector
 
 export const JIRA_EXTENSION = {
@@ -30,11 +30,7 @@ export const JIRA_EXTENSION = {
 }
 
 // A Jira Cloud site lives at the root of its address, so a pasted board or issue link still finds it
-export function parseJiraSiteUrl(input: string): string | undefined {
-  const url = URL.parse(input.trim())
-  if (url === null || url.username || url.password) return undefined
-  return parseServerUrl(url.origin)
-}
+export const parseJiraSiteUrl = parseSiteRoot
 
 const emailSchema = z.string().trim().max(LIMITS.email.max).pipe(z.email())
 
@@ -42,20 +38,4 @@ const emailSchema = z.string().trim().max(LIMITS.email.max).pipe(z.email())
 export function parseAccountEmail(input: string): string | undefined {
   const parsed = emailSchema.safeParse(input)
   return parsed.success ? parsed.data : undefined
-}
-
-export interface TicketLink {
-  readonly key: string
-  readonly url: string
-}
-
-// The branch's issue on the user's own site, only for a project of the tasks Jira already gave the user
-export function jiraTicketLink(
-  branch: string | undefined,
-  site: string | undefined,
-  projects: ReadonlySet<string>,
-): TicketLink | undefined {
-  const root = site && parseJiraSiteUrl(site)
-  const key = root ? ticketFromBranch(branch, projects) : undefined
-  return root && key ? { key, url: `${root}/browse/${key}` } : undefined
 }

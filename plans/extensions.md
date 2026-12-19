@@ -6,7 +6,8 @@ Phase 0 (the foundation) is done. Phases 1 (the AI agent harness) and 1b (standa
 dropped before any release (D36): the harness was configuration a developer sets once, needed too many
 concepts for checks a commit tool already does, and wrote files into the team's repository. The text below
 is kept as the record of what was planned. The first real contribution point, `connectors`, came with
-`plans/connectors.md` (D41), which also did the provider-neutral refactor sketched below.
+`plans/connectors.md` (D41), which also did the provider-neutral refactor sketched below. Installing and
+removing extensions shipped on their own (phase 1b, D111, `plans/ext-install.md`).
 
 ## Goal
 
@@ -120,7 +121,7 @@ for a failed check.
 | --- | --- | --- |
 | **0. Foundation** | Manifest v1, a contribution point registry, extension sources with precedence, the extensions folder, `dck ext list`, the built-in extension | Pure `core` plus a files adapter |
 | **1. Harness** | The `standards` contribution point: standards files, `.dck/`, `dck init`, `dck standards`, `dck render`, `dck check`, built-in examples | Phase 0 |
-| **1b. Packs** | `dck ext install\|enable\|disable\|remove\|dev`, from a folder, a git URL or npm (D77), and packs as the first installable extension kind | Phase 1 |
+| **1b. Installing** | `dck ext install` from a folder, a git address or npm, and `dck ext remove` (D77, D111, [ext-install.md](ext-install.md)); `update` and `dev` later. Packs went with D36 | Phase 0 |
 | 2. Agent tools | Project context as MCP tools (the old M2-T13), so an agent queries the same engine; the harness part went with D36 | An MCP server, milestone 4 of the roadmap |
 | 3. Connectors | An **extension host** (one Node process the daemon starts only for an approved code extension) that loads JavaScript extensions written against a dck API, permissions shown and approved at install; the built-in GitHub, GitLab and Jira connectors are the reference and stay in the daemon on the same contract. Designed in [extension-host.md](extension-host.md) (D112, proposed) | The provider-neutral refactor of the core ports (done, D41), installing (D111) |
 | 4. Interface | Declarative contributions (panel sections, hold menu items, settings fields, themes as token overrides) drawn by the host | Phase 3 |
@@ -283,8 +284,9 @@ Phase 1, the harness (the `standards` contribution point), dropped (D36):
 
 Phase 1b, packs, dropped (D36); installing from a folder, a git URL or npm comes back on its own (D77):
 
-- [ ] EXT-T9. The extensions folder lifecycle: `dck ext install` from a folder or a git URL with an approval
-  step, `enable`, `disable`, `remove` and `dev`. (C7)
+- [x] EXT-T9. The extensions folder lifecycle: `dck ext install` from a folder, a git address or npm with an
+  approval step, and `remove`, in [ext-install.md](ext-install.md) (D111); `enable` and `disable` came
+  with phase 0; `update` and `dev` come later. (C7)
 - [ ] EXT-T10. A template repository for a pack, one real example pack kept in the repository, and the
   authors' guide in `docs/extensions.md`. (C8)
 - [ ] EXT-T11. Close: update `docs/decisions.md` and `docs/roadmap.md`, and check the full gate. (C9)
@@ -306,6 +308,12 @@ Left open when the harness was dropped (D36), so no longer asked:
 | --- | --- | --- |
 | Q4 | How is a check target read for `pr`? | From a file or stdin in phase 1 (the description text); reading it from GitLab waits for the connectors |
 | Q5 | Pack identifiers | A dotted, lowercase `owner.name` id, unique in the extensions folder; the owner prefix avoids collisions before there is an index |
+
+Deferred when installing shipped (D111):
+
+| Id | Question | Proposal |
+| --- | --- | --- |
+| Q6 | Should an owner be reserved for the `@devcockpit` npm scope, so only that scope may publish ids like `devcockpit.*`? | Deferred: no official package exists yet; decide with the first one, before an index |
 
 ## Risks
 

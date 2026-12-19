@@ -153,12 +153,21 @@ importers:
       '@dck/adapter-jsonc':
         specifier: workspace:^
         version: link:../adapters/jsonc
+      '@dck/adapter-node-fetch':
+        specifier: workspace:^
+        version: link:../adapters/node-fetch
       '@dck/adapter-node-fs':
         specifier: workspace:^
         version: link:../adapters/node-fs
+      '@dck/adapter-node-git':
+        specifier: workspace:^
+        version: link:../adapters/node-git
       '@dck/adapter-node-net':
         specifier: workspace:^
         version: link:../adapters/node-net
+      '@dck/connectors':
+        specifier: workspace:^
+        version: link:../connectors
       '@dck/core':
         specifier: workspace:^
         version: link:../core
@@ -166,13 +175,7 @@ importers:
         specifier: workspace:^
         version: link:../daemon
 
-  packages/core:
-    dependencies:
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-
-  packages/daemon:
+  packages/connectors:
     dependencies:
       '@dck/adapter-github':
         specifier: workspace:^
@@ -183,6 +186,18 @@ importers:
       '@dck/adapter-jira':
         specifier: workspace:^
         version: link:../adapters/jira
+      '@dck/core':
+        specifier: workspace:^
+        version: link:../core
+
+  packages/core:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  packages/daemon:
+    dependencies:
       '@dck/adapter-macos-keychain':
         specifier: workspace:^
         version: link:../adapters/macos-keychain
@@ -198,6 +213,9 @@ importers:
       '@dck/adapter-secret-tool':
         specifier: workspace:^
         version: link:../adapters/secret-tool
+      '@dck/connectors':
+        specifier: workspace:^
+        version: link:../connectors
       '@dck/core':
         specifier: workspace:^
         version: link:../core
@@ -230,15 +248,9 @@ importers:
       '@dck/adapter-github':
         specifier: workspace:^
         version: link:../adapters/github
-      '@dck/adapter-gitlab':
-        specifier: workspace:^
-        version: link:../adapters/gitlab
       '@dck/adapter-gnome-shortcuts':
         specifier: workspace:^
         version: link:../adapters/gnome-shortcuts
-      '@dck/adapter-jira':
-        specifier: workspace:^
-        version: link:../adapters/jira
       '@dck/adapter-jsonc':
         specifier: workspace:^
         version: link:../adapters/jsonc
@@ -266,6 +278,9 @@ importers:
       '@dck/adapter-node-walk':
         specifier: workspace:^
         version: link:../adapters/node-walk
+      '@dck/connectors':
+        specifier: workspace:^
+        version: link:../connectors
       '@dck/core':
         specifier: workspace:^
         version: link:../core
