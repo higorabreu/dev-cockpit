@@ -37,6 +37,7 @@ async function bootDaemon() {
     endpoint,
     logger: silentLogger,
     views: new Map([['gitlab', createFakeViews()]]),
+    checks: new Map(),
   })
   if (!started.ok) throw new Error(started.error.message)
   cleanups.push(() => started.value.stop())
