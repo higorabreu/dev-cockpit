@@ -79,6 +79,7 @@ const notificationSchema = z.object({
     .max(NOTIFICATION_ICON_MAX)
     .regex(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/)
     .optional(),
+  silent: z.boolean().optional(),
 })
 
 // Only addresses from the origin of a connected account; the data comes from the server, so it is not trusted
