@@ -178,36 +178,56 @@ export function createGitSection(source: GitSource, i18n: Translator): PanelSect
   const upstreamTip = (key: 'git.pullTip' | 'git.pushTip', upstream: string | undefined) =>
     upstream === undefined ? undefined : i18n.t(key, { upstream })
 
-  function ticketChip(ticket: TicketLink) {
-    const chip = h(
+  // The key inside the branch name is the link to its issue, so the branch line needs no second chip
+  function ticketKey(ticket: TicketLink) {
+    const label = i18n.t(ticket.tip, { key: ticket.key })
+    const key = h(
       'button',
       {
         type: 'button',
         class: 'ticket',
         'data-focus': 'git-ticket',
-        'data-tip': i18n.t(ticket.tip, { key: ticket.key }),
-        'aria-label': i18n.t(ticket.tip, { key: ticket.key }),
+        'data-tip': label,
+        'aria-label': label,
       },
       ticket.key,
     )
-    chip.addEventListener('click', () => source.openTicket(ticket.url))
-    return chip
+    key.addEventListener('click', (event) => {
+      event.stopPropagation()
+      source.openTicket(ticket.url)
+    })
+    return key
   }
 
-  // The branch line opens the review where it was, like the review's own key
-  function branchRow(git: GitStatus): HTMLElement {
+  function branchName(branch: string | undefined, ticket: TicketLink | undefined) {
+    const name = branch ?? i18n.t('git.detached')
+    const at = ticket && branch ? branch.indexOf(ticket.key) : -1
+    if (!ticket || at === -1) return h('b', { class: 'branch' }, name)
+    return h(
+      'b',
+      { class: 'branch' },
+      name.slice(0, at),
+      ticketKey(ticket),
+      name.slice(at + ticket.key.length),
+    )
+  }
+
+  // The branch line opens the review where it was, like the review's own key. A button can't hold the
+  // ticket's button, so the row takes the mouse and a button laid over it takes the keyboard
+  function branchRow(git: GitStatus, ticket: TicketLink | undefined): HTMLElement {
     const row = h(
-      'button',
-      {
+      'div',
+      { class: 'brow brow-open' },
+      h('button', {
         type: 'button',
-        class: 'brow brow-open',
+        class: 'brow-hit',
         'data-focus': 'git-branch',
         'aria-label': i18n.t('git.moduleReview.a11y', {
           path: git.branch ?? i18n.t('git.detached'),
         }),
-      },
+      }),
       icon(BRANCH_ICON, 14, 'branch-icon'),
-      h('b', { class: 'branch' }, git.branch ?? i18n.t('git.detached')),
+      branchName(git.branch, ticket),
       sync(i18n, git.ahead, git.behind),
     )
     row.addEventListener('click', () => source.openReview())
@@ -257,14 +277,8 @@ export function createGitSection(source: GitSource, i18n: Translator): PanelSect
       h(
         'div',
         { class: 'group' },
-        branchRow(git),
-        (ticket || git.upstream) &&
-          h(
-            'div',
-            { class: 'lrow' },
-            ticket && ticketChip(ticket),
-            git.upstream && h('span', { class: 'upstream' }, git.upstream),
-          ),
+        branchRow(git, ticket),
+        git.upstream && h('div', { class: 'lrow' }, h('span', { class: 'upstream' }, git.upstream)),
       ),
       clean && h('p', { class: 'muted' }, i18n.t('git.clean')),
       git.staged.length > 0 &&

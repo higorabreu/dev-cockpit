@@ -67,29 +67,57 @@ function draw(
 describe('git section ticket', () => {
   const jira = { site: 'https://acme.atlassian.net', projects: ['ACME'] }
 
-  it('should show the key as a link to the Jira issue when its project is one of the user tasks', () => {
-    const { body, opened } = draw('feature/ACME-42-login', jira)
+  it('should underline the key inside the branch name as a link to the Jira issue when its project is one of the user tasks', () => {
+    // Arrange
+    const { body, opened, reviews } = draw('feature/ACME-42-login', jira)
+    const key = body.querySelector<HTMLButtonElement>('.branch button.ticket')
 
-    const chip = body.querySelector<HTMLButtonElement>('button.ticket')
-    chip?.click()
+    // Act
+    key?.click()
 
-    expect(chip?.textContent).toBe('ACME-42')
-    expect(chip?.dataset.tip).toBe(`Open ACME-42 in ${JIRA_CONNECTOR.name}`)
-    expect(chip?.hasAttribute('title')).toBe(false)
+    // Assert
+    expect(body.querySelector('.branch')?.textContent).toBe('feature/ACME-42-login')
+    expect(key?.textContent).toBe('ACME-42')
+    expect(key?.dataset.tip).toBe(`Open ACME-42 in ${JIRA_CONNECTOR.name}`)
+    expect(key?.getAttribute('aria-label')).toBe(`Open ACME-42 in ${JIRA_CONNECTOR.name}`)
+    expect(key?.hasAttribute('title')).toBe(false)
     expect(opened).toEqual(['https://acme.atlassian.net/browse/ACME-42'])
+    expect(reviews()).toBe(0)
+  })
+
+  it('should keep the ticket out of the upstream line when the branch has an issue', () => {
+    // Arrange
+    const { body } = draw('ACME-42-login', jira, { upstream: 'origin/ACME-42-login' })
+
+    // Act
+    const line = body.querySelectorAll('.lrow > *')
+
+    // Assert
+    expect(line).toHaveLength(1)
+    expect(line[0]?.className).toBe('upstream')
   })
 
   it('should show no ticket when Jira is not connected even if the branch looks like one', () => {
+    // Arrange
     const { body } = draw('feature/ACME-42-login')
 
-    expect(body.querySelector('.ticket')).toBeNull()
-    expect(body.querySelectorAll('.lrow > *')).toHaveLength(1)
+    // Act
+    const key = body.querySelector('.ticket')
+
+    // Assert
+    expect(key).toBeNull()
+    expect(body.querySelector('.branch')?.textContent).toBe('feature/ACME-42-login')
   })
 
   it('should show no ticket when the key is from a project the user has no task in', () => {
+    // Arrange
     const { body } = draw('feature/NTF-400-api', jira)
 
-    expect(body.querySelector('.ticket')).toBeNull()
+    // Act
+    const key = body.querySelector('.ticket')
+
+    // Assert
+    expect(key).toBeNull()
   })
 })
 
