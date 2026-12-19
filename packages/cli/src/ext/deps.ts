@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { createExtensionFolders, createFileExtensionFinder } from '@dck/adapter-extension-files'
 import { createFetchHttpClient, createTarballDownload } from '@dck/adapter-node-fetch'
+import { createGitSnapshot, type GitRun } from '@dck/adapter-node-git'
 import {
   EXTENSION_API_VERSION,
   type Logger,
@@ -30,6 +31,8 @@ export interface ExtDepsOptions {
   ask(question: string): Promise<string>
   // The network, for npm packages; a test passes a fake
   readonly fetch: typeof fetch
+  // The git command, for git addresses; a test passes a fake
+  readonly runGit?: GitRun
 }
 
 export function createExtDeps(options: ExtDepsOptions): ExtDeps {
@@ -46,6 +49,7 @@ export function createExtDeps(options: ExtDepsOptions): ExtDeps {
       fetch: options.fetch,
       userAgent: `dev-cockpit/${appVersion}`,
     }),
+    git: createGitSnapshot({ run: options.runGit, logger }),
     async registry() {
       return settingsFromText(options.text, await options.readFile(settingsFile)).extensions
         .registry

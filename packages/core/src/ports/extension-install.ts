@@ -28,3 +28,14 @@ export interface ExtensionFolders {
 export interface TarballDownload {
   download(url: string, integrity: string): Promise<Result<Uint8Array, ErrorBody>>
 }
+
+export interface GitSnapshotResult {
+  // The tar archive of the commit's tree, with nothing checked out on disk
+  readonly archive: Uint8Array
+  readonly commit: string
+}
+
+// A repository at a branch or a tag, cloned shallow into a temporary folder removed in every case
+export interface GitSnapshot {
+  snapshot(url: string, ref: string | undefined): Promise<Result<GitSnapshotResult, ErrorBody>>
+}

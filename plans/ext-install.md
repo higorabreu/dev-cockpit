@@ -48,15 +48,17 @@ points.
 - **Git.** Through a new `GitSnapshot` port in `@dck/adapter-node-git` (its `runGit` fits: fixed
   arguments, no shell, a time limit, `GIT_TERMINAL_PROMPT=0`). In a new temporary folder, removed in every
   case:
-  `git -c core.hooksPath=<empty folder> -c protocol.allow=never -c protocol.https.allow=always
-  -c protocol.ssh.allow=always clone --template= --depth 1 --single-branch --no-checkout --no-tags
-  [--branch <ref>] -- <url> repo`, then `git -C repo archive --format=tar -o snapshot.tar HEAD`.
+  `git -c core.hooksPath=<empty folder> -c core.fsmonitor=false -c protocol.allow=never
+  -c protocol.https.allow=always -c protocol.ssh.allow=always clone --template= --depth 1
+  --single-branch --no-checkout --no-tags [--branch <ref>] -- <url> repo`, then `rev-parse --verify HEAD`
+  for the commit and `archive --format=tar -o snapshot.tar 'HEAD^{tree}'` in `repo`, with the same `-c`
+  options. A tree, unlike a commit, is archived without the pax global header, which the reader refuses.
   With `--no-checkout` nothing is checked out, so no hook, filter, `.gitattributes` smudge or link ever
   touches the disk; the tar goes through the same reader and checks as an npm tarball. `file://`, `ext::`
   and every other transport are refused by git itself through the protocol list. A submodule comes out of
   `archive` as an empty folder and a committed link as a link entry, which refuses the package (both
-  checked by hand with git 2.x before writing this plan). Time limit 60 s. A missing git is
-  `DCK-GIT-005`.
+  checked by hand with git 2.x before writing this plan). Time limit 120 s for the clone and the
+  archive, and an archive over 12 MB is `DCK-EXT-006`. A missing git is `DCK-GIT-005`.
 - **npm (D77).** The registry is `extensions.registry` in the settings, `https://registry.npmjs.org` by
   default, an `https` address (or `http` on the local machine) without user, query or fragment, the same
   rule as a connection address (`parseServerUrl`); an invalid value goes back to the default. The CLI
@@ -73,9 +75,9 @@ points.
   mismatch), inflated with zlib's `maxOutputLength`, and its first path segment (`package/`) dropped. The
   `version` of `dck-extension.json` must equal the npm version (`DCK-EXT-001`), so `dck ext list` and the
   registry never disagree. A private registry that needs a token is out of this cut.
-- **The tar reader is pure and in the core** (`readTar`): ustar, pax `path` records, GNU long names, the
-  global pax record `git archive` writes; header checksums checked; a truncated or malformed archive is
-  `DCK-EXT-006`. Both git and npm feed it, so one tested reader guards both.
+- **The tar reader is pure and in the core** (`readTar`): ustar files and folders and pax `x` records,
+  honouring only `path` and `size`; GNU long names, global pax records, links, devices and any other type
+  are refused; header checksums checked; a truncated or malformed archive is `DCK-EXT-006`. Both git and npm feed it, so one tested reader guards both.
 - **Where it goes.** `<config dir>/extensions/<id>/`. The files are written into a hidden staging folder
   beside it (`.install-<random>`), then: the current copy, if any, is renamed to `.remove-<random>`, the
   staging folder is renamed to `<id>`, and the old copy is deleted. A failure before the second rename
@@ -182,7 +184,7 @@ Dependencies reuse `DCK-EXT-002`, a version mismatch with npm reuses `DCK-EXT-00
 | I2 | `install ./folder` copies the extension into `extensions/<id>/`, it shows in `dck ext list` as installed, and nothing else in the folder changed | `install.test.ts` (cli, temp dir) and the adapter test |
 | I3 | An invalid manifest, the `dck` owner, an unknown point, a `connectors` declaration, a code field, an incompatible `apiVersion` or `engines.dck`, or a view id already used is refused with the loader's code and nothing is written | `plan.test.ts`, `install.test.ts` |
 | I4 | Every unsafe rule refuses the package with `DCK-EXT-006` and nothing is written: `..`, absolute path, backslash, Windows names, case or NFC collision, symlink, hard link, device, over 500 files, over 10 MB, depth, path length, `.dck-source.json` | `package.test.ts`, `tar.test.ts`, folder reader test |
-| I5 | The tar reader handles ustar, pax paths, GNU long names and git's global header, and refuses a bad checksum or a truncated archive | `tar.test.ts` with archives built in the test |
+| I5 | The tar reader handles ustar and pax paths, and refuses every other entry type, a bad checksum, an impossible size or a truncated archive | `tar.test.ts` with archives built in the test |
 | I6 | npm: the version or tag is picked from the registry; a missing one is `DCK-EXT-004`; dependencies are refused before the download; a missing SHA-512, an insecure tarball address or a wrong hash is `DCK-EXT-007` and nothing is decompressed or written; the manifest version must equal the npm version | `npm.test.ts`, `tarball-download.test.ts` (fake fetch), `install.test.ts` |
 | I7 | npm reads the registry from `extensions.registry`, the public one by default; an invalid value falls back to the default | `settings.test.ts`, `install.test.ts` |
 | I8 | git is called with exactly the arguments above, in a temporary folder that is gone afterwards, success or failure; a missing git is `DCK-GIT-005`, a failed clone `DCK-EXT-005` | `git-snapshot.test.ts` (fake run) |
@@ -208,7 +210,7 @@ One commit each, in this order, the gate green after every one (the orchestrator
   I16)
 - [x] XI-T3. npm: the source shape, `readTar`, the packument, `extensions.registry`, `TarballDownload` in
   `node-fetch`, codes `DCK-EXT-005` and `007`. (I5 to I7)
-- [ ] XI-T4. git: the source shape and `GitSnapshot` in `node-git`. (I8, I9)
+- [x] XI-T4. git: the source shape and `GitSnapshot` in `node-git`. (I8, I9)
 - [ ] XI-T5. `dck ext remove`. (I13)
 - [ ] XI-T6. Docs and D111. (I16)
 

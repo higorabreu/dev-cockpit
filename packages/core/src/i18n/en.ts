@@ -237,7 +237,7 @@ export const en: Record<MessageKey, string> = {
   'cli.startDaemon': 'Start the daemon with: dck daemon',
   'cli.noWindow': 'No window is connected to the daemon.',
   'cli.ext.usage':
-    'Usage: dck ext list | install <folder|npm package> [--yes] | enable <id> | disable <id>',
+    'Usage: dck ext list | install <folder|git address|npm package> [--yes] | enable <id> | disable <id>',
   'cli.ext.enabled': '{id} enabled',
   'cli.ext.disabled': '{id} disabled',
   'cli.ext.unknown': 'No extension has the id {id}. See dck ext list.',
@@ -252,7 +252,7 @@ export const en: Record<MessageKey, string> = {
   'cli.ext.state.shadowed': 'shadowed by {source}',
   'cli.ext.rejected': 'Rejected:',
   'cli.ext.install.badSource':
-    'Cannot read an extension source from {source}. Give a folder path or an npm package name.',
+    'Cannot read an extension source from {source}. Give a folder path, an https or ssh git address, or an npm package name.',
   'cli.ext.install.needsYes':
     'There is no terminal to confirm the install. Add --yes to install without asking.',
   'cli.ext.install.label.from': 'From',
@@ -261,6 +261,8 @@ export const en: Record<MessageKey, string> = {
   'cli.ext.install.addsNothing': 'nothing yet',
   'cli.ext.install.from.folder': 'folder {path}',
   'cli.ext.install.from.npm': 'npm {name}@{version} ({registry})',
+  'cli.ext.install.from.git': 'git {url} at {commit}',
+  'cli.ext.install.from.gitRef': 'git {url} {ref} at {commit}',
   'cli.ext.install.change.reinstall': 'Reinstall of the same version',
   'cli.ext.install.change.upgrade': 'Upgrade from {version}',
   'cli.ext.install.change.downgrade': 'Downgrade from {version}',

@@ -159,6 +159,9 @@ importers:
       '@dck/adapter-node-fs':
         specifier: workspace:^
         version: link:../adapters/node-fs
+      '@dck/adapter-node-git':
+        specifier: workspace:^
+        version: link:../adapters/node-git
       '@dck/adapter-node-net':
         specifier: workspace:^
         version: link:../adapters/node-net

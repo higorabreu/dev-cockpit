@@ -79,6 +79,9 @@ function setup(
       download: () => Promise.reject(new Error('invariant: these tests reach no network')),
     },
     registry: async () => 'https://registry.npmjs.org',
+    git: {
+      snapshot: () => Promise.reject(new Error('invariant: these tests reach no network')),
+    },
   }
   return { run: (args: string[]) => runExtCommand(args, io, deps), deps, out, err, saved }
 }
@@ -224,7 +227,7 @@ describe('runExtCommand', () => {
 
     expect(code).toBe(EXIT.ok)
     expect(err.join('')).toBe(
-      'Usage: dck ext list | install <folder|npm package> [--yes] | enable <id> | disable <id>\n',
+      'Usage: dck ext list | install <folder|git address|npm package> [--yes] | enable <id> | disable <id>\n',
     )
   })
 
@@ -288,7 +291,7 @@ describe('runExtCommand', () => {
 
     expect(code).toBe(EXIT.usage)
     expect(cli.err.join('')).toBe(
-      'Usage: dck ext list | install <folder|npm package> [--yes] | enable <id> | disable <id>\n',
+      'Usage: dck ext list | install <folder|git address|npm package> [--yes] | enable <id> | disable <id>\n',
     )
     expect(cli.out).toEqual([])
   })
@@ -300,7 +303,7 @@ describe('runExtCommand', () => {
 
     expect(code).toBe(EXIT.usage)
     expect(cli.err.join('')).toBe(
-      'Uso: dck ext list | install <pasta|pacote npm> [--yes] | enable <id> | disable <id>\n',
+      'Uso: dck ext list | install <pasta|endereço git|pacote npm> [--yes] | enable <id> | disable <id>\n',
     )
   })
 })

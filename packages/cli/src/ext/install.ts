@@ -8,6 +8,7 @@ import {
   errorBody,
   errorCodeOf,
   fail,
+  type GitSnapshot,
   type HttpClient,
   type InstallChange,
   type InstallPlan,
@@ -41,6 +42,7 @@ export interface InstallDeps {
   readonly folders: ExtensionFolders
   readonly http: HttpClient
   readonly tarballs: TarballDownload
+  readonly git: GitSnapshot
   // The `extensions.registry` setting
   registry(): Promise<string>
   // True when stdin is a terminal the user can answer on
@@ -105,10 +107,33 @@ async function fromNpm(
   })
 }
 
+// The commit's tree comes as an archive from a clone in a temporary folder, so nothing is checked out
+async function fromGit(
+  url: string,
+  ref: string | undefined,
+  deps: InstallDeps,
+  t: Translate,
+): Promise<Result<Fetched, ErrorBody>> {
+  const snapshot = await deps.git.snapshot(url, ref)
+  if (!snapshot.ok) return snapshot
+  const { archive, commit } = snapshot.value
+  const entries = readTar(archive)
+  if (!entries.ok) return entries
+  const short = commit.slice(0, 12)
+  return ok({
+    entries: entries.value,
+    record: ref === undefined ? { kind: 'git', url, commit } : { kind: 'git', url, ref, commit },
+    from:
+      ref === undefined
+        ? t('cli.ext.install.from.git', { url, commit: short })
+        : t('cli.ext.install.from.gitRef', { url, ref, commit: short }),
+  })
+}
+
 function fetchSource(source: InstallSource, deps: InstallDeps, t: Translate) {
-  return source.kind === 'folder'
-    ? fromFolder(source.path, deps, t)
-    : fromNpm(source.name, source.spec, deps, t)
+  if (source.kind === 'folder') return fromFolder(source.path, deps, t)
+  if (source.kind === 'git') return fromGit(source.url, source.ref, deps, t)
+  return fromNpm(source.name, source.spec, deps, t)
 }
 
 function changeLine(change: InstallChange, t: Translate): string | undefined {
@@ -153,7 +178,7 @@ export function formatInstallSummary(
 }
 
 // The source could not be reached: the network, the registry or a missing git; anything else is a refusal
-const UNREACHABLE = new Set(['DCK-EXT-005'])
+const UNREACHABLE = new Set(['DCK-EXT-005', 'DCK-GIT-005'])
 const exitFor = (error: ErrorBody) =>
   UNREACHABLE.has(errorCodeOf(error)) ? EXIT.unavailable : EXIT.failed
 

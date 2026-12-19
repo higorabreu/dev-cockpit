@@ -236,7 +236,7 @@ export const ptBR = {
   'cli.startDaemon': 'Inicie o daemon com: dck daemon',
   'cli.noWindow': 'Nenhuma janela está conectada ao daemon.',
   'cli.ext.usage':
-    'Uso: dck ext list | install <pasta|pacote npm> [--yes] | enable <id> | disable <id>',
+    'Uso: dck ext list | install <pasta|endereço git|pacote npm> [--yes] | enable <id> | disable <id>',
   'cli.ext.enabled': '{id} ativada',
   'cli.ext.disabled': '{id} desativada',
   'cli.ext.unknown': 'Nenhuma extensão tem o id {id}. Veja dck ext list.',
@@ -252,7 +252,7 @@ export const ptBR = {
   'cli.ext.state.shadowed': 'sobreposta por {source}',
   'cli.ext.rejected': 'Recusadas:',
   'cli.ext.install.badSource':
-    'Não é possível ler uma origem de extensão em {source}. Informe o caminho de uma pasta ou o nome de um pacote npm.',
+    'Não é possível ler uma origem de extensão em {source}. Informe o caminho de uma pasta, um endereço git https ou ssh, ou o nome de um pacote npm.',
   'cli.ext.install.needsYes':
     'Não há terminal para confirmar a instalação. Adicione --yes para instalar sem perguntar.',
   'cli.ext.install.label.from': 'Origem',
@@ -261,6 +261,8 @@ export const ptBR = {
   'cli.ext.install.addsNothing': 'nada ainda',
   'cli.ext.install.from.folder': 'pasta {path}',
   'cli.ext.install.from.npm': 'npm {name}@{version} ({registry})',
+  'cli.ext.install.from.git': 'git {url} no commit {commit}',
+  'cli.ext.install.from.gitRef': 'git {url} {ref} no commit {commit}',
   'cli.ext.install.change.reinstall': 'Reinstalação da mesma versão',
   'cli.ext.install.change.upgrade': 'Atualização da versão {version}',
   'cli.ext.install.change.downgrade': 'Retorno a uma versão anterior à {version}',

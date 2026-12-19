@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { createJsoncSettingsText } from '@dck/adapter-jsonc'
+import type { GitAnswer, GitRun } from '@dck/adapter-node-git'
 import { createTranslator, type Locale, silentLogger } from '@dck/core'
 import { type TarEntry, tarOf } from '@dck/core/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -42,6 +43,7 @@ async function fixture(name: string, content: unknown, extra: Record<string, str
 
 interface Options {
   readonly fetch?: typeof fetch
+  readonly runGit?: GitRun
   readonly interactive?: boolean
   readonly answer?: string
   readonly locale?: Locale
@@ -70,6 +72,7 @@ async function run(args: string[], options: Options = {}) {
       return options.answer ?? 'y'
     },
     fetch: options.fetch ?? (() => Promise.reject(new Error('invariant: no network here'))),
+    runGit: options.runGit ?? (() => Promise.reject(new Error('invariant: no git here'))),
   })
   const io = {
     out: (text: string) => void out.push(text),
@@ -421,5 +424,146 @@ describe('dck ext install from npm', () => {
 
     expect(result.code).toBe(EXIT.unavailable)
     expect(result.err).toMatch(/^Could not fetch the extension: https:\/\/registry\.npmjs\.org/)
+  })
+})
+
+const REPOSITORY = 'https://gitlab.example.com/acme/dck-nord.git'
+const COMMIT = '0123456789abcdef0123456789abcdef01234567'
+
+// Answers like git would; the archive goes where `-o` asks, the clone's arguments are kept
+function git(entries: readonly TarEntry[], clone?: GitAnswer) {
+  const calls: (readonly string[])[] = []
+  const fake: GitRun = async (_cwd, args) => {
+    calls.push(args)
+    if (args.includes('clone') && clone !== undefined) return clone
+    if (args.includes('rev-parse')) return { ok: true, stdout: `${COMMIT}\n`, code: 0 }
+    if (args.includes('archive')) {
+      await writeFile(args[args.indexOf('-o') + 1] ?? '', tarOf(entries))
+    }
+    return { ok: true, stdout: '', code: 0 }
+  }
+  return { fake, calls }
+}
+
+const gitTree = (content: unknown = manifest()): TarEntry[] => [
+  { path: 'dck-extension.json', content: JSON.stringify(content) },
+  { path: 'themes/' },
+  { path: 'themes/nord.json', content: '{}' },
+]
+
+describe('dck ext install from git', () => {
+  it('should clone the tag, install its tree and record the commit when the address has a ref', async () => {
+    const repo = git(gitTree())
+
+    const result = await run(['install', `${REPOSITORY}#v1.2.0`, '--yes'], { runGit: repo.fake })
+
+    expect(result.code).toBe(EXIT.ok)
+    expect(result.out).toContain(`  From  git ${REPOSITORY} v1.2.0 at 0123456789ab\n`)
+    const clone = repo.calls[0] ?? []
+    expect(clone).toContain('protocol.allow=never')
+    expect(clone.slice(clone.indexOf('clone'))).toEqual([
+      'clone',
+      '--template=',
+      '--depth',
+      '1',
+      '--single-branch',
+      '--no-checkout',
+      '--no-tags',
+      '--branch',
+      'v1.2.0',
+      '--',
+      REPOSITORY,
+      'repo',
+    ])
+    expect((await installedFiles()).sort()).toEqual([
+      '.dck-source.json',
+      'dck-extension.json',
+      'themes',
+    ])
+    expect(JSON.parse(await readFile(join(target(), '.dck-source.json'), 'utf8'))).toEqual({
+      kind: 'git',
+      url: REPOSITORY,
+      ref: 'v1.2.0',
+      commit: COMMIT,
+    })
+  })
+
+  it('should clone the default branch and record no ref when the address has none', async () => {
+    const repo = git(gitTree())
+
+    const result = await run(['install', 'git@gitlab.example.com:acme/dck-nord.git', '--yes'], {
+      runGit: repo.fake,
+      locale: 'pt-BR',
+    })
+
+    expect(result.code).toBe(EXIT.ok)
+    expect(result.out).toContain(
+      '  Origem    git git@gitlab.example.com:acme/dck-nord.git no commit 0123456789ab\n',
+    )
+    expect(repo.calls[0]).not.toContain('--branch')
+    expect(JSON.parse(await readFile(join(target(), '.dck-source.json'), 'utf8'))).toEqual({
+      kind: 'git',
+      url: 'git@gitlab.example.com:acme/dck-nord.git',
+      commit: COMMIT,
+    })
+  })
+
+  it.each([
+    'http://gitlab.example.com/acme/dck-nord.git',
+    'git://gitlab.example.com/acme/dck-nord.git',
+    'file:///home/ana/acme/dck-nord',
+    'ext::sh -c touch% /home/ana/ran',
+    'https://ana:secret@gitlab.example.com/acme/dck-nord.git',
+  ])(
+    'should refuse the address as a usage error without running git when it is %s',
+    async (address) => {
+      const repo = git(gitTree())
+
+      const result = await run(['install', address, '--yes'], { runGit: repo.fake })
+
+      expect(result.code).toBe(EXIT.usage)
+      expect(result.err).toContain(
+        'Give a folder path, an https or ssh git address, or an npm package name.',
+      )
+      expect(repo.calls).toEqual([])
+    },
+  )
+
+  it('should refuse the tree and write nothing when the repository holds a symbolic link', async () => {
+    const repo = git([...gitTree(), { path: 'passwd', type: '2' }])
+
+    const result = await run(['install', REPOSITORY, '--yes'], { runGit: repo.fake })
+
+    expect(result.code).toBe(EXIT.failed)
+    expect(result.err).toContain('"passwd" is a symbolic link')
+    expect(await readdir(join(root, 'config'))).toEqual([])
+  })
+
+  it('should exit as unavailable with what git said when the clone fails', async () => {
+    const repo = git(gitTree(), {
+      ok: false,
+      failure: {
+        kind: 'exit',
+        code: 128,
+        stderr: 'fatal: Remote branch v9 not found in upstream origin\n',
+      },
+    })
+
+    const result = await run(['install', `${REPOSITORY}#v9`, '--yes'], { runGit: repo.fake })
+
+    expect(result.code).toBe(EXIT.unavailable)
+    expect(result.err).toBe(
+      'Could not fetch the extension: clone: exit 128: fatal: Remote branch v9 not found in upstream origin\n',
+    )
+    expect(await readdir(join(root, 'config'))).toEqual([])
+  })
+
+  it('should exit as unavailable when git is not installed', async () => {
+    const repo = git(gitTree(), { ok: false, failure: { kind: 'missing' } })
+
+    const result = await run(['install', REPOSITORY, '--yes'], { runGit: repo.fake })
+
+    expect(result.code).toBe(EXIT.unavailable)
+    expect(result.err).toBe('Git is not installed: clone\n')
   })
 })
