@@ -1,17 +1,17 @@
 import {
   builtInExtensions,
   CONTRIBUTION_POINTS,
-  describeError,
-  type ErrorBody,
+  contributionCounts,
   EXTENSION_API_VERSION,
   EXTENSION_SOURCES,
   type ExtensionFinder,
-  errorCodeOf,
   type LoadedExtension,
   type LoadReport,
   loadExtensions,
   type Translate,
 } from '@dck/core'
+import { type InstallDeps, runInstall } from './install.ts'
+import { align, describeFailure, formatContributions } from './text.ts'
 
 // What happened to the settings file when the disabled list was written
 export type SaveDisabled =
@@ -20,7 +20,7 @@ export type SaveDisabled =
   | { readonly kind: 'invalid'; readonly file: string }
   | { readonly kind: 'unwritable'; readonly file: string }
 
-export interface ExtDeps {
+export interface ExtDeps extends InstallDeps {
   readonly finder: ExtensionFinder
   // The ids in the `extensions.disabled` setting
   disabled(): Promise<ReadonlySet<string>>
@@ -43,48 +43,15 @@ const byPrecedence = (a: LoadedExtension, b: LoadedExtension) =>
   EXTENSION_SOURCES.indexOf(a.source) - EXTENSION_SOURCES.indexOf(b.source) ||
   a.manifest.id.localeCompare(b.manifest.id)
 
-// A manifest and a folder name are third-party text: a control character could clear the screen or forge a row
-const printable = (text: string) =>
-  [...text].map((char) => (char < ' ' || char === '\u007f' ? '?' : char)).join('')
-
-// Pads every column but the last to its widest cell, so the rows line up without a frame
-function align(table: readonly (readonly string[])[]): string[] {
-  const rows = table.map((row) => row.map(printable))
-  const widths: number[] = []
-  for (const row of rows) {
-    row.forEach((cell, column) => {
-      widths[column] = Math.max(widths[column] ?? 0, cell.length)
-    })
-  }
-  return rows.map((row) =>
-    row
-      .map((cell, column) => cell.padEnd(widths[column] ?? 0))
-      .join('  ')
-      .trimEnd(),
-  )
-}
-
-// An ErrorBody carries the English message and the detail as one text; the listing translates the message
-function detailOf(error: ErrorBody): string {
-  const prefix = `${describeError(errorCodeOf(error))}: `
-  return error.message.startsWith(prefix) ? error.message.slice(prefix.length) : ''
-}
-
-function rejection(error: ErrorBody, t: Translate): string {
-  const message = t(`error.${errorCodeOf(error)}`)
-  const detail = detailOf(error)
-  return detail === '' ? message : `${message}: ${detail}`
-}
-
 export function formatExtensionList(report: LoadReport, t: Translate): string[] {
   const source = (extension: { source: LoadedExtension['source'] }) =>
     t(`cli.ext.source.${extension.source}`)
-  const row = (extension: LoadedExtension, state: string, location: string[] = []) => [
+  const row = (extension: LoadedExtension, state: string, last: string[] = []) => [
     extension.manifest.id,
     extension.manifest.version,
     source(extension),
     state,
-    ...location,
+    ...last,
   ]
   const disabled = new Set(report.disabled)
   const winners = [...report.active, ...report.disabled]
@@ -93,6 +60,7 @@ export function formatExtensionList(report: LoadReport, t: Translate): string[] 
       row(
         extension,
         t(disabled.has(extension) ? 'cli.ext.state.disabled' : 'cli.ext.state.active'),
+        [formatContributions(contributionCounts(extension.declarations))],
       ),
     )
   // A shadowed row also says where it is, because that is the copy the user may want to remove
@@ -104,7 +72,11 @@ export function formatExtensionList(report: LoadReport, t: Translate): string[] 
   const lines = align([...winners, ...shadowed])
   if (report.rejected.length === 0) return lines
   const rejected = align(
-    report.rejected.map((entry) => [entry.location, source(entry), rejection(entry.error, t)]),
+    report.rejected.map((entry) => [
+      entry.location,
+      source(entry),
+      describeFailure(entry.error, t),
+    ]),
   )
   const separator = lines.length === 0 ? [] : ['']
   return [...lines, ...separator, t('cli.ext.rejected'), ...rejected.map((line) => `  ${line}`)]
@@ -162,6 +134,7 @@ export async function runExtCommand(
 ): Promise<number> {
   const [subcommand, ...rest] = args
   if (subcommand === 'list' && rest.length === 0) return list(io, deps)
+  if (subcommand === 'install') return runInstall(rest, io, deps)
   const [id, ...extra] = rest
   if ((subcommand === 'enable' || subcommand === 'disable') && id && extra.length === 0) {
     return setEnabled(id, subcommand === 'enable', io, deps)

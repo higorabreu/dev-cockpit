@@ -1,0 +1,163 @@
+import {
+  builtInExtensions,
+  CONTRIBUTION_POINTS,
+  checkPackage,
+  type ErrorBody,
+  type ExtensionFolders,
+  type InstallChange,
+  type InstallPlan,
+  type InstallSource,
+  ok,
+  type PackageEntry,
+  parseInstallSource,
+  planInstall,
+  type Result,
+  type SourceRecord,
+  type Translate,
+} from '@dck/core'
+import { EXIT } from '../exit-codes.ts'
+import type { ExtDeps } from './commands.ts'
+import { describeFailure, formatContributions, printable } from './text.ts'
+
+interface Io {
+  out(text: string): void
+  err(text: string): void
+  readonly t: Translate
+}
+
+export interface InstallDeps {
+  readonly folders: ExtensionFolders
+  // True when stdin is a terminal the user can answer on
+  readonly interactive: boolean
+  ask(question: string): Promise<string>
+}
+
+// What a source brought, before any check
+interface Fetched {
+  readonly entries: readonly PackageEntry[]
+  readonly record: SourceRecord
+  // How the summary names the source
+  readonly from: string
+}
+
+const YES_FLAGS = new Set(['--yes', '-y'])
+// Both languages' words are accepted in both, so a habit from one never reads as a refusal
+const AFFIRMATIVE = new Set(['y', 'yes', 's', 'sim'])
+
+async function fetchSource(
+  source: InstallSource,
+  deps: InstallDeps,
+  t: Translate,
+): Promise<Result<Fetched, ErrorBody>> {
+  const read = await deps.folders.read(source.path)
+  if (!read.ok) return read
+  const { location, entries } = read.value
+  return ok({
+    entries,
+    record: { kind: 'folder', path: location },
+    from: t('cli.ext.install.from.folder', { path: location }),
+  })
+}
+
+function changeLine(change: InstallChange, t: Translate): string | undefined {
+  if (change.kind === 'new') return undefined
+  return t(`cli.ext.install.change.${change.kind}`, { version: change.from })
+}
+
+function question(plan: InstallPlan, t: Translate): string {
+  const { id, version } = plan.manifest
+  const { change } = plan
+  if (change.kind === 'new') return t('cli.ext.install.ask.new', { id, version })
+  if (change.kind === 'reinstall') return t('cli.ext.install.ask.reinstall', { id, version })
+  return t('cli.ext.install.ask.replace', { id, version, from: change.from })
+}
+
+export function formatInstallSummary(
+  plan: InstallPlan,
+  fetched: { readonly from: string; readonly location: string },
+  t: Translate,
+): string[] {
+  const { manifest } = plan
+  const labels = {
+    from: t('cli.ext.install.label.from'),
+    adds: t('cli.ext.install.label.adds'),
+    into: t('cli.ext.install.label.into'),
+  }
+  const width = Math.max(...Object.values(labels).map((label) => label.length))
+  const field = (label: string, value: string) => `  ${label.padEnd(width)}  ${value}`
+  const adds =
+    plan.contributions.length === 0
+      ? t('cli.ext.install.addsNothing')
+      : formatContributions(plan.contributions)
+  const change = changeLine(plan.change, t)
+  return [
+    `${manifest.id} ${manifest.version}  ${manifest.name}`,
+    ...(manifest.description === undefined ? [] : [`  ${manifest.description}`]),
+    field(labels.from, fetched.from),
+    field(labels.adds, adds),
+    field(labels.into, fetched.location),
+    ...(change === undefined ? [] : [`  ${change}`]),
+  ].map(printable)
+}
+
+const exitFor = (_error: ErrorBody) => EXIT.failed
+
+export async function runInstall(args: readonly string[], io: Io, deps: ExtDeps): Promise<number> {
+  const { t } = io
+  const yes = args.some((arg) => YES_FLAGS.has(arg))
+  const positional = args.filter((arg) => !YES_FLAGS.has(arg))
+  const [text, ...extra] = positional
+  if (text === undefined || extra.length > 0) {
+    io.err(`${t('cli.ext.usage')}\n`)
+    return EXIT.usage
+  }
+  const source = parseInstallSource(text)
+  if (source === undefined) {
+    io.err(`${t('cli.ext.install.badSource', { source: printable(text) })}\n`)
+    return EXIT.usage
+  }
+  // Checked before anything is fetched, so a script without --yes learns it at once
+  if (!yes && !deps.interactive) {
+    io.err(`${t('cli.ext.install.needsYes')}\n`)
+    return EXIT.usage
+  }
+
+  const failed = (error: ErrorBody) => {
+    io.err(`${describeFailure(error, t)}\n`)
+    return exitFor(error)
+  }
+  const fetched = await fetchSource(source, deps, t)
+  if (!fetched.ok) return failed(fetched.error)
+  const files = checkPackage(fetched.value.entries)
+  if (!files.ok) return failed(files.error)
+  const [found, disabled] = await Promise.all([deps.finder.find(), deps.disabled()])
+  const plan = planInstall({
+    files: files.value,
+    source: fetched.value.record,
+    candidates: [...builtInExtensions(deps.appVersion), ...found],
+    points: CONTRIBUTION_POINTS,
+    disabled,
+    appVersion: deps.appVersion,
+    locationOf: deps.folders.locationOf,
+  })
+  if (!plan.ok) return failed(plan.error)
+
+  const { id, version } = plan.value.manifest
+  const location = deps.folders.locationOf(id)
+  io.out(
+    `${formatInstallSummary(plan.value, { from: fetched.value.from, location }, t).join('\n')}\n`,
+  )
+  if (!yes) {
+    const answer = await deps.ask(printable(question(plan.value, t)))
+    if (!AFFIRMATIVE.has(answer.trim().toLowerCase())) {
+      io.out(`${t('cli.ext.install.declined')}\n`)
+      return EXIT.failed
+    }
+  }
+
+  const written = await deps.folders.install(id, plan.value.files, plan.value.replacing)
+  if (!written.ok) return failed(written.error)
+  io.out(`${printable(t('cli.ext.install.done', { id, version }))}\n`)
+  if (plan.value.disabled) io.out(`${printable(t('cli.ext.install.stillDisabled', { id }))}\n`)
+  return EXIT.ok
+}

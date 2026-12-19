@@ -1,6 +1,6 @@
 # Installing extensions
 
-**Status:** Proposed, waiting for approval (D111 when decided).
+**Status:** Approved on 2026-12-19, in progress (D111).
 
 ## Goal
 
@@ -197,22 +197,20 @@ Dependencies reuse `DCK-EXT-002`, a version mismatch with npm reuses `DCK-EXT-00
 
 ## Tasks
 
-- [ ] XI-T1. Refactor: move the `ext` commands to `cli/src/ext/` with their tests, no behavior change.
-- [ ] XI-T2. Core: `parseInstallSource`, `readTar`, `checkPackage` with the limits, the npm packument
-  schema and version pick, `planInstall` and `planRemove`; codes `DCK-EXT-004` to `008` with both
-  catalogs. (I1, I3 to I6, I10, I15)
-- [ ] XI-T3. Ports and fakes: `ExtensionFolders`, `GitSnapshot`, `TarballDownload`. (I16)
-- [ ] XI-T4. `extension-files`: folder reader (lstat, limits while walking, `.git` skipped), the staged
-  store with rollback and leftovers cleanup, the finder skipping hidden folders. (I2, I4, I12, I13)
-- [ ] XI-T5. `node-git`: `createGitSnapshot`. (I8, I9)
-- [ ] XI-T6. `node-fetch`: `createTarballDownload` (cap, SHA-512 before inflate, bounded inflate). (I6)
-- [ ] XI-T7. Settings: `extensions.registry`. (I7)
-- [ ] XI-T8. CLI: `install` and `remove`, the summary, the question and `--yes`, exit codes, usage and
-  help text. (I2, I10, I11, I13, I14)
-- [ ] XI-T9. Docs: `docs/extensions.md` (Shipped table, an "Installing and removing" section, the
-  error table, the usage line, hidden folders in the finder), `plans/extensions.md` (phase 1b becomes
-  installing extensions, packs gone, EXT-T9 points here), `docs/roadmap.md` (milestone E: installing
-  shipped), D111 in `docs/decisions.md`. Gate. (I16)
+One commit each, in this order, the gate green after every one (the orchestrator's ruling on Q1).
+
+- [x] XI-T1. Refactor: the `ext` commands move to `cli/src/ext/` with their tests, and the finder skips
+  hidden folders. No other change in behavior.
+- [x] XI-T2. The folder source and the shared pipeline: `parseInstallSource` (folders), `checkPackage`,
+  `manifestOf`, `planInstall`, `contributionCounts` (also the last column of `dck ext list`), the
+  `ExtensionFolders` port and its adapter (folder reader, staged store, stale staging cleanup), the
+  prompt, `dck ext install <folder>`, codes `DCK-EXT-004`, `006` and `008`. (I1 to I4, I10 to I12, I14 to
+  I16)
+- [ ] XI-T3. npm: the source shape, `readTar`, the packument, `extensions.registry`, `TarballDownload` in
+  `node-fetch`, codes `DCK-EXT-005` and `007`. (I5 to I7)
+- [ ] XI-T4. git: the source shape and `GitSnapshot` in `node-git`. (I8, I9)
+- [ ] XI-T5. `dck ext remove`. (I13)
+- [ ] XI-T6. Docs and D111. (I16)
 
 ## Out of scope
 

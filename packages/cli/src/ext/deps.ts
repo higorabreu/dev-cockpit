@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { createFileExtensionFinder } from '@dck/adapter-extension-files'
+import { createExtensionFolders, createFileExtensionFinder } from '@dck/adapter-extension-files'
 import {
   EXTENSION_API_VERSION,
   type Logger,
@@ -23,15 +23,23 @@ export interface ExtDepsOptions {
   readFile(path: string): Promise<string | undefined>
   // Replaces the file as a whole (a temporary file, then a rename); false when it could not
   writeFile(path: string, text: string): Promise<boolean>
+  // What a relative folder given to `install` is read against
+  readonly cwd: string
+  readonly interactive: boolean
+  ask(question: string): Promise<string>
 }
 
 export function createExtDeps(options: ExtDepsOptions): ExtDeps {
   const { configDir, appVersion, logger } = options
   const settingsFile = join(configDir, 'settings.json')
+  const installedDir = join(configDir, 'extensions')
   return {
     appVersion,
+    interactive: options.interactive,
+    ask: options.ask,
+    folders: createExtensionFolders({ installedDir, cwd: options.cwd, logger }),
     finder: createFileExtensionFinder({
-      installedDir: join(configDir, 'extensions'),
+      installedDir,
       globalDir: configDir,
       repositoryDir: join(options.repositoryRoot, '.dck'),
       // No contribution point has a folder of its own: connectors only come built in

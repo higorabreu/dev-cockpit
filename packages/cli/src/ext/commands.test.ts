@@ -67,6 +67,13 @@ function setup(
       return options.save ?? { kind: 'saved' as const }
     },
     appVersion: APP_VERSION,
+    folders: {
+      read: () => Promise.reject(new Error('invariant: these tests install nothing')),
+      install: () => Promise.reject(new Error('invariant: these tests install nothing')),
+      locationOf: (name: string) => `/home/ana/.config/dck/extensions/${name}`,
+    },
+    interactive: false,
+    ask: async () => '',
   }
   return { run: (args: string[]) => runExtCommand(args, io, deps), deps, out, err, saved }
 }
@@ -211,7 +218,9 @@ describe('runExtCommand', () => {
     const code = await run(['--help'])
 
     expect(code).toBe(EXIT.ok)
-    expect(err.join('')).toBe('Usage: dck ext list | enable <id> | disable <id>\n')
+    expect(err.join('')).toBe(
+      'Usage: dck ext list | install <folder> [--yes] | enable <id> | disable <id>\n',
+    )
   })
 
   it('should show only the built-in extensions with their source when nothing else is found', async () => {
@@ -221,7 +230,7 @@ describe('runExtCommand', () => {
 
     expect(code).toBe(EXIT.ok)
     expect(cli.out.join('')).toBe(
-      `${BUILT_IN_EXTENSION_ID}  0.3.0  built-in  active\ndck.github    0.3.0  built-in  active\ndck.gitlab    0.3.0  built-in  active\ndck.jira      0.3.0  built-in  active\n`,
+      `${BUILT_IN_EXTENSION_ID}  0.3.0  built-in  active\ndck.github    0.3.0  built-in  active  connectors (1)\ndck.gitlab    0.3.0  built-in  active  connectors (1)\ndck.jira      0.3.0  built-in  active  connectors (1)\n`,
     )
     expect(cli.err).toEqual([])
   })
@@ -235,9 +244,9 @@ describe('runExtCommand', () => {
     expect(cli.out.join('')).toBe(
       [
         'dck.built-in  0.3.0  built-in    active',
-        'dck.github    0.3.0  built-in    active',
-        'dck.gitlab    0.3.0  built-in    active',
-        'dck.jira      0.3.0  built-in    active',
+        'dck.github    0.3.0  built-in    active    connectors (1)',
+        'dck.gitlab    0.3.0  built-in    active    connectors (1)',
+        'dck.jira      0.3.0  built-in    active    connectors (1)',
         'acme.commits  1.0.0  installed   active',
         'ana.personal  2.0.0  global      disabled',
         'acme.backend  0.1.0  repository  active',
@@ -263,7 +272,7 @@ describe('runExtCommand', () => {
     await cli.run(['list'])
 
     expect(cli.out.join('')).toBe(
-      'dck.built-in  0.3.0  embutida  ativa\ndck.github    0.3.0  embutida  ativa\ndck.gitlab    0.3.0  embutida  ativa\ndck.jira      0.3.0  embutida  ativa\n',
+      'dck.built-in  0.3.0  embutida  ativa\ndck.github    0.3.0  embutida  ativa  connectors (1)\ndck.gitlab    0.3.0  embutida  ativa  connectors (1)\ndck.jira      0.3.0  embutida  ativa  connectors (1)\n',
     )
   })
 
@@ -273,7 +282,9 @@ describe('runExtCommand', () => {
     const code = await cli.run(['voar'])
 
     expect(code).toBe(EXIT.usage)
-    expect(cli.err.join('')).toBe('Usage: dck ext list | enable <id> | disable <id>\n')
+    expect(cli.err.join('')).toBe(
+      'Usage: dck ext list | install <folder> [--yes] | enable <id> | disable <id>\n',
+    )
     expect(cli.out).toEqual([])
   })
 
@@ -283,7 +294,9 @@ describe('runExtCommand', () => {
     const code = await cli.run([])
 
     expect(code).toBe(EXIT.usage)
-    expect(cli.err.join('')).toBe('Uso: dck ext list | enable <id> | disable <id>\n')
+    expect(cli.err.join('')).toBe(
+      'Uso: dck ext list | install <pasta> [--yes] | enable <id> | disable <id>\n',
+    )
   })
 })
 

@@ -1,0 +1,294 @@
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createJsoncSettingsText } from '@dck/adapter-jsonc'
+import { createTranslator, type Locale, silentLogger } from '@dck/core'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { EXIT } from '../exit-codes.ts'
+import { runExtCommand } from './commands.ts'
+import { createExtDeps } from './deps.ts'
+
+let root = ''
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'dck-install-'))
+})
+
+afterEach(() => rm(root, { recursive: true, force: true }))
+
+const manifest = (overrides: Record<string, unknown> = {}) => ({
+  id: 'acme.nord',
+  name: 'Nord',
+  version: '1.2.0',
+  description: 'Nord colors',
+  apiVersion: 1,
+  engines: { dck: '>=0.2.0' },
+  ...overrides,
+})
+
+async function fixture(name: string, content: unknown, extra: Record<string, string> = {}) {
+  const folder = join(root, 'src', name)
+  await mkdir(folder, { recursive: true })
+  await writeFile(join(folder, 'dck-extension.json'), JSON.stringify(content))
+  for (const [path, text] of Object.entries(extra)) {
+    await mkdir(join(folder, path, '..'), { recursive: true })
+    await writeFile(join(folder, path), text)
+  }
+  return folder
+}
+
+interface Options {
+  readonly interactive?: boolean
+  readonly answer?: string
+  readonly locale?: Locale
+  readonly settings?: unknown
+}
+
+async function run(args: string[], options: Options = {}) {
+  if (options.settings !== undefined) {
+    await writeFile(join(root, 'config', 'settings.json'), JSON.stringify(options.settings))
+  }
+  const out: string[] = []
+  const err: string[] = []
+  const questions: string[] = []
+  const deps = createExtDeps({
+    configDir: join(root, 'config'),
+    repositoryRoot: join(root, 'project'),
+    appVersion: '0.3.0',
+    logger: silentLogger,
+    text: createJsoncSettingsText(),
+    readFile: (path) => readFile(path, 'utf8').catch(() => undefined),
+    writeFile: async () => false,
+    cwd: join(root, 'src'),
+    interactive: options.interactive ?? true,
+    ask: async (question) => {
+      questions.push(question)
+      return options.answer ?? 'y'
+    },
+  })
+  const io = {
+    out: (text: string) => void out.push(text),
+    err: (text: string) => void err.push(text),
+    t: createTranslator(options.locale ?? 'en').t,
+  }
+  const code = await runExtCommand(args, io, deps)
+  return { code, out: out.join(''), err: err.join(''), questions }
+}
+
+const target = () => join(root, 'config', 'extensions', 'acme.nord')
+const installedFiles = () => readdir(target()).catch(() => [])
+
+beforeEach(async () => {
+  await mkdir(join(root, 'config'), { recursive: true })
+})
+
+describe('dck ext install from a folder', () => {
+  it('should show the summary, ask and install the extension when the user agrees', async () => {
+    await fixture('nord', manifest(), { 'README.md': 'Nord' })
+
+    const result = await run(['install', './nord'])
+
+    expect(result.code).toBe(EXIT.ok)
+    expect(result.questions).toEqual(['Install acme.nord 1.2.0? [y/N] '])
+    expect(result.out).toBe(
+      [
+        'acme.nord 1.2.0  Nord',
+        '  Nord colors',
+        `  From  folder ${join(root, 'src', 'nord')}`,
+        '  Adds  nothing yet',
+        `  Into  ${target()}`,
+        'acme.nord 1.2.0 installed',
+        '',
+      ].join('\n'),
+    )
+    expect((await installedFiles()).sort()).toEqual([
+      '.dck-source.json',
+      'README.md',
+      'dck-extension.json',
+    ])
+    expect(JSON.parse(await readFile(join(target(), '.dck-source.json'), 'utf8'))).toEqual({
+      kind: 'folder',
+      path: join(root, 'src', 'nord'),
+    })
+  })
+
+  it('should list the extension as installed when the install is done', async () => {
+    await fixture('nord', manifest())
+    await run(['install', './nord', '--yes'])
+    const lines: string[] = []
+
+    await runExtCommand(
+      ['list'],
+      { out: (text) => void lines.push(text), err: () => {}, t: createTranslator('en').t },
+      createExtDeps({
+        configDir: join(root, 'config'),
+        repositoryRoot: join(root, 'project'),
+        appVersion: '0.3.0',
+        logger: silentLogger,
+        text: createJsoncSettingsText(),
+        readFile: async () => undefined,
+        writeFile: async () => false,
+        cwd: root,
+        interactive: false,
+        ask: async () => '',
+      }),
+    )
+
+    expect(lines.join('')).toContain('acme.nord     1.2.0  installed  active')
+  })
+
+  it('should install without asking when --yes is given', async () => {
+    await fixture('nord', manifest())
+
+    const result = await run(['install', '--yes', './nord'], { interactive: false })
+
+    expect(result.code).toBe(EXIT.ok)
+    expect(result.questions).toEqual([])
+    expect(await installedFiles()).toContain('dck-extension.json')
+  })
+
+  it('should write nothing and fail when the user declines', async () => {
+    await fixture('nord', manifest())
+
+    const result = await run(['install', './nord'], { answer: 'n' })
+
+    expect(result.code).toBe(EXIT.failed)
+    expect(result.out).toContain('Nothing was installed.')
+    expect(await installedFiles()).toEqual([])
+  })
+
+  it('should accept the Portuguese yes when the user answers sim', async () => {
+    await fixture('nord', manifest())
+
+    const result = await run(['install', './nord'], { answer: ' Sim ', locale: 'pt-BR' })
+
+    expect(result.code).toBe(EXIT.ok)
+    expect(result.questions).toEqual(['Instalar acme.nord 1.2.0? [s/N] '])
+    expect(result.out).toContain('acme.nord 1.2.0 instalada')
+  })
+
+  it('should refuse before reading anything when there is no terminal and no --yes', async () => {
+    const result = await run(['install', './missing'], { interactive: false })
+
+    expect(result.code).toBe(EXIT.usage)
+    expect(result.err).toBe(
+      'There is no terminal to confirm the install. Add --yes to install without asking.\n',
+    )
+  })
+
+  it('should say it is an upgrade and replace the copy when a newer version is installed', async () => {
+    await fixture('nord', manifest())
+    await run(['install', './nord', '--yes'])
+    await fixture('nord-next', manifest({ version: '1.3.0' }))
+
+    const result = await run(['install', './nord-next'])
+
+    expect(result.out).toContain('  Upgrade from 1.2.0\n')
+    expect(result.questions).toEqual(['Replace acme.nord 1.2.0 with 1.3.0? [y/N] '])
+    expect(JSON.parse(await readFile(join(target(), 'dck-extension.json'), 'utf8')).version).toBe(
+      '1.3.0',
+    )
+  })
+
+  it('should say it is a downgrade when an older version is installed over a newer one', async () => {
+    await fixture('nord', manifest({ version: '1.3.0' }))
+    await run(['install', './nord', '--yes'])
+    await fixture('nord-old', manifest())
+
+    const result = await run(['install', './nord-old', '--yes'])
+
+    expect(result.out).toContain('  Downgrade from 1.3.0\n')
+  })
+
+  it('should ask to reinstall when the same version is installed again', async () => {
+    await fixture('nord', manifest())
+    await run(['install', './nord', '--yes'])
+
+    const result = await run(['install', './nord'])
+
+    expect(result.out).toContain('  Reinstall of the same version\n')
+    expect(result.questions).toEqual(['Reinstall acme.nord 1.2.0? [y/N] '])
+  })
+
+  it('should say the extension stays disabled when its id is in the disabled list', async () => {
+    await fixture('nord', manifest())
+
+    const result = await run(['install', './nord', '--yes'], {
+      settings: { extensions: { disabled: ['acme.nord'] } },
+    })
+
+    expect(result.out).toContain(
+      'acme.nord stays disabled. Turn it on with dck ext enable acme.nord.\n',
+    )
+  })
+
+  it('should translate the summary when the locale is pt-BR', async () => {
+    await fixture('nord', manifest())
+
+    const result = await run(['install', './nord', '--yes'], { locale: 'pt-BR' })
+
+    expect(result.out.split('\n').slice(2, 5)).toEqual([
+      `  Origem    pasta ${join(root, 'src', 'nord')}`,
+      '  Adiciona  nada ainda',
+      `  Destino   ${target()}`,
+    ])
+  })
+
+  it('should refuse a folder with a link and write nothing when the package is unsafe', async () => {
+    const folder = await fixture('nord', manifest())
+    await symlink('/etc/passwd', join(folder, 'passwd'))
+
+    const result = await run(['install', './nord', '--yes'])
+
+    expect(result.code).toBe(EXIT.failed)
+    expect(result.err).toBe('Unsafe extension package: "passwd" is a link or a special file\n')
+    expect(await readdir(join(root, 'config'))).toEqual([])
+  })
+
+  it('should refuse the reserved dck owner and write nothing when the manifest uses it', async () => {
+    await fixture('nord', manifest({ id: 'dck.nord' }))
+
+    const result = await run(['install', './nord', '--yes'])
+
+    expect(result.code).toBe(EXIT.failed)
+    expect(result.err).toBe('Invalid extension manifest: dck.nord: the dck owner is reserved\n')
+    expect(await readdir(join(root, 'config'))).toEqual([])
+  })
+
+  it('should refuse a connector and write nothing when an installed extension declares one', async () => {
+    await fixture('nord', manifest({ contributes: { connectors: [] } }))
+
+    const result = await run(['install', './nord', '--yes'])
+
+    expect(result.code).toBe(EXIT.failed)
+    expect(result.err).toContain('Extension feature not supported by this version')
+  })
+
+  it('should be not found when the folder has no manifest', async () => {
+    await mkdir(join(root, 'src', 'empty'), { recursive: true })
+
+    const result = await run(['install', './empty', '--yes'])
+
+    expect(result.code).toBe(EXIT.failed)
+    expect(result.err).toBe(
+      'Extension source not found: no dck-extension.json at the root of the package\n',
+    )
+  })
+
+  it.each([
+    ['no source', ['install']],
+    ['two sources', ['install', './a', './b']],
+  ])('should print the usage and fail when the command has %s', async (_label, args) => {
+    const result = await run(args)
+
+    expect(result.code).toBe(EXIT.usage)
+    expect(result.err).toMatch(/^Usage: dck ext list \| install/)
+  })
+
+  it('should fail with the usage code when the source has no known shape', async () => {
+    const result = await run(['install', 'ftp:nord'])
+
+    expect(result.code).toBe(EXIT.usage)
+    expect(result.err).toContain('ftp:nord')
+  })
+})

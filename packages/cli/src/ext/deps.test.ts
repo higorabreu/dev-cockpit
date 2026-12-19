@@ -41,6 +41,9 @@ const deps = () =>
       await writeFile(path, text)
       return true
     },
+    cwd: root,
+    interactive: false,
+    ask: async () => '',
   })
 
 async function list() {
@@ -63,9 +66,9 @@ describe('createExtDeps', () => {
     expect(code).toBe(0)
     expect(lines).toEqual([
       'dck.built-in  0.3.0  built-in  active',
-      'dck.github    0.3.0  built-in  active',
-      'dck.gitlab    0.3.0  built-in  active',
-      'dck.jira      0.3.0  built-in  active',
+      'dck.github    0.3.0  built-in  active  connectors (1)',
+      'dck.gitlab    0.3.0  built-in  active  connectors (1)',
+      'dck.jira      0.3.0  built-in  active  connectors (1)',
     ])
   })
 
@@ -81,9 +84,9 @@ describe('createExtDeps', () => {
 
     expect(lines).toEqual([
       'dck.built-in  0.3.0  built-in   active',
-      'dck.github    0.3.0  built-in   active',
-      'dck.gitlab    0.3.0  built-in   active',
-      'dck.jira      0.3.0  built-in   active',
+      'dck.github    0.3.0  built-in   active    connectors (1)',
+      'dck.gitlab    0.3.0  built-in   active    connectors (1)',
+      'dck.jira      0.3.0  built-in   active    connectors (1)',
       'acme.commits  1.0.0  installed  active',
       'acme.reviews  1.0.0  installed  disabled',
     ])
@@ -176,7 +179,7 @@ describe('createExtDeps saveDisabled', () => {
     await run(['ext', 'enable', 'dck.gitlab'])
     const enabled = await run(['ext', 'list'])
 
-    expect(disabled).toContain('dck.gitlab    0.3.0  built-in  disabled')
-    expect(enabled).toContain('dck.gitlab    0.3.0  built-in  active')
+    expect(disabled).toContain('dck.gitlab    0.3.0  built-in  disabled  connectors (1)')
+    expect(enabled).toContain('dck.gitlab    0.3.0  built-in  active  connectors (1)')
   })
 })

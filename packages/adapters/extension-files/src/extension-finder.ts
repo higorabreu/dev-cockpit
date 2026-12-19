@@ -6,10 +6,11 @@ import {
   type ImplicitSource,
   implicitManifest,
   type Logger,
+  MANIFEST_FILE,
   silentLogger,
 } from '@dck/core'
 
-export const MANIFEST_FILE = 'dck-extension.json'
+export { MANIFEST_FILE }
 
 export interface FolderEntry {
   readonly name: string
