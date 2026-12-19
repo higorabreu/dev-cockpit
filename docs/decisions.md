@@ -2453,3 +2453,29 @@ away the simplest path, dropping a file in a folder, and wait on the installer. 
 adds the extension path where it pays off.
 **How to revert:** nothing is built yet; drop the `themes` point from `docs/extensions.md` and the line in
 `plans/themes.md`.
+
+## D112. Code extensions run in one extension host that the daemon starts on demand (proposed)
+
+**Status:** proposed; the open questions of [plans/extension-host.md](../plans/extension-host.md) are
+decided by the maintainer before its step 2.
+**Decision:** phase 3 of the extensions plan, refining D35. An extension's code (`main`, a bundled
+JavaScript file, only from the `installed` source) runs in one shared extension host process, a child of
+the daemon with the daemon's binary, started on the first call for a connector of an approved, enabled
+code extension and stopped after 10 minutes with no call; with none there is no process. The daemon and
+the host speak JSON-RPC 2.0 over the child's Node IPC channel; a crash restarts it three times with
+backoff and the next crash within 5 minutes stops it. Activation is inferred from contributions, with no
+`activationEvents`. The API (`@dck/extension-api`, types only, the object passed to `activate`) has in
+version 1 only what the three connectors use: `http.get`, `log`, `connectors.register`, and the account
+with its token handed in per call. Permissions (running code, network hosts) are shown at install,
+approved into `extension-approvals.json` outside `settings.json`, honored by the host API and asked again
+when they grow or the source changes; they are not a sandbox. Dependencies are bundled, never installed.
+The built-in connectors stay in the daemon, their registry entries wrapped by one `ConnectorSource` port
+that an installed connector also reaches through the host, and the account checks move from the window
+to the daemon.
+**Reason:** a host costs about 30 MB (measured 2026-12-19, Electron 45.7.0 as Node), and the idle cockpit
+has 28 MB left under its budget, so the host runs only for the users who install code, and the built-ins,
+which every user with an account runs, do not move into it. Starting from the daemon keeps one home for
+connector code that outlives the window (D2). The API is extracted from the three real connectors (D5).
+**Accepted cost:** extension code runs with the user's rights; an installed connector's error texts name
+no service; connecting an account needs the daemon.
+**How to revert:** nothing is built yet; drop the plan and this entry.
