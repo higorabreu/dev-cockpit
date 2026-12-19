@@ -53,11 +53,11 @@ export function createComposeInspector(options: ComposeInspectorOptions = {}): C
   const cache = new Map<string, { at: number; value: ComposeStatus }>()
 
   return {
-    async status(cwd): Promise<ComposeStatus> {
+    async status(cwd, fresh = false): Promise<ComposeStatus> {
       const file = await findComposeFile(cwd, options.stopAt)
       if (!file) return { kind: 'none' }
       const cached = cache.get(file)
-      if (cached && now() - cached.at < CACHE_MS) return cached.value
+      if (!fresh && cached && now() - cached.at < CACHE_MS) return cached.value
       const output = await run(file)
       const value: ComposeStatus =
         output === undefined

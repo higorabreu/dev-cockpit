@@ -283,5 +283,30 @@
     "category": "unavailable",
     "retryable": false,
     "rpc": -32053
+  },
+  "DCK-DKR-001": {
+    "category": "unavailable",
+    "retryable": true,
+    "rpc": -32054
+  },
+  "DCK-DKR-002": {
+    "category": "unavailable",
+    "retryable": true,
+    "rpc": -32055
+  },
+  "DCK-DKR-003": {
+    "category": "not_found",
+    "retryable": false,
+    "rpc": -32056
+  },
+  "DCK-DKR-004": {
+    "category": "not_found",
+    "retryable": false,
+    "rpc": -32057
+  },
+  "DCK-DKR-005": {
+    "category": "unavailable",
+    "retryable": true,
+    "rpc": -32058
   }
 }

@@ -1,0 +1,4 @@
+# A test's focus targets ('erow-acme-api-1-stop') read as an API key after the word api; the test builds
+# them from the action names since, but these commits stay in the history the scan reads
+29a705839dd96cd7ca57d7c50d41e64f2589a06e:packages/ui/src/panel/environment-section.test.ts:generic-api-key:196
+7ba6dcab52b2870ba63d244fbce45ac9454495e1:packages/ui/src/panel/environment-section.test.ts:generic-api-key:212

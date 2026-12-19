@@ -109,3 +109,12 @@ export function duplicateLabel(labels: readonly string[], label: string): string
   while (labels.includes(`${base}(${index})`)) index += 1
   return `${base}(${index})`
 }
+
+// A project opened again gets one more tab, numbered the way a duplicate is
+export function projectTabLabel(
+  labels: readonly string[],
+  name: string,
+  openAlready: boolean,
+): string {
+  return openAlready ? duplicateLabel(labels, name) : name
+}
