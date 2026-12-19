@@ -31,8 +31,7 @@ export type ContainerAction = 'restart' | 'stop' | 'start'
 export type ProjectAction = 'up' | 'down'
 
 export type ComposeAction =
-  | { readonly kind: ContainerAction; readonly service: string }
-  | { readonly kind: ProjectAction }
+  { readonly kind: ContainerAction; readonly service: string } | { readonly kind: ProjectAction }
 
 // The project the user saw: the tab may have moved to another folder since the list was drawn
 export interface ComposeRequest {
