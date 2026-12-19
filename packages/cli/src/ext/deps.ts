@@ -8,8 +8,8 @@ import {
   type SettingsText,
   settingsEdits,
 } from '@dck/core'
-import type { ExtDeps } from './ext-commands.ts'
-import { settingsFromText } from './settings-file.ts'
+import { settingsFromText } from '../settings-file.ts'
+import type { ExtDeps } from './commands.ts'
 
 export interface ExtDepsOptions {
   // The window's data folder, where settings.json and the extensions folder live

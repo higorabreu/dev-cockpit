@@ -236,7 +236,8 @@ When the same `id` comes from more than one source, the highest source wins and 
 the same `id` in the same source are an error: the first by location is kept and the other is refused
 (`DCK-EXT-001`).
 
-In the extensions folder a subfolder without a manifest is skipped, and a linked folder counts as a folder.
+In the extensions folder a subfolder without a manifest is skipped, so is a hidden one (its name starts
+with a dot, as an install in progress does), and a linked folder counts as a folder.
 A manifest that cannot be read or is not valid JSON is still listed, as refused.
 
 ### The built-in extensions

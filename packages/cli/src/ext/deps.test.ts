@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { createJsoncSettingsText } from '@dck/adapter-jsonc'
 import { createTranslator, silentLogger } from '@dck/core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { runCli } from './cli.ts'
-import { createExtDeps } from './ext-deps.ts'
+import { runCli } from '../cli.ts'
+import { createExtDeps } from './deps.ts'
 
 let root = ''
 

@@ -10,8 +10,8 @@ import {
   loadExtensions,
 } from '@dck/core'
 import { describe, expect, it } from 'vitest'
-import { EXIT, runCli } from './cli.ts'
-import { formatExtensionList, runExtCommand, type SaveDisabled } from './ext-commands.ts'
+import { EXIT, runCli } from '../cli.ts'
+import { formatExtensionList, runExtCommand, type SaveDisabled } from './commands.ts'
 
 const APP_VERSION = '0.3.0'
 
