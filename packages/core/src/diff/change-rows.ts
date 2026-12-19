@@ -5,13 +5,7 @@ import { type DiffGap, diffRows } from './rows.ts'
 // Why a file shows no lines: it cannot be read here, its content waits to be asked for, or it starts
 // collapsed until asked
 export type FileNotice =
-  | 'omitted'
-  | 'non-utf8'
-  | 'binary'
-  | 'generated'
-  | 'large'
-  | 'no-content'
-  | 'unloaded'
+  'omitted' | 'non-utf8' | 'binary' | 'generated' | 'large' | 'no-content' | 'unloaded'
 
 export function fileNotice(file: DiffFile, shownAnyway: boolean): FileNotice | undefined {
   if (file.unloaded) return 'unloaded'
