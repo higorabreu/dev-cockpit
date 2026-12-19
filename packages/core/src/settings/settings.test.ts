@@ -38,11 +38,17 @@ describe('parseSettings', () => {
         cursorBlink: true,
         macOptionAsMeta: 'left',
       },
-      window: { heightRatio: 0.5, panelOnFullHeight: true, restoreTabs: true },
+      window: {
+        heightRatio: 0.5,
+        panelOnFullHeight: true,
+        alwaysOnTop: true,
+        restoreTabs: true,
+        resumeAgents: true,
+      },
       shortcuts: { toggleWindow: 'F12', holdTrigger: null, keys: {} },
       projects: { root: null, depth: 2 },
       connections: {},
-      system: { notifyAfterSeconds: 30, agentConnectHint: true, updates: 'off' },
+      system: { notifyAfterSeconds: 30, agentConnect: true, updates: 'off' },
       review: { layout: 'auto', sideRatio: 0.5, stackedRatio: 0.5, bases: {} },
       files: { autoSave: true, autoMerge: true, openPathsInCockpit: true },
       extensions: { disabled: [] },
@@ -93,6 +99,17 @@ describe('parseSettings', () => {
     expect(settings.window.heightRatio).toBe(0.3)
   })
 
+  it('should keep the window in front unless the file turns it off when it reads the window', () => {
+    // Arrange
+    const raw = [{ window: { alwaysOnTop: false } }, { window: { alwaysOnTop: 'no' } }, {}]
+
+    // Act
+    const values = raw.map((value) => parseSettings(value).window.alwaysOnTop)
+
+    // Assert
+    expect(values).toEqual([false, true, true])
+  })
+
   it('should round whole number fields when they have decimals', () => {
     expect(parseSettings({ fontSize: 15.6 }).fontSize).toBe(16)
   })
@@ -117,11 +134,15 @@ describe('parseSettings', () => {
     expect(parseSettings({ projects: { root: '   ' } }).projects.root).toBeNull()
   })
 
-  it('should keep the agent connect hint on unless it was turned off when reading', () => {
-    expect(parseSettings({ system: { agentConnectHint: false } }).system.agentConnectHint).toBe(
-      false,
+  it('should keep agents connecting on their own unless it was turned off when reading', () => {
+    expect(parseSettings({ system: { agentConnect: false } }).system.agentConnect).toBe(false)
+    expect(parseSettings({ system: { agentConnect: 'no' } }).system.agentConnect).toBe(true)
+  })
+
+  it('should drop the old connect hint switch when reading a file that still has it', () => {
+    expect(parseSettings({ system: { agentConnectHint: false } }).system).not.toHaveProperty(
+      'agentConnectHint',
     )
-    expect(parseSettings({ system: { agentConnectHint: 'no' } }).system.agentConnectHint).toBe(true)
   })
 
   it('should keep saving and merging files on unless a boolean turned them off when reading', () => {
@@ -305,7 +326,13 @@ describe('mergeSettings', () => {
   it('should change only the given field and keep the rest when merging a patch', () => {
     const merged = mergeSettings(defaultSettings, { window: { heightRatio: 0.7 } })
 
-    expect(merged.window).toEqual({ heightRatio: 0.7, panelOnFullHeight: true, restoreTabs: true })
+    expect(merged.window).toEqual({
+      heightRatio: 0.7,
+      panelOnFullHeight: true,
+      alwaysOnTop: true,
+      restoreTabs: true,
+      resumeAgents: true,
+    })
     expect(merged.theme).toBe('dark')
   })
 

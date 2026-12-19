@@ -49,6 +49,17 @@ describe('catalogs', () => {
     }
   })
 
+  // The interface says "agent"; which agents a feature covers is in docs/agents.md
+  it('should name no agent when an interface text speaks of one', () => {
+    for (const locale of ['pt-BR', 'en'] as const) {
+      const named = Object.entries(catalogs[locale]).filter(([, text]) =>
+        /claude|codex/i.test(text),
+      )
+
+      expect(named, locale).toEqual([])
+    }
+  })
+
   it('should give every plural base both forms when it has a plural', () => {
     for (const locale of ['pt-BR', 'en'] as const) {
       const keys = Object.keys(catalogs[locale])

@@ -4,14 +4,26 @@ import { describe, expect, it } from 'vitest'
 import { createKeymap, type Keyboard } from '../platform/keymap.ts'
 import { attachClipboard } from './clipboard-behavior.ts'
 
-function setup(nativeMiddlePaste: boolean, selection = '', keyboard: Keyboard = 'pc') {
+type MouseTracking = Terminal['modes']['mouseTrackingMode']
+
+function setup(
+  nativeMiddlePaste: boolean,
+  selection = '',
+  keyboard: Keyboard = 'pc',
+  mouseTrackingMode: MouseTracking = 'none',
+) {
   const pasted: string[] = []
+  let focuses = 0
   const menus: [number, number][] = []
   const terminal = {
     hasSelection: () => selection !== '',
     getSelection: () => selection,
     paste: (text: string) => void pasted.push(text),
     onSelectionChange: () => ({ dispose() {} }),
+    modes: { mouseTrackingMode },
+    focus: () => {
+      focuses += 1
+    },
   } as unknown as Terminal
   const element = document.createElement('div')
   document.body.replaceChildren(element)
@@ -26,7 +38,7 @@ function setup(nativeMiddlePaste: boolean, selection = '', keyboard: Keyboard = 
     openMenu: (x, y) => void menus.push([x, y]),
   })
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
-  return { behavior, element, pasted, copied, menus, settle }
+  return { behavior, element, pasted, copied, menus, settle, focused: () => focuses }
 }
 
 const key = (init: KeyboardEventInit) =>
@@ -116,6 +128,58 @@ describe('attachClipboard', () => {
     expect(event.defaultPrevented).toBe(true)
     expect(menus).toEqual([[120, 48]])
     expect(pasted).toEqual([])
+  })
+
+  it('should keep the right and middle buttons from xterm when the program reads the mouse', () => {
+    // Arrange
+    const { element, focused } = setup(true, '', 'pc', 'any')
+    const screen = document.createElement('div')
+    element.append(screen)
+    const reached: number[] = []
+    screen.addEventListener('mousedown', (event) => reached.push(event.button))
+    const press = (button: number) => {
+      const event = new MouseEvent('mousedown', { button, bubbles: true, cancelable: true })
+      screen.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+
+    // Act
+    const prevented = [press(0), press(1), press(2)]
+
+    // Assert
+    expect(reached).toEqual([0])
+    expect(prevented).toEqual([false, true, true])
+    expect(focused()).toBe(2)
+  })
+
+  it('should let every button reach xterm when no program reads the mouse', () => {
+    // Arrange
+    const { element, focused } = setup(true)
+    const screen = document.createElement('div')
+    element.append(screen)
+    const reached: number[] = []
+    screen.addEventListener('mousedown', (event) => reached.push(event.button))
+
+    // Act
+    for (const button of [0, 1, 2])
+      screen.dispatchEvent(new MouseEvent('mousedown', { button, bubbles: true }))
+
+    // Assert
+    expect(reached).toEqual([0, 1, 2])
+    expect(focused()).toBe(0)
+  })
+
+  it('should paste once on a right click when the program reads the mouse', async () => {
+    // Arrange
+    const { element, pasted, settle } = setup(true, '', 'pc', 'vt200')
+
+    // Act
+    element.dispatchEvent(new MouseEvent('mousedown', { button: 2, cancelable: true }))
+    element.dispatchEvent(new MouseEvent('contextmenu', { cancelable: true }))
+    await settle()
+
+    // Assert
+    expect(pasted).toEqual(['from clipboard'])
   })
 
   it('should keep Ctrl+click from the terminal when the keyboard is a Mac one', () => {

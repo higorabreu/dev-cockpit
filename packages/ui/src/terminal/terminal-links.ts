@@ -79,15 +79,52 @@ export function hideLinkTip(terminal: Terminal, tip: Tip) {
   if (terminal.element) tip(terminal.element, undefined)
 }
 
+// Whether the pointer is over a link xterm shows, told by each link's hover and leave
+export interface LinkPresence {
+  enter(): void
+  leave(): void
+}
+
+type ClickTerminal = Pick<Terminal, 'element' | 'modes' | 'focus'>
+
+// A program that reads the mouse gets the click too, and one that opens links itself (Claude Code on
+// Ctrl+click) would open it a second time: the held click on a link stays in the cockpit
+export function keepLinkClicks(terminal: ClickTerminal, modifier: LinkModifier): LinkPresence {
+  let over = false
+  const screen = terminal.element?.querySelector<HTMLElement>('.xterm-screen')
+  // xterm's link listener sits on the screen too and still sees the press; the one on the terminal
+  // element above it, which reports the press to the program, does not
+  screen?.addEventListener('mousedown', (event) => {
+    if (!over || terminal.modes.mouseTrackingMode === 'none') return
+    if (event.button !== 0 || !opensLink(event, modifier)) return
+    event.stopPropagation()
+    event.preventDefault()
+    terminal.focus()
+  })
+  return {
+    enter: () => {
+      over = true
+    },
+    leave: () => {
+      over = false
+    },
+  }
+}
+
 // Plain addresses (web links addon) and OSC 8 hyperlinks share one activation and one tooltip
-export function attachLinks(terminal: Terminal, options: LinkOptions) {
+export function attachLinks(terminal: Terminal, options: LinkOptions, presence: LinkPresence) {
   const activate = (event: MouseEvent, url: string) => {
     if (opensLink(event, options.modifier)) options.open(url)
   }
   // The text of an OSC 8 link may differ from its target: the tooltip shows the target
-  const hover = (_event: MouseEvent, url: string, range: CellRange) =>
+  const hover = (_event: MouseEvent, url: string, range: CellRange) => {
+    presence.enter()
     showLinkTip(terminal, options.tip, range, url, options.hint())
-  const leave = () => hideLinkTip(terminal, options.tip)
+  }
+  const leave = () => {
+    presence.leave()
+    hideLinkTip(terminal, options.tip)
+  }
 
   terminal.options.linkHandler = { activate, hover, leave }
   terminal.loadAddon(new WebLinksAddon(activate, { hover, leave }))

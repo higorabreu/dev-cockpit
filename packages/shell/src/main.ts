@@ -1,13 +1,14 @@
 import { spawn } from 'node:child_process'
+import { createHash, randomBytes } from 'node:crypto'
 import { mkdirSync, openSync, readFileSync, watch, writeFileSync } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { basename, dirname, join } from 'node:path'
+import { basename, delimiter, dirname, join } from 'node:path'
 import { createComposeInspector } from '@dck/adapter-docker-cli'
 import { createGitHubReleaseSource } from '@dck/adapter-github'
 import { createJsoncSettingsText } from '@dck/adapter-jsonc'
 import { createFetchHttpClient } from '@dck/adapter-node-fetch'
-import { createNodeFileStore } from '@dck/adapter-node-fs'
+import { createNodeFileStore, createNodeTranscriptFiles } from '@dck/adapter-node-fs'
 import {
   createGitDiffSource,
   createGitFiles,
@@ -22,10 +23,12 @@ import {
   type ConnectionFields,
   checkProfile,
   connectorCatalog,
+  createAgentHistory,
   createConnections,
   createDockController,
   createFileFinder,
   createJsonLogger,
+  createTranscriptFollower,
   createTranslator,
   createUpdater,
   errorBody,
@@ -48,11 +51,16 @@ import {
   ipcMain,
   Menu,
   Notification,
+  nativeImage,
   protocol,
   screen,
   session,
   Tray,
 } from 'electron'
+import { registerSubagentFeed } from './agent-history/subagent-feed.ts'
+import { transcriptSources } from './agent-history/transcript-sources.ts'
+import { agentEnvironment, cockpitCli } from './agents/agent-environment.ts'
+import { createProgramResume, dropInheritedTokens } from './agents/program-resume.ts'
 import { createConnectorConnections } from './connections/connector-connections.ts'
 import { launchDaemon } from './daemon/daemon-launcher.ts'
 import { type DaemonLink, startDaemonLink } from './daemon/daemon-link.ts'
@@ -109,6 +117,7 @@ const UPDATE_START_MS = 5000
 const RELEASES_REPOSITORY = 'higorabreu/dev-cockpit'
 
 const logger = createJsonLogger((line) => process.stderr.write(line))
+dropInheritedTokens(process.env)
 const endpoint = process.env.DCK_ENDPOINT ?? defaultEndpoint()
 const profile = checkProfile(process.env.DCK_PROFILE, logger)
 
@@ -220,7 +229,7 @@ app.whenReady().then(async () => {
     ...platform.window.options,
     show: false,
     frame: false,
-    alwaysOnTop: true,
+    alwaysOnTop: loaded.settings.window.alwaysOnTop,
     skipTaskbar: true,
     resizable: false,
     transparent: true,
@@ -350,7 +359,15 @@ app.whenReady().then(async () => {
     git: createGitInspector(),
     agents: agentProfiles,
   })
+  const transcriptFiles = createNodeTranscriptFiles()
+  const sources = transcriptSources(process.env, homedir())
   const savedTabs = createSavedTabsFile(join(app.getPath('userData'), 'open-tabs.json'), logger)
+  const agentCli = cockpitCli({
+    packaged: app.isPackaged,
+    execPath: process.execPath,
+    resourcesPath: process.resourcesPath,
+    repository: join(__dirname, '..', '..', '..'),
+  })
   const bridge = registerHostBridge({
     ipcMain: ipc,
     ptyHost: createNodePtyHost(),
@@ -385,6 +402,7 @@ app.whenReady().then(async () => {
       },
     },
     autostart: platform.autostart,
+    history: createAgentHistory(transcriptFiles, sources),
     projects: createProjectCatalog(
       () => {
         const { projects } = settingsStore.get().settings
@@ -407,7 +425,21 @@ app.whenReady().then(async () => {
     review: createGitDiffSource(),
     reviewNotes: createGitReviewNotes(),
     sessions: sessionInspector,
-    agents: agentProfiles,
+    agentEnvironment: () =>
+      agentEnvironment({
+        enabled: settingsStore.get().settings.system.agentConnect,
+        pluginDir: join(__dirname, 'integrations', 'claude-code'),
+        cli: agentCli,
+        inherited: process.env.CLAUDE_CODE_PLUGIN_DIRS,
+        delimiter,
+      }),
+    programResume: createProgramResume({
+      enabled: () => settingsStore.get().settings.window.resumeAgents,
+      // 32 random bytes in base64url: 43 characters, inside the protocol's 22 to 64
+      token: () => randomBytes(32).toString('base64url'),
+      sha256Hex: (text) => createHash('sha256').update(text).digest('hex'),
+      now: () => Math.floor(Date.now() / 1000),
+    }),
 
     environment: createEnvironmentInspector({
       processes: platform.processes,
@@ -422,8 +454,11 @@ app.whenReady().then(async () => {
     notifier: createElectronNotifier(
       {
         isSupported: () => Notification.isSupported(),
-        create(options) {
-          const notification = new Notification(options)
+        create({ icon, ...text }) {
+          const notification = new Notification({
+            ...text,
+            ...(icon ? { icon: nativeImage.createFromDataURL(icon) } : {}),
+          })
           return {
             on(event, listener) {
               if (event === 'click') notification.on('click', listener)
@@ -459,6 +494,15 @@ app.whenReady().then(async () => {
       if (ratio === undefined) syncLayout()
       else void settingsStore.update({ window: { heightRatio: ratio } }).then(syncLayout)
     },
+  })
+
+  // Only Claude Code reports subagents with a transcript of their own
+  const subagentFeed = registerSubagentFeed({
+    ipcMain: ipc,
+    follower: createTranscriptFollower(transcriptFiles),
+    roots: sources.flatMap((source) => (source.agent === 'claude-code' ? [source.root] : [])),
+    logger,
+    send,
   })
 
   const fileStore = createNodeFileStore({ logger })
@@ -575,6 +619,7 @@ app.whenReady().then(async () => {
       dock.refresh()
       syncLayout()
     }
+    if (changed.includes('window.alwaysOnTop')) window.setAlwaysOnTop(settings.window.alwaysOnTop)
     if (changed.includes('extensions.disabled')) {
       catalog = readCatalog()
       configureViews()
@@ -642,6 +687,7 @@ app.whenReady().then(async () => {
   const link = startDaemonLink({
     onReady: configureViews,
     onAgentSignal: (signal) => send(hostChannels.agentSignal, signal),
+    onSubagentSignal: (signal) => send(hostChannels.agentSubagent, signal),
     onViews: (data) => {
       const snapshot = views.parse(data)
       if (snapshot) send(hostChannels.viewsChanged, snapshot)
@@ -766,6 +812,7 @@ app.whenReady().then(async () => {
     link.stop()
     bridge.killAll()
     files.closeAll()
+    subagentFeed.closeAll()
     toggleKey.release()
   })
 })

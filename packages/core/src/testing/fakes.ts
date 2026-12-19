@@ -23,6 +23,7 @@ import type {
   Scheduler,
   Screen,
   SecretStore,
+  TranscriptFiles,
   UpdateInstaller,
 } from '../ports/index.ts'
 import { silentLogger } from '../ports/logger.ts'
@@ -314,4 +315,61 @@ export class MemoryFileStore implements FileStore {
       listeners.delete(listener)
     })
   }
+}
+
+// Transcript files in memory by path, with every slice the code read
+export class MemoryTranscriptFiles implements TranscriptFiles {
+  readonly files = new Map<string, { bytes: Uint8Array; mtimeMs: number }>()
+  readonly slices: string[] = []
+
+  put(path: string, content: string, mtimeMs: number) {
+    this.files.set(path, { bytes: new TextEncoder().encode(content), mtimeMs })
+  }
+
+  async list(root: string, levels: number) {
+    const below = (path: string) =>
+      path.startsWith(`${root}/`) && path.slice(root.length + 1).split('/').length === levels + 1
+    return [...this.files]
+      .filter(([path]) => below(path) && path.endsWith('.jsonl'))
+      .map(([path, file]) => ({ path, size: file.bytes.length, mtimeMs: file.mtimeMs }))
+  }
+
+  async slice(path: string, start: number, length: number) {
+    this.slices.push(`${path}@${start}`)
+    return this.files.get(path)?.bytes.slice(start, start + length)
+  }
+
+  async size(path: string) {
+    return this.files.get(path)?.bytes.length
+  }
+
+  // Appends to a file and tells its watchers, as the agent writing a line would
+  append(path: string, content: string) {
+    const added = new TextEncoder().encode(content)
+    const before = this.files.get(path)?.bytes ?? new Uint8Array()
+    const bytes = new Uint8Array(before.length + added.length)
+    bytes.set(before)
+    bytes.set(added, before.length)
+    this.files.set(path, { bytes, mtimeMs: this.files.get(path)?.mtimeMs ?? 0 })
+    this.changed(path)
+  }
+
+  changed(path: string) {
+    for (const listener of this.watchers.get(path) ?? []) listener()
+  }
+
+  watching(path: string): number {
+    return this.watchers.get(path)?.size ?? 0
+  }
+
+  watch(path: string, onChange: () => void) {
+    const listeners = this.watchers.get(path) ?? new Set()
+    listeners.add(onChange)
+    this.watchers.set(path, listeners)
+    return () => {
+      listeners.delete(onChange)
+    }
+  }
+
+  private readonly watchers = new Map<string, Set<() => void>>()
 }

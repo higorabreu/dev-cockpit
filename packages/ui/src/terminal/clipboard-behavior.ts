@@ -12,11 +12,16 @@ export interface ClipboardOptions {
   openMenu(x: number, y: number): void
 }
 
+type ClipboardTerminal = Pick<
+  Terminal,
+  'hasSelection' | 'getSelection' | 'paste' | 'onSelectionChange' | 'modes' | 'focus'
+>
+
 // Selecting copies; right and middle click paste, except a Mac's secondary click, which opens the menu;
 // the keymap's copy and paste keys, Ctrl+Shift+C and V as in other terminals (the Mac's Edit menu gives
 // Cmd+C and V)
 export function attachClipboard(
-  terminal: Terminal,
+  terminal: ClipboardTerminal,
   element: HTMLElement,
   clipboard: HostApi['clipboard'],
   onCopied: (text: string) => void,
@@ -45,6 +50,19 @@ export function attachClipboard(
       },
       true,
     )
+  // A program that reads the mouse never gets the right or middle button: they paste here (D14) and Claude
+  // Code pastes on them by itself, so the text came twice. The press does what xterm's does, minus the report
+  element.addEventListener(
+    'mousedown',
+    (event) => {
+      if (event.button !== 1 && event.button !== 2) return
+      if (terminal.modes.mouseTrackingMode === 'none') return
+      event.stopPropagation()
+      event.preventDefault()
+      terminal.focus()
+    },
+    true,
+  )
   element.addEventListener('mousedown', (event) => {
     if (event.button === 0) pressed = true
   })

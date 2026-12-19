@@ -11,6 +11,9 @@ paths:
 - Direction: calm and dense, Linear style. A clean single-column list, state in shape and color together,
   only the semantic color draws attention, minimal motion. AI is not a character: no chat bubble, sparkle
   icon, purple gradient or robot avatar; it appears as a verifiable result (a diff, a suggestion with source).
+  The one exception is the session mascot (`ui/src/mascot/`, D98): the logo's helmet with a face that shows
+  a tab's state, in the sessions list and the notification only. Its colors are the `mascot` tokens; no other
+  figure, and the mascot never speaks or stands in for the agent's output.
 - **Tooltip:** only the design system's (`ui/src/kit/tooltip.ts`), never the native `title`. Text cut by an
   ellipsis shows its full content by itself; `data-tip` always shows a text (icons, counters, arrows);
   `data-tip-full` gives the whole text when the visible one is part of it; an icon with no label gets
@@ -30,6 +33,8 @@ paths:
   it overflows the strip replaces its right padding and the left one matches it; a list whose rows run edge
   to edge adds `scroll-edges`, which reserves the strip on both sides, and gives that space back from its
   inner padding so the text keeps its place.
+  Never nest a list that scrolls in the same direction inside another (the side panel's sections grow
+  inside the panel's list): two scrollbars side by side are hard to aim at and read as broken (D97).
 - Git and developer terms follow VS Code and the verbs developers already use (pull, push, commit, branch);
   no free translation and no Incoming or Outgoing. Fonts: Inter for text, JetBrains Mono for keys, branches
   and commands. No emoji.
@@ -45,6 +50,11 @@ paths:
   transform and the size of what opens, once per open or close; never at rest, per keystroke, on scroll, on
   a tab switch, on the terminal <-> file toggle, on the window's show and hide (the hotkey's budget) or on
   the terminal's text. A pane that resizes a terminal keeps its grid and fits once at the end. All of it
-  inside `@media (prefers-reduced-motion: no-preference)` (D92, `styles/motion.test.ts`).
+  inside `@media (prefers-reduced-motion: no-preference)` (D92, `styles/motion.test.ts`). The session mascot
+  is one exception (D98): a short gesture when its state changes and, only while an agent works, a slow
+  bob and a glance, on the svg's transform with the `--motion-mascot-*` tokens, stopped while the panel is
+  closed or the window hidden. The arc of something in progress (the `busy` and `starting` glyph) is the
+  other (D106): it turns while it grows and shrinks, on its transform and stroke with `--motion-busy`, only
+  while it is on screen, stopped while the panel is closed or the window hidden.
 - Styles for a feature go in its file in `ui/src/styles/`, imported in order by `styles/index.css`.
 - Components are keyboard accessible with the shortcut visible beside the action (see the accessibility rule).

@@ -1,20 +1,17 @@
 // @vitest-environment happy-dom
 import {
   type AgentProfile,
+  type AgentState,
   createTranslator,
   type FinishedCommand,
   type SessionActivityInfo,
+  type Subagent,
   UNKNOWN_FOREGROUND,
 } from '@dck/core'
 import { describe, expect, it } from 'vitest'
 import { createSessionsSection, type SessionsSource } from './sessions-section.ts'
 
-const acme: AgentProfile = {
-  id: 'acme',
-  name: 'Acme Agent',
-  processes: ['acme'],
-  connect: { shell: 'acme plugin add dck', inAgent: '!acme plugin add dck' },
-}
+const acme: AgentProfile = { id: 'acme', name: 'Acme Agent', processes: ['acme'] }
 const running: SessionActivityInfo = {
   cwd: '/home/ana/acme',
   process: 'acme',
@@ -22,12 +19,19 @@ const running: SessionActivityInfo = {
   agent: acme,
 }
 
+const noSubagents = {
+  subagents: () => [],
+  openSubagent: () => undefined,
+  now: () => 0,
+  render: () => undefined,
+}
+
 function draw(
-  hinted: string | readonly string[] | undefined,
   locale: 'en' | 'pt-BR' = 'en',
   waiting = 0,
+  agents: Record<string, AgentState> = {},
+  subagents: Record<string, readonly Subagent[]> = {},
 ) {
-  const asking = new Set(typeof hinted === 'string' ? [hinted] : (hinted ?? []))
   const calls: string[] = []
   const source: SessionsSource = {
     tabs: () => [
@@ -36,99 +40,34 @@ function draw(
     ],
     activeId: () => 'tab-1',
     info: (id) => (id === 'tab-1' ? running : undefined),
+    agent: (id) => agents[id],
     finished: () => undefined,
     needsYou: () => false,
     finishedCount: () => waiting,
     select: (id) => void calls.push(`select ${id}`),
-    connectHint: (id) => (asking.has(id) ? acme : undefined),
-    connect: (id) => void calls.push(`connect ${id}`),
-    dismissConnect: () => void calls.push('dismiss'),
+    subagents: (id) => subagents[id] ?? [],
+    openSubagent: (tabId, key) => void calls.push(`open ${tabId} ${key}`),
+    now: () => 65_000,
+    render: () => void calls.push('render'),
   }
   const section = createSessionsSection(source, createTranslator(locale))
   const body = section.body()
   document.body.replaceChildren(body)
-  const button = (name: string) =>
-    [...body.querySelectorAll<HTMLButtonElement>('.sconnect button')].find(
-      (candidate) => candidate.textContent === name,
-    )
-  return { body, calls, button, section }
+  section.mount?.(body)
+  return { body, calls, section }
 }
 
 describe('sessions section, rail dot', () => {
   it('should count no waiting tab when nothing waits for the user', () => {
-    const { section } = draw(undefined)
+    const { section } = draw()
 
     expect(section.waiting()).toBe(0)
   })
 
   it('should count the tabs that wait for the user when some finished out of sight', () => {
-    const { section } = draw(undefined, 'en', 12)
+    const { section } = draw('en', 12)
 
     expect(section.waiting()).toBe(12)
-  })
-})
-
-describe('sessions section, connect hint', () => {
-  it('should show the hint under the agent row when the agent can be connected', () => {
-    const { body } = draw('tab-1')
-
-    const hint = body.querySelector('.sconnect')
-
-    expect(hint?.previousElementSibling?.textContent).toContain('backend')
-    expect(hint?.textContent).toContain('Connect it to see when it needs you')
-    expect(body.querySelectorAll('.sconnect')).toHaveLength(1)
-  })
-
-  it('should show the hint once under the first agent when several agents can be connected', () => {
-    const { body } = draw(['tab-1', 'tab-2'])
-
-    const hints = body.querySelectorAll('.sconnect')
-
-    expect(hints).toHaveLength(1)
-    expect(hints[0]?.previousElementSibling?.textContent).toContain('backend')
-  })
-
-  it('should show no hint when no tab asks for it', () => {
-    const { body } = draw(undefined)
-
-    expect(body.querySelector('.sconnect')).toBeNull()
-  })
-
-  it('should connect that tab when Connect is clicked', () => {
-    const { button, calls } = draw('tab-1')
-
-    button('Connect')?.click()
-
-    expect(calls).toEqual(['connect tab-1'])
-  })
-
-  it('should dismiss the hint when Not now is clicked', () => {
-    const { button, calls } = draw('tab-1')
-
-    button('Not now')?.click()
-
-    expect(calls).toEqual(['dismiss'])
-  })
-
-  it('should give the hint buttons a stable focus key and describe Connect when drawn', () => {
-    const { button, body } = draw('tab-1')
-
-    const connect = button('Connect')
-    const described = body.querySelector(`#${connect?.getAttribute('aria-describedby')}`)
-
-    expect(connect?.dataset.focus).toBe('connect-tab-1')
-    expect(button('Not now')?.dataset.focus).toBe('connect-later-tab-1')
-    expect(described?.textContent).toBe('Connect it to see when it needs you')
-  })
-
-  it('should show the hint in Portuguese when the interface is in Portuguese', () => {
-    const { body, button } = draw('tab-1', 'pt-BR')
-
-    expect(body.querySelector('.sconnect')?.textContent).toContain(
-      'Conecte e veja quando ele precisa de você',
-    )
-    expect(button('Conectar')).toBeDefined()
-    expect(button('Agora não')).toBeDefined()
   })
 })
 
@@ -136,18 +75,18 @@ function stateText(
   info: SessionActivityInfo,
   locale: 'en' | 'pt-BR',
   finished?: FinishedCommand,
+  asks = false,
 ): string | null | undefined {
   const source: SessionsSource = {
     tabs: () => [{ id: 'tab-1', label: 'backend' }],
     activeId: () => 'tab-1',
     info: () => info,
+    agent: () => undefined,
     finished: () => finished,
-    needsYou: () => false,
+    needsYou: () => asks,
     finishedCount: () => (finished ? 1 : 0),
     select: () => undefined,
-    connectHint: () => undefined,
-    connect: () => undefined,
-    dismissConnect: () => undefined,
+    ...noSubagents,
   }
   const body = createSessionsSection(source, createTranslator(locale)).body()
   return body.querySelector('.sstate')?.textContent
@@ -185,4 +124,188 @@ describe('sessions section, unknown command', () => {
       expect(stateText(unknown, locale, finished)).toBe(expected)
     },
   )
+})
+
+describe('sessions section, mascot', () => {
+  const mount = (agents: Record<string, AgentState>, holder?: ReturnType<typeof draw>) => {
+    const drawn = holder ?? draw('en', 0, agents)
+    const body = drawn.section.body()
+    document.body.replaceChildren(body)
+    drawn.section.mount?.(body)
+    return { drawn, body }
+  }
+
+  it("should show each row's mascot in its state when the section is mounted", () => {
+    const { body } = mount({ 'tab-1': 'working' })
+
+    const states = [...body.querySelectorAll('.srow .mascot')].map((svg) =>
+      svg.getAttribute('data-state'),
+    )
+
+    expect(states).toEqual(['working', 'shell'])
+  })
+
+  it('should keep the redraw comparison stable when nothing changed', () => {
+    const { section } = draw('en', 0, { 'tab-1': 'working' })
+
+    expect(section.body().innerHTML).toBe(section.body().innerHTML)
+  })
+
+  it('should move the same figure and play its gesture when the state changes', () => {
+    // Arrange
+    const agents: Record<string, AgentState> = { 'tab-1': 'working' }
+    const drawn = draw('en', 0, agents)
+    const first = mount(agents, drawn).body.querySelector('.mascot')
+
+    // Act
+    agents['tab-1'] = 'your-turn'
+    const next = mount(agents, drawn).body.querySelector('.mascot')
+
+    // Assert
+    expect(next).toBe(first)
+    expect(next?.getAttribute('data-state')).toBe('your-turn')
+    expect(next?.classList.contains('mascot-nod')).toBe(true)
+  })
+})
+
+describe('sessions section, agent text', () => {
+  it.each([
+    { state: 'working' as const, expected: 'Acme Agent working' },
+    { state: 'your-turn' as const, expected: 'Acme Agent waiting for you' },
+  ])('should say what the face shows when the agent signals $state', ({ state, expected }) => {
+    const { body } = draw('en', 0, { 'tab-1': state })
+
+    expect(body.querySelector('.sstate')?.textContent).toBe(expected)
+  })
+
+  it('should say the agent runs when it sends no signal', () => {
+    const { body } = draw('en')
+
+    expect(body.querySelector('.sstate')?.textContent).toBe('Acme Agent running')
+  })
+
+  it.each([
+    { locale: 'en' as const, expected: 'Acme Agent needs you' },
+    { locale: 'pt-BR' as const, expected: 'Acme Agent precisa de você' },
+  ])('should name the agent in $locale when it needs the user', ({ locale, expected }) => {
+    expect(stateText(running, locale, undefined, true)).toBe(expected)
+  })
+
+  it('should say an agent needs the user when the tab runs no known agent', () => {
+    const shell: SessionActivityInfo = { cwd: '/home/ana/acme', process: 'bash', activity: 'idle' }
+
+    expect(stateText(shell, 'en', undefined, true)).toBe('The agent needs you')
+  })
+})
+
+describe('sessions section, subagents', () => {
+  const explore: Subagent = {
+    key: 'hook:a1',
+    source: 'hook',
+    id: 'a1',
+    type: 'Explore',
+    task: 'List notes file',
+    state: 'working',
+    startedAt: 1000,
+    transcript: '/home/ana/.claude/projects/-home-ana-acme/s/subagents/agent-a1.jsonl',
+  }
+  const tests: Subagent = {
+    key: 'program:tests',
+    source: 'program',
+    id: 'tests',
+    type: 'Tests',
+    state: 'needs-you',
+    startedAt: 5000,
+  }
+
+  it('should give a row no toggle and no count when its tab runs no subagent', () => {
+    const { body } = draw()
+
+    expect(body.querySelector('.subtoggle')).toBeNull()
+    expect(body.querySelector('.subcount')).toBeNull()
+  })
+
+  it('should give the row a folded toggle and the count before its folder when its agent runs subagents', () => {
+    // Act
+    const { body } = draw('pt-BR', 0, {}, { 'tab-1': [explore, tests] })
+
+    // Assert
+    const toggle = body.querySelector('.subtoggle')
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false')
+    expect(toggle?.getAttribute('aria-label')).toBe('Mostrar subagentes, 2 subagentes')
+    expect(toggle?.textContent).toBe('')
+    const count = body.querySelector('.subcount')
+    expect(count?.textContent).toBe('+2')
+    expect(count?.getAttribute('data-tip')).toBe('2 subagentes')
+    expect(count?.nextElementSibling?.className).toBe('smeta')
+    expect(body.querySelector('.sub')).toBeNull()
+  })
+
+  it('should drop the count when the row unfolds', () => {
+    // Arrange
+    const { body, section } = draw('en', 0, {}, { 'tab-1': [explore, tests] })
+
+    // Act
+    body.querySelector<HTMLElement>('.subtoggle')?.click()
+    const open = section.body()
+
+    // Assert
+    expect(open.querySelector('.subcount')).toBeNull()
+    expect(open.querySelector('.subtoggle')?.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('should show each subagent with its type, task, state and time when the row unfolds', () => {
+    // Arrange
+    const { body, calls, section } = draw('en', 0, {}, { 'tab-1': [explore, tests] })
+
+    // Act
+    body.querySelector<HTMLElement>('.subtoggle')?.click()
+    const open = section.body()
+    document.body.replaceChildren(open)
+    section.mount?.(open)
+
+    // Assert
+    const rows = [...open.querySelectorAll('.sub')].map((row) => [
+      row.tagName,
+      row.querySelector('.subglyph')?.getAttribute('aria-label'),
+      row.querySelector('.subtype')?.textContent,
+      row.querySelector('.subtask')?.textContent ?? '',
+      row.querySelector('.subtime')?.textContent,
+    ])
+    expect(calls).toEqual(['render'])
+    expect(rows).toEqual([
+      ['BUTTON', 'Working', 'Explore', 'List notes file', '1 min 4 s'],
+      ['DIV', 'Needs you', 'Tests', '', '1 min'],
+    ])
+    expect(open.querySelector('.subtoggle')?.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('should open the subagent when its row is clicked', () => {
+    // Arrange
+    const { body, section, calls } = draw('en', 0, {}, { 'tab-1': [explore] })
+    body.querySelector<HTMLElement>('.subtoggle')?.click()
+    const open = section.body()
+
+    // Act
+    open.querySelector<HTMLElement>('.sub')?.click()
+
+    // Assert
+    expect(calls).toEqual(['render', 'open tab-1 hook:a1'])
+  })
+
+  it('should fold and unfold with the arrow keys when the row has the focus', () => {
+    // Arrange
+    const { body, section } = draw('en', 0, {}, { 'tab-1': [explore] })
+    const key = (target: Element | null, name: string) =>
+      target?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }))
+
+    // Act
+    key(body.querySelector('.srow'), 'ArrowRight')
+    const unfolded = section.body().querySelectorAll('.sub').length
+    key(section.body().querySelector('.srow'), 'ArrowLeft')
+    const folded = section.body().querySelectorAll('.sub').length
+
+    // Assert
+    expect([unfolded, folded]).toEqual([1, 0])
+  })
 })

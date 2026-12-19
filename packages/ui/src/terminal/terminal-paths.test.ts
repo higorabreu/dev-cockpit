@@ -135,10 +135,14 @@ function setup(text: string, disk: Record<string, ResolvedPath['kind']>) {
     openFolder: (path, x, y) => void folders.push({ path, x, y }),
     tip: () => undefined,
   }
-  attachPaths(terminal, options)
+  const presence: boolean[] = []
+  attachPaths(terminal, options, {
+    enter: () => void presence.push(true),
+    leave: () => void presence.push(false),
+  })
   const links = () =>
     new Promise<ILink[]>((done) => provider?.provideLinks(1, (found) => done(found ?? [])))
-  return { links, asked, files, folders, opened }
+  return { links, asked, files, folders, opened, presence }
 }
 
 const click = (init: MouseEventInit = {}) =>
@@ -170,6 +174,16 @@ describe('attachPaths', () => {
     link?.activate(click({ ctrlKey: true }), 'src/app.ts')
 
     expect(files).toEqual(['/srv/acme/src/app.ts'])
+  })
+
+  it('should tell the presence when a path link is hovered and left', async () => {
+    const { links, presence } = setup('src/app.ts', { '/srv/acme/src/app.ts': 'file' })
+    const [link] = await links()
+
+    link?.hover?.(click(), 'src/app.ts')
+    link?.leave?.(click(), 'src/app.ts')
+
+    expect(presence).toEqual([true, false])
   })
 
   it('should do nothing when the path is clicked without the modifier', async () => {

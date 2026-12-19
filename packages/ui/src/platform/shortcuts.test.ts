@@ -26,6 +26,7 @@ function bind(keyboard: Keyboard, custom: CustomKeys = {}) {
     toggleTheme: record('toggleTheme'),
     openSettings: record('openSettings'),
     openViews: record('openViews'),
+    openHistory: record('openHistory'),
     searchProjects: record('searchProjects'),
     searchFiles: record('searchFiles'),
     togglePanel: record('togglePanel'),

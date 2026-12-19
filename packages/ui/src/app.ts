@@ -1,35 +1,45 @@
 import {
+  AGENT_COMMANDS,
   type AgentEvent,
-  type AgentProfile,
   absolutePath,
   activateTab,
   activateTabAt,
   type ComposeStatus,
   closeOtherTabs,
   closeTab,
+  conversationAfter,
   createAttentionTracker,
-  createConnectHint,
   createLiveTranslator,
   defaultSettings,
   duplicateLabel,
   emptyTabs,
+  folderName,
+  type HelmetColor,
   type HostApi,
+  helmetColors,
   holdsMiddleButton,
+  isHelmetColor,
   JIRA_CONNECTOR,
   jiraTicketLink,
   localeFor,
   type MenuCategory,
+  nextHelmet,
   noSystemFonts,
   notificationText,
   openTab,
+  type PastConversation,
   type ProgramStatus,
   type Project,
+  paintTab,
+  preferredAgent,
   recentEntries,
   relativePath,
   renameTab,
   reorderTabs,
+  resumeCommand,
   reviewBaseFor,
   reviewBasePatch,
+  type SavedConversation,
   type SavedTabs,
   type SessionSnapshot,
   type SystemFontsInfo,
@@ -39,10 +49,12 @@ import {
   stepOpacity,
   stepTab,
   storedAccount,
+  type TabResume,
   type TabsState,
   tabsToSave,
+  wornHelmets,
 } from '@dck/core'
-import { CONNECT_ITEM, createAgentConnect } from './agents/agent-connect.ts'
+import { tokens } from '@dck/design'
 import { createFileRanker, startRankWorker } from './file-search/file-ranker.ts'
 import { createFileSearch } from './file-search/file-search.ts'
 import { fileMenu } from './files/file-menu.ts'
@@ -52,9 +64,11 @@ import { setFullHeight } from './kit/layout-mode.ts'
 import { showRailDot } from './kit/rail-dot.ts'
 import { translateStatic } from './kit/static-text.ts'
 import { setTipRegion } from './kit/tooltip.ts'
+import { createMascotIcons, drawPng } from './mascot/mascot-icon.ts'
 import { createEnvironmentSection } from './panel/environment-section.ts'
 import { displayPath } from './panel/format.ts'
 import { createGitSection } from './panel/git-section.ts'
+import { createHistorySection } from './panel/history-section.ts'
 import { createPanel } from './panel/panel.ts'
 import { createSessionsSection } from './panel/sessions-section.ts'
 import { createSplitPreferences } from './panes/split-preferences.ts'
@@ -71,11 +85,13 @@ import { applyOpacity } from './settings/preferences.ts'
 import type { SettingsClient } from './settings/settings-client.ts'
 import { autoSaveOf, createSettingsFileTab } from './settings/settings-file-tab.ts'
 import { createSettingsView } from './settings/settings-view.ts'
+import { createSubagentTabs } from './subagents/subagent-tabs.ts'
+import { createSubagentView } from './subagents/subagent-view.ts'
 import { createNotice } from './tabs/notice.ts'
 import { createSessionWatcher } from './tabs/sessions-watcher.ts'
 import { createTabBar } from './tabs/tab-bar.ts'
 import { createTabList } from './tabs/tab-list.ts'
-import { createTabMenu } from './tabs/tab-menu.ts'
+import { createTabMenu, type MenuSwatches } from './tabs/tab-menu.ts'
 import { type FilePlace, filePathHint, folderPathHint, pathRoute } from './terminal/path-open.ts'
 import { createTerminalSession, type TerminalSession } from './terminal/terminal-session.ts'
 import { activeTheme } from './themes/theme-catalog.ts'
@@ -129,6 +145,7 @@ interface OpenOptions {
   readonly cwd?: string
   readonly label?: string
   readonly project?: string
+  readonly helmet?: HelmetColor
 }
 
 const PROJECT_PREFIX = 'open-project:'
@@ -337,7 +354,8 @@ export async function startApp(
   // its review
   const focusActive = () => {
     const id = state.activeId
-    if (id !== undefined && !fileTabs.focus(id)) tabViews.get(id)?.focusCurrent()
+    if (id === undefined || subagents.focus(id)) return
+    if (!fileTabs.focus(id)) tabViews.get(id)?.focusCurrent()
   }
 
   // With auto save off, a file with edits about to close or be replaced asks, from its tab, as a menu with
@@ -511,44 +529,28 @@ export async function startApp(
   let environment: ComposeStatus | undefined
   let autoOpened = false
 
+  const mascotIcons = createMascotIcons(drawPng)
   const attention = createAttentionTracker({
     clock: { now: () => Date.now() },
     notifyAfterMs: () => settings.current().system.notifyAfterSeconds * 1000,
   })
 
-  const connectHint = createConnectHint({
-    clock: { now: () => Date.now() },
-    enabled: () => settings.current().system.agentConnectHint,
-  })
-  let agentProfiles: readonly AgentProfile[] = []
-  void api.agent.profiles().then((profiles) => {
-    agentProfiles = profiles
-  })
-  const agentConnect = createAgentConnect({
-    profiles: () => agentProfiles,
-    info: (tabId) => watcher.get(tabId),
-    write: (tabId, text) => sessions.get(tabId)?.write(text),
-  })
-
-  // The command lands in the tab on screen, with the focus, so the user reads it and presses Enter
-  function connectTab(tabId: string) {
-    if (!agentConnect.connect(tabId)) return
-    connectHint.handled(tabId)
-    update(activateTab(state, tabId))
-    tabViews.get(tabId)?.focus(tabId)
-    panel.render()
-  }
-
   // Seen means the active tab in a focused window; otherwise the notice stays pending
   const isSeen = (tabId: string) => tabId === state.activeId && document.hasFocus()
 
-  function announce(event: AgentEvent) {
+  async function announce(event: AgentEvent) {
     const tab = state.tabs.find((candidate) => candidate.id === event.tabId)
     if (!event.notify || !tab) return
+    // The tab's mascot with the face of what happened; without it the system shows the app's icon
+    const icon = await mascotIcons.icon(
+      event.kind === 'needs-you' ? 'needs-you' : 'done',
+      tab.helmet ?? helmetColors[0],
+    )
     api.notifications.show({
       title: i18n.t('notify.title'),
       body: notificationText(event, tab.label, i18n.t),
       tabId: tab.id,
+      ...(icon ? { icon } : {}),
     })
   }
 
@@ -599,21 +601,84 @@ export async function startApp(
 
   // An agent's state reaches its tab from `dck agent signal` or from its own terminal (OSC 7501)
   function applyAgentStatus(tabId: string, status: ProgramStatus) {
-    connectHint.signal(tabId)
+    // The agent left: whatever it ran is gone with it
+    if (status === 'ended') subagents.apply(tabId, { kind: 'clear' })
     if (status === 'idle') {
       attention.rest(tabId)
     } else {
       const event = attention.signal(tabId, status, isSeen(tabId))
-      if (event) announce(event)
+      if (event) void announce(event)
     }
     reviews.syncAgents()
     watchQuiet()
     showAttention()
   }
 
+  // A subagent's view over its tab, read only; going back gives the keys to the tab again
+  const subagentView = createSubagentView({
+    i18n,
+    now: () => Date.now(),
+    back() {
+      subagents.close()
+      focusActive()
+    },
+  })
+  const subagents = createSubagentTabs({
+    api,
+    view: subagentView,
+    host: (tabId) => tabViews.get(tabId)?.element,
+    label: (tabId) => state.tabs.find((tab) => tab.id === tabId)?.label ?? '',
+    now: () => Date.now(),
+    onChange: () => panel.render(),
+  })
+
+  api.agent.onSubagent((signal) => {
+    const tabId = tabOfPty(signal.ptyId)
+    if (!tabId) return
+    subagents.apply(
+      tabId,
+      signal.running
+        ? {
+            kind: 'start',
+            id: signal.id,
+            ...(signal.type ? { type: signal.type } : {}),
+            ...(signal.task ? { task: signal.task } : {}),
+            ...(signal.transcript ? { transcript: signal.transcript } : {}),
+            at: Date.now(),
+          }
+        : { kind: 'stop', id: signal.id },
+    )
+  })
+
+  // The subagent opens over its tab, which comes to the front; a file over the tab steps aside
+  async function openSubagent(tabId: string, key: string) {
+    update(activateTab(state, tabId))
+    showPanes(tabId)
+    if (await subagents.open(tabId, key)) focusActive()
+  }
+
+  // The agent conversation each tab has open, from an agent's hooks or from its own report to the terminal
+  const conversations = new Map<string, SavedConversation>()
+
+  function keepConversation(tabId: string, next: SavedConversation | undefined) {
+    const current = conversations.get(tabId)
+    if (next?.agent === current?.agent && next?.id === current?.id) return
+    if (next) conversations.set(tabId, next)
+    else conversations.delete(tabId)
+    saveTabsSoon()
+  }
+
+  // The report comes back from the host after the tab may have closed
+  function applyProgramResume(tabId: string, resume: TabResume) {
+    if (!sessions.has(tabId)) return
+    keepConversation(tabId, resume.kind === 'conversation' ? resume.conversation : undefined)
+  }
+
   api.agent.onSignal((signal) => {
     const tabId = tabOfPty(signal.ptyId)
-    if (tabId) applyAgentStatus(tabId, signal.state)
+    if (!tabId) return
+    keepConversation(tabId, conversationAfter(conversations.get(tabId), signal))
+    applyAgentStatus(tabId, signal.state)
   })
 
   function markActiveSeen() {
@@ -630,9 +695,10 @@ export async function startApp(
       for (const tab of state.tabs) {
         const info = watcher.get(tab.id)
         if (!info) continue
-        connectHint.update(tab.id, info.activity === 'agent' ? info.agent : undefined)
+        // Back at the shell's prompt: an agent that quit without a word ran no subagent anymore
+        if (info.activity === 'idle') subagents.apply(tab.id, { kind: 'clear' })
         const finished = attention.update(tab.id, info, isSeen(tab.id))
-        if (finished) announce({ kind: 'finished', ...finished })
+        if (finished) void announce({ kind: 'finished', ...finished })
       }
       reviews.syncAgents()
       showAttention()
@@ -640,6 +706,94 @@ export async function startApp(
       saveTabsSoon()
     },
   })
+
+  // The project folder of a tab's folder, asked once per folder, to offer that folder's conversations
+  const historyRoots = new Map<string, Promise<string>>()
+  function historyFolder(): Promise<string | undefined> {
+    const cwd = state.activeId ? watcher.get(state.activeId)?.cwd : undefined
+    if (cwd === undefined) return Promise.resolve(undefined)
+    let root = historyRoots.get(cwd)
+    if (!root) {
+      if (historyRoots.size > 64) historyRoots.clear()
+      root = api.review.root(cwd).then((found) => found ?? cwd)
+      historyRoots.set(cwd, root)
+    }
+    return root
+  }
+
+  // A new tab in the conversation's folder runs the agent's own resume; a folder removed since opens in
+  // the home folder, where the agent still finds the conversation by its id
+  async function resumeConversation(conversation: PastConversation) {
+    const command = resumeCommand(conversation)
+    if (!command) return
+    const [found] = conversation.cwd ? await api.paths.resolve(undefined, [conversation.cwd]) : []
+    const cwd = found?.kind === 'dir' ? found.path : undefined
+    const id = await open(cwd ? { cwd, label: folderName(cwd) } : {})
+    sessions.get(id)?.writeAtPrompt(`${command}\r`)
+  }
+
+  const history = createHistorySection(
+    {
+      list: (query) => api.history.list(query),
+      folder: historyFolder,
+      resume: (conversation) => void resumeConversation(conversation),
+      afterPointer: () => focusActive(),
+      now: () => Date.now(),
+    },
+    i18n,
+  )
+
+  // The agent the user ran last, as their own conversations show, so the menu names no agent of its own
+  async function startAgent() {
+    const session = activeSession()
+    if (!session) return
+    const folder = await historyFolder()
+    const latest = async (within?: string) =>
+      (await api.history.list({ search: '', limit: 1, ...(within ? { within } : {}) })).items[0]
+    const inFolder = folder ? await latest(folder) : undefined
+    const agent = preferredAgent(inFolder, inFolder ? undefined : await latest())
+    session.write(`${AGENT_COMMANDS[agent]}\r`)
+  }
+
+  // The tab's helmet color, picked from its menu and kept with the saved tabs
+  function helmetSwatches(id: string): MenuSwatches {
+    const worn = state.tabs.find((tab) => tab.id === id)?.helmet ?? helmetColors[0]
+    return {
+      label: i18n.t('tabs.helmet'),
+      colors: helmetColors.map((color) => ({
+        id: color,
+        name: i18n.t(`helmet.${color}`),
+        color: tokens.mascot.helmet[color],
+      })),
+      selected: worn,
+      pick: (color) => {
+        if (isHelmetColor(color)) update(paintTab(state, id, color))
+      },
+    }
+  }
+
+  function openHistory() {
+    panel.reveal('history')
+    history.focusSearch()
+  }
+
+  const sessionsSection = createSessionsSection(
+    {
+      tabs: () => state.tabs,
+      activeId: () => state.activeId,
+      info: (id) => watcher.get(id),
+      agent: (id) => attention.agent(id),
+      finished: (id) => attention.finished(id),
+      needsYou: (id) => attention.attention(id) === 'needs-you',
+      finishedCount: () => attention.unseenIds().length,
+      select: (id) => update(activateTab(state, id)),
+      subagents: (id) => subagents.list(id),
+      openSubagent: (tabId, key) => void openSubagent(tabId, key),
+      now: () => Date.now(),
+      render: () => panel.render(),
+    },
+    i18n,
+  )
 
   const panel = createPanel({
     elements: {
@@ -650,24 +804,8 @@ export async function startApp(
       split: elements.split,
     },
     sections: [
-      createSessionsSection(
-        {
-          tabs: () => state.tabs,
-          activeId: () => state.activeId,
-          info: (id) => watcher.get(id),
-          finished: (id) => attention.finished(id),
-          needsYou: (id) => attention.attention(id) === 'needs-you',
-          finishedCount: () => attention.unseenIds().length,
-          select: (id) => update(activateTab(state, id)),
-          connectHint: (id) => connectHint.shown(id),
-          connect: connectTab,
-          dismissConnect() {
-            void settings.update({ system: { agentConnectHint: false } })
-            focusActive()
-          },
-        },
-        i18n,
-      ),
+      sessionsSection,
+      history,
       createGitSection(
         {
           snapshot: () => activeSnapshot,
@@ -708,7 +846,9 @@ export async function startApp(
       ])
       activeSnapshot = snapshot
       if (containers) environment = containers
+      if (expanded.includes('history')) history.wake()
       await watcher.poll()
+      sessionsSection.tick()
     },
   })
 
@@ -763,8 +903,12 @@ export async function startApp(
       const cwd = watcher.get(id)?.cwd
       const project = projectOf(id)
       const { file, recent } = fileTabs.saved(id)
+      const conversation = settings.current().window.resumeAgents
+        ? conversations.get(id)
+        : undefined
       return {
         ...(cwd ? { cwd } : {}),
+        ...(conversation ? { conversation } : {}),
         ...(project ? { project } : {}),
         ...(file ? { file } : {}),
         recent,
@@ -796,20 +940,34 @@ export async function startApp(
         ...(tab.cwd ? { cwd: tab.cwd } : {}),
         ...(tab.label ? { label: tab.label } : {}),
         ...(tab.project ? { project: tab.project } : {}),
+        ...(tab.helmet ? { helmet: tab.helmet } : {}),
       })
       if (tab.name) state = renameTab(state, id, tab.name)
       void fileTabs.restore(id, tab.file, tab.recent ?? [])
+      resumeAgent(id, tab.conversation)
     }
     restoring = false
     lastSaved = saved
     update(activateTabAt(state, Math.min(saved.active, state.tabs.length - 1)))
   }
 
+  // The agent goes back to its conversation as soon as the shell is ready. The tab keeps it again only once
+  // the agent reports it, so a conversation the agent no longer finds is not tried on every start
+  function resumeAgent(id: string, conversation: SavedConversation | undefined) {
+    const command =
+      conversation && settings.current().window.resumeAgents
+        ? resumeCommand(conversation)
+        : undefined
+    if (command) sessions.get(id)?.writeAtPrompt(`${command}\r`)
+  }
+
   function update(next: TabsState) {
     if (next === state) return
-    // Leaving a tab leaves its file: auto save writes it
-    if (state.activeId !== undefined && state.activeId !== next.activeId)
+    // Leaving a tab leaves its file, which auto save writes, and its subagent's view, which stops following
+    if (state.activeId !== undefined && state.activeId !== next.activeId) {
       fileTabs.flush(state.activeId)
+      if (subagents.shownOn(state.activeId)) subagents.close()
+    }
     state = next
     render()
   }
@@ -821,9 +979,10 @@ export async function startApp(
     tabViews.get(id)?.dispose()
     tabViews.delete(id)
     attention.forget(id)
-    connectHint.forget(id)
     for (const [path, tabId] of projectTabs) if (tabId === id) projectTabs.delete(path)
     namedTabs.delete(id)
+    conversations.delete(id)
+    subagents.forget(id)
     fileTabs.forget(id)
   }
 
@@ -899,6 +1058,8 @@ export async function startApp(
         watchQuiet()
       },
       onProgramStatus: (status) => applyAgentStatus(id, status),
+      onProgramResume: (resume) => applyProgramResume(id, resume),
+      onProgramChild: (child) => subagents.apply(id, { kind: 'report', child, at: Date.now() }),
     })
     sessions.set(id, session)
     view.setTerminal({
@@ -909,7 +1070,13 @@ export async function startApp(
       grid: () => session.grid(),
     })
     if (options.project) projectTabs.set(options.project, id)
-    update(openTab(state, { id, label: options.label ?? i18n.t('tabs.default', { n: counter }) }))
+    update(
+      openTab(state, {
+        id,
+        label: options.label ?? i18n.t('tabs.default', { n: counter }),
+        helmet: options.helmet ?? nextHelmet(wornHelmets(state)),
+      }),
+    )
     return id
   }
 
@@ -1037,6 +1204,7 @@ export async function startApp(
     if (changed.includes('language')) {
       i18n.setLocale(localeFor(next.language, navigator.languages))
       translateStatic(i18n)
+      history.retranslate()
       panel.retranslate()
       search.retranslate()
       fileSearch.retranslate()
@@ -1044,6 +1212,7 @@ export async function startApp(
       reviews.retranslate()
       for (const view of tabViews.values()) view.retranslate()
       fileTabs.retranslate()
+      subagentView.retranslate()
       showWorkWaiting(workWaiting)
       updateNotice.retranslate()
       quitCard.retranslate()
@@ -1053,9 +1222,10 @@ export async function startApp(
     // The folder and depth are only read when listing: reload for the menu and the search
     if (changed.some((key) => key.startsWith('projects.'))) void refreshProjects()
     if (changed.includes('opacity')) applyOpacity(next.opacity)
+    // Turned off, the saved tabs lose their conversations at once; turned on, they get them back
+    if (changed.includes('window.resumeAgents')) saveTabsSoon()
     // The keymap reads the keys by itself; what drew a key's label draws it again
     if (changed.some((key) => key.startsWith('shortcuts.keys'))) reviews.keysChanged()
-    if (changed.includes('system.agentConnectHint')) panel.render()
     // A connector was enabled or disabled: its tabs and the Work dot follow
     if (changed.includes('extensions.disabled')) void viewsView.warm()
     if (changed.includes('fontSize')) {
@@ -1128,6 +1298,7 @@ export async function startApp(
           !document.body.classList.contains('full'),
           // Closed with Esc or a click elsewhere, the keys go back to the terminal
           () => focusActive(),
+          { swatches: helmetSwatches(id) },
         )
       },
     },
@@ -1171,6 +1342,7 @@ export async function startApp(
     toggleTheme,
     openSettings: () => settingsView.open(),
     openViews: () => void viewsView.open(),
+    openHistory,
     searchProjects,
     searchFiles,
     togglePanel,
@@ -1209,9 +1381,8 @@ export async function startApp(
     'tab:review-layout': actions.toggleReviewLayout,
     'tab:clear': actions.clearTerminal,
     'tab:file': actions.toggleFile,
-    'agent:claude': () => activeSession()?.write('claude\r'),
-    'agent:resume': () => activeSession()?.write('claude --resume\r'),
-    [CONNECT_ITEM]: () => state.activeId && connectTab(state.activeId),
+    'agent:start': () => void startAgent(),
+    'agent:resume': openHistory,
     'system:full-height': () => api.window.toggleFullHeight(),
     'system:theme': toggleTheme,
     'system:settings': () => settingsView.open(),
@@ -1299,9 +1470,12 @@ export async function startApp(
         label: i18n.t('menu.cat.agent'),
         icon: 'terminal',
         items: [
-          { id: 'agent:claude', label: i18n.t('menu.agent.start') },
-          { id: 'agent:resume', label: i18n.t('menu.agent.resume') },
-          ...agentConnect.menuItems(i18n.t),
+          { id: 'agent:start', label: i18n.t('menu.agent.start') },
+          {
+            id: 'agent:resume',
+            label: i18n.t('menu.agent.resume'),
+            shortcut: keymap.label('history'),
+          },
         ],
       },
       {
