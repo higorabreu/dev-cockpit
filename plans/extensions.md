@@ -23,7 +23,8 @@ The work starts small, in a deliberate order, and each step must be useful on it
    the instructions an agent reads and checked automatically.
 2. **Standards packs** (phase 1b): the first installable extension, a folder of standards with a manifest.
 3. **Connectors in an extension host** (phase 3), then **interface contributions** and a **shared index**
-   (phases 4 and 5). Sketched below, not designed in detail until the earlier phases exist.
+   (phases 4 and 5). Phase 3 is designed in [extension-host.md](extension-host.md) (D112); phases
+   4 and 5 are sketched below.
 
 The foundation comes first because the harness must be born as a contribution of the same mechanism every
 later extension uses, not as a special case to retrofit. The hard parts (the host, permissions, a stable API
@@ -122,7 +123,7 @@ for a failed check.
 | **1. Harness** | The `standards` contribution point: standards files, `.dck/`, `dck init`, `dck standards`, `dck render`, `dck check`, built-in examples | Phase 0 |
 | **1b. Installing** | `dck ext install` from a folder, a git address or npm, and `dck ext remove` (D77, D111, [ext-install.md](ext-install.md)); `update` and `dev` later. Packs went with D36 | Phase 0 |
 | 2. Agent tools | Project context as MCP tools (the old M2-T13), so an agent queries the same engine; the harness part went with D36 | An MCP server, milestone 4 of the roadmap |
-| 3. Connectors | An **extension host** (a dedicated Node process) that loads JavaScript or TypeScript extensions written against a dck API, permissions shown and approved at install, GitLab and Jira as the two reference connectors | The provider-neutral refactor of the core ports |
+| 3. Connectors | An **extension host** (one Node process the daemon starts only for an approved code extension) that loads JavaScript extensions written against a dck API, permissions shown and approved at install; the built-in GitHub, GitLab and Jira connectors are the reference and stay in the daemon on the same contract. Designed in [extension-host.md](extension-host.md) (D112) | The provider-neutral refactor of the core ports (done, D41), installing (D111) |
 | 4. Interface | Declarative contributions (panel sections, hold menu items, settings fields, themes as token overrides) drawn by the host | Phase 3 |
 | 5. Sharing | A curated index in a repository (id, repository, pinned hash), then possibly a store with signing | Phase 3 |
 
@@ -192,7 +193,10 @@ A **pack** is an extension whose only contribution is `standards`, so the manife
   folder. The built-in GitLab and Jira connectors use the same API. **Permissions are a declaration the user
   approves at install and the host API honors, not a sandbox:** an extension still runs Node code with the
   user's rights, so the docs must say plainly to install only what you trust. Running extensions written in
-  other languages as plain stdio processes stays possible later, over the same protocol.
+  other languages as plain stdio processes stays possible later, over the same protocol. Designed in
+  [extension-host.md](extension-host.md) (D112), which refines two points: the daemon starts and
+  supervises the host, only when an approved code extension is called, and the built-in connectors keep
+  running in the daemon on the same connector contract instead of moving into the host.
 - **Licensing note.** An extension is a separate process that talks over a protocol, so it is generally not a
   derivative work of the AGPL core and its author may choose any license. This is not legal advice; state it in
   the docs and have it reviewed before relying on it.
