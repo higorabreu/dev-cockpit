@@ -16,3 +16,20 @@ export const defineContributionPoint = <T>(
   schema: z.ZodType<T>,
   options: Omit<ContributionPoint<T>, 'id' | 'schema'> = {},
 ): ContributionPoint<T> => ({ id, schema, ...options })
+
+export interface ContributionCount {
+  readonly point: string
+  // The entries of a list, or 1 for a declaration that is not one
+  readonly count: number
+}
+
+// What an extension adds, for `dck ext list` and the install summary
+export const contributionCounts = (
+  declarations: ReadonlyMap<string, unknown>,
+): readonly ContributionCount[] =>
+  [...declarations]
+    .map(([point, declaration]) => ({
+      point,
+      count: Array.isArray(declaration) ? declaration.length : 1,
+    }))
+    .sort((a, b) => (a.point < b.point ? -1 : a.point > b.point ? 1 : 0))

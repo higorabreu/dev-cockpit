@@ -138,6 +138,16 @@ describe('createFileExtensionFinder, installed', () => {
     expect(warnings).toEqual([])
   })
 
+  it('should skip a hidden subfolder when an install is staging or removing an extension', async () => {
+    await install('.install-a1b2c3', manifestFor('acme.commits'))
+    await install('.remove-d4e5f6', manifestFor('acme.reviews'))
+    const location = await install('acme.tracker', manifestFor('acme.tracker'))
+
+    const candidates = await finder().find()
+
+    expect(candidates.map((candidate) => candidate.location)).toEqual([location])
+  })
+
   it('should find nothing when the extensions folder does not exist', async () => {
     expect(await finder().find()).toEqual([])
   })

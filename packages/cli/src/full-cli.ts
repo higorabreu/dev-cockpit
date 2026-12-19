@@ -12,7 +12,8 @@ import {
 } from '@dck/core'
 import packageJson from '../package.json' with { type: 'json' }
 import { type CliDeps, runCli } from './cli.ts'
-import { createExtDeps } from './ext-deps.ts'
+import { createExtDeps } from './ext/deps.ts'
+import { createPrompt } from './ext/prompt.ts'
 import { settingsFromText } from './settings-file.ts'
 
 export interface FullCliOptions extends Omit<CliDeps, 't' | 'env' | 'ext'> {
@@ -55,6 +56,9 @@ export async function runFullCli(
       text: settingsText,
       readFile: readText,
       writeFile: async (path, text) => (await stateFiles.write(path, text)).ok,
+      cwd: process.cwd(),
+      fetch: globalThis.fetch,
+      ...createPrompt({ input: process.stdin, output: process.stderr }),
     }),
   })
 }

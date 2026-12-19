@@ -6,10 +6,11 @@ import {
   type ImplicitSource,
   implicitManifest,
   type Logger,
+  MANIFEST_FILE,
   silentLogger,
 } from '@dck/core'
 
-export const MANIFEST_FILE = 'dck-extension.json'
+export { MANIFEST_FILE }
 
 export interface FolderEntry {
   readonly name: string
@@ -107,7 +108,8 @@ export function createFileExtensionFinder(options: FileExtensionFinderOptions): 
   async function installed(): Promise<ExtensionCandidate[]> {
     const entries = (await files.readDir(options.installedDir)) ?? []
     const folders = entries
-      .filter((entry) => entry.isDirectory)
+      // A hidden folder is an install or a removal in progress, never an extension
+      .filter((entry) => entry.isDirectory && !entry.name.startsWith('.'))
       .map((entry) => entry.name)
       .sort(byName)
     const candidates: ExtensionCandidate[] = []
