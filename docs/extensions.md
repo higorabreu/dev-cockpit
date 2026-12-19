@@ -16,8 +16,9 @@ app reads the manifests, validates them, decides which ones win and reports the 
 | Contribution points as a mechanism, with one registered: `connectors` | Connectors from installed extensions (phase 3) |
 | Four sources with precedence and shadowing | Interface contributions and a shared index (phases 4 and 5) |
 | The built-in extensions: `dck.built-in` (empty), `dck.github`, `dck.gitlab` and `dck.jira` | |
-| The `extensions.disabled` setting | `dck ext install` from a folder, a git URL or an npm package, without running npm (D77) |
-| `dck ext list`, `dck ext enable`, `dck ext disable` | |
+| The `extensions.disabled` and `extensions.registry` settings | `dck ext update` and `dck ext dev <folder>` |
+| `dck ext list`, `dck ext enable`, `dck ext disable` | Contribution points an installed extension can use (`themes` is next, D108) |
+| `dck ext install` from a folder, a git address or an npm package, without running npm or git hooks, and `dck ext remove` (D77, D111) | |
 
 ## The manifest
 
@@ -239,7 +240,8 @@ When the same `id` comes from more than one source, the highest source wins and 
 the same `id` in the same source are an error: the first by location is kept and the other is refused
 (`DCK-EXT-001`).
 
-In the extensions folder a subfolder without a manifest is skipped, and a linked folder counts as a folder.
+In the extensions folder a subfolder without a manifest is skipped, so is a hidden one (its name starts
+with a dot, like the `.staging` folder an install uses), and a linked folder counts as a folder.
 A manifest that cannot be read or is not valid JSON is still listed, as refused.
 
 ### The built-in extensions
@@ -294,6 +296,115 @@ dck.gitlab enabled
 
 A disabled extension still shadows a lower source with the same `id`.
 
+## Installing and removing
+
+`dck ext install <source>` copies an extension into `<config directory>/extensions/<id>/`, and
+`dck ext remove <id>` takes it out. Nothing from the package runs: no npm, no lifecycle script, no git hook,
+no checkout. What is installed is data, written without an executable mode.
+
+### Sources
+
+The shape of the argument says what it is:
+
+| Source | Written as | Read how |
+| --- | --- | --- |
+| Folder | A path: it starts with `.`, `/`, `~` or a drive letter (`./nord`, `~/src/nord`, `C:\src\nord`); a bare word is never a folder | Read as it is, links never followed; a `.git` folder at its root is left out |
+| git | `https://host/path` or `ssh://user@host/path` or `user@host:path`, with an optional `#branch` or `#tag` | Cloned shallow, with nothing checked out, into a temporary folder removed in every case; the commit's tree is read as a tar archive |
+| npm | `name`, `@scope/name`, with an optional `@1.2.0` or `@dist-tag` (`latest` by default) | The registry's abbreviated metadata, then the tarball, checked against its SHA-512 before it is opened |
+
+A git address may only use `https` or `ssh`: plain `http`, `git://`, `file://` and `ext::` are refused by
+the CLI and again by git (`-c protocol.allow=never` with only `https` and `ssh` allowed); a local path is
+read as a folder, never cloned.
+Hooks, templates and fsmonitor are off for the clone. An address with a password, or an `https` address
+with a user, is refused, so no secret reaches the source record. git uses the user's own ssh keys and
+credential helpers. A missing git is `DCK-GIT-005`.
+
+An npm package is read from the registry in the `extensions.registry` setting, `https://registry.npmjs.org`
+by default (an `https` address, or `http` on the local machine, with no user, query or fragment; an invalid
+value goes back to the default). The setting has no row in the settings screen, like `extensions.disabled`:
+it is edited in `settings.json`. A package with `dependencies`, `optionalDependencies` or
+`bundleDependencies` is refused before the download (`DCK-EXT-002`); the tarball address must be `https`
+(or `http` on the local machine) and carry a `sha512-` integrity (`DCK-EXT-007`); the first folder of the
+tarball (`package/`) is dropped; and the manifest's `version` must equal the npm version (`DCK-EXT-001`). A registry that needs a token is not
+supported yet. Node's `fetch` does not use `HTTPS_PROXY`, so the npm source does not go through a proxy;
+git keeps its own proxy settings.
+
+### What makes a package unsafe
+
+Every source goes through the same checks before anything is written, and any of them refuses the whole
+package with `DCK-EXT-006`:
+
+- a link (symbolic or hard), a device or a pipe;
+- an absolute path, a `..` or `.` segment, a backslash, a character Windows forbids (`<>:"|?*`), a control
+  character, a name ending in a dot or a space, or a Windows device name (`CON`, `NUL`, `COM1`, ...);
+- two paths that differ only in case or Unicode normalization;
+- more than 500 files, 10 MB in all, 16 nested folders or 255 characters in one path; an npm download over
+  10 MB or a tar archive over 12 MB;
+- a file named `.dck-source.json`, which the install writes itself;
+- in a tar archive: an entry type other than a file, a folder or a pax `path`/`size` record (GNU long names,
+  pax global headers, links and devices are refused), a bad header checksum, an impossible size, or an
+  archive that is truncated or does not end where it should.
+
+Then the manifest goes through the same loader as `dck ext list`, with the extensions already found, so an
+install is refused exactly as the listing would refuse it: the `dck` owner, an unknown contribution point, a
+connector, code fields, an incompatible version or a view id already used.
+
+### The summary and the question
+
+```
+$ dck ext install ./nord
+acme.nord 1.3.0  Nord
+  Nord colors
+  From  folder /home/ana/src/nord
+  Adds  nothing
+  Into  /home/ana/.config/dev-cockpit/extensions/acme.nord
+  Upgrade from 1.2.0
+Replace acme.nord 1.2.0 with 1.3.0? [y/N] y
+acme.nord 1.3.0 installed
+```
+
+"Adds" names each contribution point with its number of entries, as the last column of `dck ext list`
+does. Over an installed copy of the same id, the summary says "Reinstall of the same version",
+"Upgrade from 1.2.0" or "Downgrade from 1.4.0" and the question changes to match. `y`, `yes`, `s` and `sim`
+answer yes in both languages; anything else, an empty line or Ctrl+C writes nothing and exits with 1.
+`--yes` (or `-y`) installs without asking; without a terminal on stdin and without `--yes`, nothing is
+written and the command exits with 64. A disabled extension stays disabled after a reinstall, and the last
+line says so. A git source shows `git <address> <ref> at <commit>` and an npm source
+`npm <name>@<version> (<registry host>)`.
+
+### On disk
+
+The files are written into `extensions/.staging/install-<pid>-<random>`, then the current copy, if any, is
+renamed to `.staging/remove-<pid>-<random>`, the staged folder is renamed to `extensions/<id>`, and the old
+copy is deleted inside `.staging`. A failure before the last rename puts the old copy back, so the folder
+always holds the old or the new extension, never half of one. Every install, upgrade and removal changes
+the extensions folder itself with one rename of `<id>` as its last step, so a non-recursive watch on that
+folder sees each one. Two installs at once use their own staging folders; the final rename is the only step
+they share. A staging folder left by a process that is gone is deleted by the next install or remove.
+
+Beside the manifest, the install writes `.dck-source.json`: where the extension came from (`kind`
+`folder` with its `path`; `git` with `url`, `ref` and `commit`; `npm` with `name`, `version`,
+`integrity` and `registry`). The loader and `dck ext list` ignore it; a later `dck ext update` will read it.
+
+### Removing
+
+`dck ext remove <id>` renames the extension's folder into `.staging` and deletes it there, without a
+question, like `npm uninstall`. It also takes the folder name of an installed extension the loader refused,
+so a broken one can be removed. A built-in id is a usage error that points to `dck ext disable`, and so is
+an id no installed extension has. `extensions.disabled` is left as it is, so an id there can still be
+enabled later.
+
+```
+$ dck ext remove acme.nord
+acme.nord removed
+```
+
+### Exit codes
+
+0 installed or removed; 1 declined, refused (`DCK-EXT-001` to `004`, `006`, `007`) or not written
+(`DCK-EXT-008`); 64 a usage error; 69 the source could not be reached (`DCK-EXT-005`, `DCK-GIT-005`).
+A running window does not pick an installed extension up yet: no point it consumes accepts one.
+
 ## What is refused
 
 A refused extension is never half-loaded: it contributes nothing, the others still load, and it is
@@ -304,10 +415,16 @@ reported with its location, an error code and a detail.
 | `DCK-EXT-001` | Invalid extension manifest | The manifest is not a JSON object; an installed extension uses the reserved `dck` owner; a field is missing, has the wrong shape or is not known (up to three problems are named, each with its field); a declaration does not fit the schema of its contribution point; the same `id` twice in one source |
 | `DCK-EXT-002` | Extension feature not supported by this version | The manifest has `run`, `main`, `permissions` or `activationEvents`; `contributes` names a contribution point this version does not know; it contributes to a point its source may not contribute to (a connector outside a built-in extension) |
 | `DCK-EXT-003` | Extension not compatible with this version | `apiVersion` differs from the supported one; the app version is outside `engines.dck` |
+| `DCK-EXT-004` | Extension source not found | The folder does not exist or is not a folder; the package, version or tag is not in the registry; the package has no `dck-extension.json` |
+| `DCK-EXT-005` | Could not fetch the extension | The registry did not answer or answered with an error other than 404; git could not clone (network, authentication, unknown branch or tag), with git's last line in the detail |
+| `DCK-EXT-006` | Unsafe extension package | Any rule of "What makes a package unsafe"; a malformed archive |
+| `DCK-EXT-007` | Extension package failed its integrity check | No `sha512-` integrity or an insecure tarball address in the registry; the downloaded tarball does not match its integrity |
+| `DCK-EXT-008` | Could not write the extensions folder | Staging, renaming or removing failed (the detail has the operating system's code); the old copy stays in place |
 
 ## `dck ext list`
 
-Prints what was found, one row per extension: id, version, source and state. The rows go from the lowest to
+Prints what was found, one row per extension: id, version, source, state and, for an active or disabled
+extension, what it contributes (each point with its number of entries). The rows go from the lowest to
 the highest source, then the shadowed copies with the source that replaced them and their location, then
 the refused ones with their location, source and reason. The labels and the error message follow the
 system language; the detail after the message is always in English.
@@ -315,9 +432,9 @@ system language; the detail after the message is always in English.
 ```
 $ dck ext list
 dck.built-in  0.3.0  built-in   active
-dck.github    0.3.0  built-in   active
-dck.gitlab    0.3.0  built-in   active
-dck.jira      0.3.0  built-in   active
+dck.github    0.3.0  built-in   active    connectors (1)
+dck.gitlab    0.3.0  built-in   active    connectors (1)
+dck.jira      0.3.0  built-in   active    connectors (1)
 acme.commits  1.0.0  installed  active
 acme.reviews  0.4.1  installed  disabled
 
@@ -342,12 +459,13 @@ With nothing installed, only the built-in extensions show:
 ```
 $ dck ext list
 dck.built-in  0.3.0  built-in  active
-dck.github    0.3.0  built-in  active
-dck.gitlab    0.3.0  built-in  active
-dck.jira      0.3.0  built-in  active
+dck.github    0.3.0  built-in  active  connectors (1)
+dck.gitlab    0.3.0  built-in  active  connectors (1)
+dck.jira      0.3.0  built-in  active  connectors (1)
 ```
 
 The command reads files and never talks to the daemon. It exits with 0 even when an extension is refused,
 because the listing is a report; an unknown subcommand prints
-`Usage: dck ext list | enable <id> | disable <id>` and exits with 64, and so does `enable` or `disable`
+`Usage: dck ext list | install <folder|git address|npm package> [--yes] | remove <id> | enable <id> | disable <id>`
+and exits with 64, and so does `enable` or `disable`
 with an id no extension has.

@@ -3,6 +3,7 @@ import { NOTIFICATION_SOUNDS } from '../attention/notification-sound.ts'
 import { parseServerUrl } from '../connections/url.ts'
 import { CONNECTOR_ID_PATTERN } from '../connectors/connector.ts'
 import { isBaseRef } from '../diff/base.ts'
+import { DEFAULT_REGISTRY } from '../extensions/install/npm.ts'
 import { EXTENSION_ID_MAX, EXTENSION_ID_PATTERN } from '../extensions/manifest.ts'
 import { isFontName } from '../fonts/fonts.ts'
 import { PANE_RATIO, SPLIT_PREFERENCES } from '../panes/panes.ts'
@@ -210,6 +211,13 @@ export const settingsSchema = z.preprocess(
     extensions: section({
       // Managed by `dck ext enable` and `dck ext disable`, not by the settings screen
       disabled: extensionIds,
+      // Where `dck ext install` reads npm packages; read only by the CLI, so it has no row on the screen
+      registry: z
+        .preprocess(
+          (value) => (typeof value === 'string' ? parseServerUrl(value) : undefined),
+          z.string(),
+        )
+        .catch(DEFAULT_REGISTRY),
     }),
   }),
 )

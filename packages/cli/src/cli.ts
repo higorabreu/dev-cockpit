@@ -8,7 +8,7 @@ import {
 import { signalAgent } from './agent-signal.ts'
 import { isDaemonCommand, runDaemonCommand } from './daemon-command.ts'
 import { EXIT } from './exit-codes.ts'
-import { type ExtDeps, runExtCommand } from './ext-commands.ts'
+import { type ExtDeps, runExtCommand } from './ext/commands.ts'
 
 export { EXIT, exitCodeFor } from './exit-codes.ts'
 

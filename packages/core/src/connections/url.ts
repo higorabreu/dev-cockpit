@@ -8,6 +8,12 @@ export function normalizeBaseUrl(input: string): string {
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
+// https, or http only on the local machine, and no user or password in it
+export const isSecureAddress = (url: URL): boolean =>
+  (url.protocol === 'https:' || (url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname))) &&
+  url.username === '' &&
+  url.password === ''
+
 // Returns the normalized address, or undefined when unusable: the token travels with it, so https only
 // (http only on the local machine) and no user, query or fragment
 export function parseServerUrl(input: string): string | undefined {
@@ -18,9 +24,7 @@ export function parseServerUrl(input: string): string | undefined {
   } catch {
     return undefined
   }
-  const secure =
-    url.protocol === 'https:' || (url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname))
-  if (!secure || url.username || url.password || url.search || url.hash) return undefined
+  if (!isSecureAddress(url) || url.search || url.hash) return undefined
   return normalized
 }
 

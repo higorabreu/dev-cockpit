@@ -13,7 +13,9 @@
   "dependencies": {
     "@dck/adapter-extension-files": "workspace:^",
     "@dck/adapter-jsonc": "workspace:^",
+    "@dck/adapter-node-fetch": "workspace:^",
     "@dck/adapter-node-fs": "workspace:^",
+    "@dck/adapter-node-git": "workspace:^",
     "@dck/adapter-node-net": "workspace:^",
     "@dck/connectors": "workspace:^",
     "@dck/core": "workspace:^",
