@@ -110,7 +110,7 @@ stored renamed.
 - [x] CR-T5. Shell: `createConnectorConnections` takes `connectors`; `issue-tracker-connection.ts` replaces
   `jira-connection.ts`; `main.ts` passes the registry to the connections and the catalog. (R5, R6)
 - [x] CR-T6. CLI: `dck ext` gets the registry's connectors from `ext-deps.ts`. (R11)
-- [ ] CR-T7. Conventions test for R9. (R9, R10)
+- [x] CR-T7. Conventions test for R9. (R9, R10)
 - [ ] CR-T8. Drop the catalog's `missing` and `implemented` once nothing can make them differ, in a
   commit of its own.
 - [ ] CR-T9. `docs/extensions.md`, `docs/architecture.md`, AGENTS.md layout and D109. (R14)

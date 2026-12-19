@@ -136,6 +136,27 @@ describe('project conventions', () => {
     expect(found).toEqual([])
   })
 
+  // D109: a connector is wired once, in `@dck/connectors`; the processes derive everything from that list
+  it('should name no built-in connector in the daemon, window, interface or CLI when listing their sources', () => {
+    const connectorWiring = new RegExp(
+      [
+        // Their declarations, extensions and other constants from the core
+        String.raw`\b(GITHUB|GITLAB|JIRA)_[A-Z_]+\b`,
+        // Their clients from the adapters
+        String.raw`\bcreate(GitHub|GitLab|Jira)Client\b`,
+        // Their own rules from the core
+        String.raw`\bparse(GitHub|Jira)\w*|\bjira[A-Z]\w*`,
+        // A lookup by connector id
+        String.raw`(['"\x60])(github|gitlab|jira)\4`,
+      ].join('|'),
+    )
+    const wiring = (path: string) => /^(daemon|shell|ui|cli)\/src\//.test(path)
+
+    const found = offenders(sources, connectorWiring, (path) => !wiring(path))
+
+    expect(found).toEqual([])
+  })
+
   it('should start every test title with should when listing the test files', () => {
     const titles = tests.flatMap((file) =>
       [...file.text.matchAll(/\b(?:it|test)(?:\.each\([^)]*\))?\(\s*(['"`])(.+?)\1/g)].map(
