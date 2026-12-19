@@ -3,6 +3,13 @@
 Newest first. Generated from Conventional Commits by release-please. The 0.1.0 entry at the end was
 written by hand for a private build, before the first public release.
 
+## [0.19.0](https://github.com/higorabreu/dev-cockpit/compare/v0.18.0...v0.19.0) (2026-12-19)
+
+
+### Features
+
+* check connector accounts in the daemon ([#181](https://github.com/higorabreu/dev-cockpit/issues/181)) ([68b3d8b](https://github.com/higorabreu/dev-cockpit/commit/68b3d8bb7d87e37d565b3cb9cc5b6e3848eccf99))
+
 ## [0.18.0](https://github.com/higorabreu/dev-cockpit/compare/v0.17.0...v0.18.0) (2026-12-19)
 
 
