@@ -34,6 +34,7 @@ import {
   type Project,
   paintTab,
   preferredAgent,
+  projectTabLabel,
   recentEntries,
   relativePath,
   renameTab,
@@ -171,6 +172,7 @@ export async function startApp(
       return () => clearTimeout(timer)
     },
   })
+  // The project each tab opened for, by tab: a project can be open in several tabs
   const projectTabs = new Map<string, string>()
   const i18n = createLiveTranslator(localeFor(settings.current().language, navigator.languages))
   translateStatic(i18n)
@@ -914,7 +916,7 @@ export async function startApp(
   let lastSaved: SavedTabs | undefined
   let saveTimer: ReturnType<typeof setTimeout> | undefined
 
-  const projectOf = (id: string) => [...projectTabs].find(([, tabId]) => tabId === id)?.[0]
+  const projectOf = (id: string) => projectTabs.get(id)
 
   // After every change of the tabs and every cd the watcher sees; written only when something changed
   function saveTabsSoon() {
@@ -1004,7 +1006,7 @@ export async function startApp(
     tabViews.get(id)?.dispose()
     tabViews.delete(id)
     attention.forget(id)
-    for (const [path, tabId] of projectTabs) if (tabId === id) projectTabs.delete(path)
+    projectTabs.delete(id)
     namedTabs.delete(id)
     conversations.delete(id)
     subagents.forget(id)
@@ -1094,7 +1096,7 @@ export async function startApp(
       focus: () => session.focus(),
       grid: () => session.grid(),
     })
-    if (options.project) projectTabs.set(options.project, id)
+    if (options.project) projectTabs.set(id, options.project)
     update(
       openTab(state, {
         id,
@@ -1210,13 +1212,16 @@ export async function startApp(
     // The host persists the order; here the project moves up right away, without waiting for the next read
     const used = projects.find((project) => project.path === path)
     if (used) projects = [used, ...projects.filter((project) => project !== used)]
-    const existing = projectTabs.get(path)
-    if (existing && state.tabs.some((tab) => tab.id === existing)) {
-      update(activateTab(state, existing))
-      return
-    }
     const name = projects.find((project) => project.path === path)?.name
-    void open({ cwd: path, project: path, ...(name ? { label: name } : {}) })
+    const openAlready = [...projectTabs.values()].includes(path)
+    const label =
+      name &&
+      projectTabLabel(
+        state.tabs.map((tab) => tab.label),
+        name,
+        openAlready,
+      )
+    void open({ cwd: path, project: path, ...(label ? { label } : {}) })
   }
 
   // The shortcut and the menu toggle between light and dark: they become an explicit choice, no longer "system"
