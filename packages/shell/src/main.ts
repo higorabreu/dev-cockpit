@@ -235,9 +235,8 @@ app.whenReady().then(async () => {
     logger,
   })
   void themeStore.load()
-  const loaded = await settingsStore.load()
-  logger.info('settings loaded', { fresh: loaded.fresh, locked: loaded.locked })
-  // Installed extensions' themes (D110): the disabled list decides which, so they wait for the settings
+  const settingsLoaded = settingsStore.load()
+  // Installed extensions' themes (D110), found meanwhile too; the disabled list waits for the settings
   const extensionsFolder = join(app.getPath('userData'), 'extensions')
   const extensionThemes = createExtensionThemes({
     finder: createFileExtensionFinder({
@@ -250,11 +249,16 @@ app.whenReady().then(async () => {
     // A reader of its own: each one forgets the files its source no longer lists
     reader: createThemeReader({ text: createJsoncSettingsText(), files: stateFiles, logger }),
     appVersion: app.getVersion(),
-    disabled: () => new Set(settingsStore.get().settings.extensions.disabled),
+    disabled: async () => {
+      await settingsLoaded
+      return new Set(settingsStore.get().settings.extensions.disabled)
+    },
     logger,
   })
   void extensionThemes.load()
   const themeFiles = combineThemeFiles(themeStore, extensionThemes)
+  const loaded = await settingsLoaded
+  logger.info('settings loaded', { fresh: loaded.fresh, locked: loaded.locked })
 
   const window = new BrowserWindow({
     ...platform.window.options,

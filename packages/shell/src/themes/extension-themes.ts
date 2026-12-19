@@ -17,8 +17,8 @@ export interface ExtensionThemesOptions {
   readonly finder: ExtensionFinder
   readonly reader: ThemeReader
   readonly appVersion: string
-  // The `extensions.disabled` setting, read on every load
-  disabled(): ReadonlySet<string>
+  // The `extensions.disabled` setting, read on every load; the first waits for the settings, read meanwhile
+  disabled(): Promise<ReadonlySet<string>>
   readonly logger: Logger
 }
 
@@ -44,11 +44,12 @@ export function createExtensionThemes(options: ExtensionThemesOptions) {
   }
 
   async function declared(): Promise<readonly Declared[]> {
+    const [found, disabled] = await Promise.all([finder.find(), options.disabled()])
     // Built-in extensions bring no themes, and their reserved owner keeps them apart from installed ids
     const report = loadExtensions({
-      candidates: await finder.find(),
+      candidates: found,
       points: CONTRIBUTION_POINTS,
-      disabled: options.disabled(),
+      disabled,
       apiVersion: EXTENSION_API_VERSION,
       appVersion: options.appVersion,
     })
@@ -99,7 +100,7 @@ export function createExtensionThemes(options: ExtensionThemesOptions) {
     if (changed) for (const listener of listeners) listener(current)
   }
 
-  // Started once the settings are read, since the disabled list decides what loads
+  // Started once, on start, beside the user's folder
   const load = (): Promise<readonly ExtensionTheme[]> => {
     loaded ??= serial(async () => {
       current = await read()

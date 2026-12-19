@@ -47,7 +47,7 @@ function make(disabled: readonly string[] = [], logger = recordingLogger().logge
     finder,
     reader,
     appVersion: APP_VERSION,
-    disabled: () => new Set(disabled),
+    disabled: async () => new Set(disabled),
     logger,
   })
 }
@@ -268,7 +268,7 @@ describe('createExtensionThemes', () => {
         logger,
       }),
       appVersion: APP_VERSION,
-      disabled: () => disabled,
+      disabled: async () => disabled,
       logger,
     })
     await themes.load()
