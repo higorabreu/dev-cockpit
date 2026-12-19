@@ -7,7 +7,7 @@ import {
   type ComposeStatus,
   errorCodeOf,
 } from '@dck/core'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type ComposeRunOutcome,
   composeArguments,
@@ -162,6 +162,8 @@ describe('createComposeControl', () => {
     const { control, calls } = setup({ kind: 'done' }, release)
 
     const first = act(control, { kind: 'down' })
+    // Both look up the compose file first, and the file system may answer the second before the first
+    await vi.waitFor(() => expect(calls).toHaveLength(1))
     const second = await act(control, { kind: 'down' })
     finish()
 
