@@ -1,48 +1,57 @@
-import { createFetchHttpClient } from '@dck/adapter-node-fetch'
-import type { ClientContext, ConnectorEntry } from '@dck/connectors'
-import type { Logger, SecretStore, StateFiles, ViewsService } from '@dck/core'
-import { createCodeReviewViews } from './code-review-views.ts'
-import { createIssueTrackerViews } from './issue-tracker-views.ts'
+import { join } from 'node:path'
+import {
+  type Clock,
+  connectorTokenKey,
+  createViewsService,
+  type Logger,
+  type SecretStore,
+  type StateFiles,
+  type ViewsService,
+} from '@dck/core'
+import type { DaemonConnector } from './connector-sources.ts'
+import { createFileViewCache } from './file-view-cache.ts'
 
 export interface ConnectorViewsOptions {
   readonly stateDir: string
   // Where each connector keeps its last lists
   readonly files: StateFiles
+  readonly clock: Clock
   readonly logger: Logger
   // The store the window writes the tokens to
   readonly secrets: SecretStore
   // Same profile as the shell, so both read the same keyring keys
   readonly profile?: string
-  // The connector registry (`@dck/connectors`)
-  readonly connectors: readonly ConnectorEntry[]
+  // The daemon refreshes the same accounts for its whole life, so these sources keep a service's limits
+  readonly connectors: readonly DaemonConnector[]
 }
 
-// One views service per connector of the registry, by id, each with its own cache file
+// One views service per connector, by id, each with its own cache file. The token comes from the keyring
+// on every fetch and is never kept in the process
 export function createConnectorViews(
   options: ConnectorViewsOptions,
 ): ReadonlyMap<string, ViewsService> {
-  // The daemon refreshes the same accounts for its whole life, so a service's limits are kept
-  const context: ClientContext = {
-    http: createFetchHttpClient(),
-    clock: { now: Date.now },
-    keepLimits: true,
+  const { stateDir, files, clock, logger, secrets } = options
+
+  const viewsOf = ({ connector, cacheFile, complete, source }: DaemonConnector): ViewsService => {
+    const tokenKey = connectorTokenKey(connector.id, options.profile)
+    return createViewsService({
+      views: connector.views.map((view) => view.id),
+      source: async (account) => {
+        if (!complete(account)) return undefined
+        const token = await secrets.get(tokenKey)
+        if (!token.ok) {
+          logger.warn(`could not read the ${connector.id} token`, { code: token.error.data?.code })
+          return undefined
+        }
+        const found = token.value
+        if (!found) return undefined
+        return { items: (view) => source.items(view, { ...account, token: found }) }
+      },
+      cache: createFileViewCache(join(stateDir, cacheFile), logger, files),
+      clock,
+      logger,
+    })
   }
-  const { stateDir, files, logger, secrets, profile } = options
-  const common = { stateDir, files, logger, secrets, profile }
-  const viewsOf = (entry: ConnectorEntry): ViewsService =>
-    entry.kind === 'codeReview'
-      ? createCodeReviewViews({
-          ...common,
-          connector: entry.connector,
-          lists: entry.lists,
-          cacheFile: entry.cacheFile,
-          createSource: entry.clients(context),
-        })
-      : createIssueTrackerViews({
-          ...common,
-          connector: entry.connector,
-          cacheFile: entry.cacheFile,
-          createSource: entry.clients(context),
-        })
-  return new Map(options.connectors.map((entry) => [entry.connector.id, viewsOf(entry)]))
+
+  return new Map(options.connectors.map((found) => [found.connector.id, viewsOf(found)]))
 }

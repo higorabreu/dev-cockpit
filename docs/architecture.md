@@ -56,8 +56,10 @@ packages/
   Adapters never import each other.
 - **A connector is wired once.** `packages/connectors` holds one entry per connector (GitHub, GitLab,
   Jira): its declaration and extension from the core, its address and e-mail rules with their error codes,
-  the client from its adapter, which list each view shows and its cache file. The daemon builds its views
-  services and its account checks from that list, so connector code runs only there. The shell and
+  the client from its adapter, which list each view shows and its cache file. The daemon wraps each entry
+  as one port, `ConnectorSource` (`currentUser` and `items` for an account and its token,
+  `daemon/src/connector-sources.ts`), and its views services and account checks see only that port, so
+  connector code runs only there and an installed connector can come in the same way. The shell and
   `dck ext` import only its `declarations` subpath (extension and declaration, no client): the shell for
   its connections and the catalog of enabled connectors, `dck ext` for its built-in extensions. The
   interface reads what it needs from the declarations it receives, such as the page an issue key links

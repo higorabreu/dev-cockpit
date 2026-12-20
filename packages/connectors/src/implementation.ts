@@ -12,8 +12,8 @@ import type {
 export interface ClientContext {
   readonly http: HttpClient
   readonly clock: Clock
-  // The daemon reads one account for its whole life, so a limit the service reported holds for its next
-  // client; the window checks a token that may be new, so each of its clients starts clean (D57)
+  // The views read one account for the daemon's whole life, so a limit the service reported holds for its
+  // next client; an account check may bring a new token, so each of its clients starts clean (D57)
   readonly keepLimits: boolean
 }
 
