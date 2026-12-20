@@ -225,6 +225,12 @@ importers:
 
   packages/design: {}
 
+  packages/extension-api:
+    devDependencies:
+      '@dck/core':
+        specifier: workspace:^
+        version: link:../core
+
   packages/install:
     devDependencies:
       '@dck/adapter-github':

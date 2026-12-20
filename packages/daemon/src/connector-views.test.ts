@@ -6,14 +6,17 @@ import { BUILT_IN_CONNECTORS } from '@dck/connectors'
 import { trackerEntry } from '@dck/connectors/testing'
 import {
   connectorTokenKey,
+  errorBody,
+  fail,
   GITHUB_CONNECTOR,
   GITLAB_CONNECTOR,
   JIRA_CONNECTOR,
   ok,
   silentLogger,
 } from '@dck/core'
-import { MemorySecretStore, TRACKER_CONNECTOR } from '@dck/core/testing'
+import { FakeClock, MemorySecretStore, TRACKER_CONNECTOR } from '@dck/core/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { builtInConnectors } from './connector-sources.ts'
 import { createConnectorViews } from './connector-views.ts'
 
 // Records which keys are read; the store stays empty, so no view reaches the network
@@ -23,6 +26,13 @@ class RecordingSecretStore extends MemorySecretStore {
     this.read.push(key)
     return super.get(key)
   }
+}
+
+// No view reaches the network: the stores are empty or the clients are faked
+const context = {
+  http: { get: async () => fail(errorBody('DCK-NET-001', 'offline')) },
+  clock: new FakeClock(1_000),
+  keepLimits: true,
 }
 
 let stateDir = ''
@@ -38,10 +48,11 @@ describe('createConnectorViews', () => {
     const views = createConnectorViews({
       stateDir,
       files: createNodeStateFiles(),
+      clock: context.clock,
       logger: silentLogger,
       secrets,
       profile: 'dev',
-      connectors: BUILT_IN_CONNECTORS,
+      connectors: builtInConnectors(BUILT_IN_CONNECTORS, context),
     })
     const gitlab = views.get(GITLAB_CONNECTOR.id)
     const jira = views.get(JIRA_CONNECTOR.id)
@@ -68,9 +79,10 @@ describe('createConnectorViews', () => {
     const views = createConnectorViews({
       stateDir,
       files: createNodeStateFiles(),
+      clock: context.clock,
       logger: silentLogger,
       secrets: new MemorySecretStore(),
-      connectors: BUILT_IN_CONNECTORS,
+      connectors: builtInConnectors(BUILT_IN_CONNECTORS, context),
     })
 
     expect([...views.keys()]).toEqual(['github', 'gitlab', 'jira'])
@@ -96,9 +108,10 @@ describe('createConnectorViews', () => {
     const views = createConnectorViews({
       stateDir,
       files: createNodeStateFiles(),
+      clock: context.clock,
       logger: silentLogger,
       secrets,
-      connectors: [...BUILT_IN_CONNECTORS, tracker],
+      connectors: builtInConnectors([...BUILT_IN_CONNECTORS, tracker], context),
     })
     const service = views.get(TRACKER_CONNECTOR.id)
     await service?.configure({ url: 'https://tracker.example.com' })

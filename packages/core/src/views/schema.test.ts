@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import type { z } from 'zod'
+import type { ViewItem } from '../ports/views.ts'
 import { viewItemSchema } from './schema.ts'
 
 const item = {
@@ -19,6 +21,12 @@ const item = {
 }
 
 describe('viewItemSchema', () => {
+  // The extension API copies `ViewItem` and is compared with it, so the schema must read exactly that type
+  it('should read the view item type when its output is compared with it', () => {
+    expectTypeOf<z.output<typeof viewItemSchema>>().toExtend<ViewItem>()
+    expectTypeOf<ViewItem>().toExtend<z.output<typeof viewItemSchema>>()
+  })
+
   it('should read a merge request stored before the reference mark existed', () => {
     const parsed = viewItemSchema.parse(item)
 

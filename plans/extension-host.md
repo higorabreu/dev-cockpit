@@ -1,6 +1,6 @@
 # Extension host: code extensions in a process of their own
 
-**Status:** Approved (D112), steps 1 and 2 done. The maintainer accepted the recommendation of every open question
+**Status:** Approved (D112), steps 1 to 3 done. The maintainer accepted the recommendation of every open question
 on 2026-12-19.
 
 ## Goal
@@ -453,11 +453,26 @@ the GitHub one stays, for the updater's release feed, but not its client.
 
 Useful alone: the daemon handles every connector through one port, and the API exists for review.
 
-- [ ] XH-T5. `ConnectorSource` port in `core/src/ports/`; `daemon/src/connector-sources.ts` adapts the
+- [x] XH-T5. `ConnectorSource` port in `core/src/ports/`; `daemon/src/connector-sources.ts` adapts the
   registry's two kinds to it; the views service and the account checks use it. (H11)
-- [ ] XH-T6. `packages/extension-api`: the types above, MIT, a README; type tests that
+- [x] XH-T6. `packages/extension-api`: the types above, MIT, a README; type tests that
   `ConnectorImplementation` and `ConnectorSource` differ only in the failure type and that the API's
   `ViewItem` equals the core's. (H11, H15)
+
+Done on 2026-12-20, with three refinements:
+
+- **The port takes no signal.** A deadline belongs to the source that can miss it: the host proxy of step
+  4 bounds its own calls and sends `$/cancelRequest`, and the host turns that into the signal the
+  extension receives. The type test strips the signal and maps the failure, and nothing else differs.
+- **The user's `username` is optional in the port and the API,** as an issue tracker has none; the account
+  check shows the display name in its place, as it did.
+- **The package is versioned by its API, `1.0.0`,** outside release-please and the root version (a
+  conventions exception says why), and stays private until the host ships. Its sources import nothing, a
+  conventions rule keeps it so, and a core type test keeps `viewItemSchema` equal to `ViewItem`.
+
+`daemon/src/connector-sources.ts` replaces `code-review-views.ts` and `issue-tracker-views.ts`: one views
+service and one account check for every connector, with the context (`keepLimits`) chosen where the daemon
+starts.
 
 ### Step 4: the extension host process
 

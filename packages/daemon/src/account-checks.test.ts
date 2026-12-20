@@ -26,6 +26,7 @@ import {
 import { FakeClock, MemorySecretStore, TRACKER_CONNECTOR } from '@dck/core/testing'
 import { describe, expect, it } from 'vitest'
 import { createAccountChecks } from './account-checks.ts'
+import { builtInConnectors } from './connector-sources.ts'
 
 const offline: HttpClient = { get: async () => fail(errorBody('DCK-NET-001', 'offline')) }
 
@@ -33,13 +34,12 @@ function checksOf(
   connectors: readonly ConnectorEntry[],
   options: { secrets?: SecretStore; logger?: Logger; http?: HttpClient } = {},
 ) {
+  const context = { http: options.http ?? offline, clock: new FakeClock(1_000), keepLimits: false }
   return createAccountChecks({
-    http: options.http ?? offline,
-    clock: new FakeClock(1_000),
     secrets: options.secrets ?? new MemorySecretStore(),
     profile: 'dev',
     logger: options.logger ?? silentLogger,
-    connectors,
+    connectors: builtInConnectors(connectors, context),
   })
 }
 
