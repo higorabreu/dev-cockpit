@@ -149,6 +149,17 @@ describe('project conventions', () => {
     expect(found).toEqual([])
   })
 
+  // D112: an extension imports the API for its types alone, so the package has no code or dependency to load
+  it('should import no module in the extension API when listing its sources', () => {
+    const found = offenders(
+      sources,
+      /^\s*(?:import|export)\b[^;]*?\bfrom\s+['"]|\bimport\(|\brequire\(/m,
+      (path) => !path.startsWith('extension-api/'),
+    )
+
+    expect(found).toEqual([])
+  })
+
   // D109: a connector is wired once, in `@dck/connectors`; the processes derive everything from that list
   it('should name no built-in connector in the daemon, window, interface or CLI when listing their sources', () => {
     const connectorWiring = new RegExp(
@@ -358,10 +369,13 @@ describe('agent instructions', () => {
 describe('release', () => {
   const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'))
   const versionOf = (path: string) => (readJson(path) as { version?: string }).version
+  // The extension API is versioned by its own contract: its major is the manifest's apiVersion (D112)
+  const ownVersion = ['packages/extension-api/package.json']
   const manifests = directoriesUnder(packagesRoot)
     .filter((directory) => readdirSync(directory).includes('package.json'))
     .map((directory) => relative(repositoryRoot, join(directory, 'package.json')))
     .map((path) => path.split(sep).join('/'))
+    .filter((path) => !ownVersion.includes(path))
   const config = readJson(join(repositoryRoot, 'release-please-config.json')) as {
     packages: Record<string, { 'extra-files'?: { path: string }[] }>
   }

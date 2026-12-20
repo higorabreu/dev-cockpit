@@ -1,0 +1,17 @@
+{
+  "name": "@dck/extension-api",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Types of the API a Dev Cockpit extension is given when it activates",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@dck/core": "workspace:^"
+  },
+  "license": "MIT"
+}

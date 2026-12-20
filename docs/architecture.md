@@ -42,6 +42,7 @@ packages/
   connectors/ the connector registry: one entry per connector, used by the daemon, the shell and the CLI
   shell/      Electron: window, global shortcut, PTY host, updates
   install/    the npm installer, `npx @devcockpit/install` (D76)
+  extension-api/ types only, MIT: the API an extension's code receives (D112, not published yet)
   adapters/   node-pty, node-git, node-fs, node-walk, node-net, node-fetch, github, gitlab, jira, docker-cli,
               jsonc, extension-files, gnome-shortcuts, secret-tool, linux-proc, macos-keychain, macos-proc
 ```
