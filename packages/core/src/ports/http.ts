@@ -5,6 +5,8 @@ export interface HttpRequest {
   readonly url: string
   readonly headers?: Readonly<Record<string, string>>
   readonly timeoutMs?: number
+  // Aborts the request, as when the call that made it is cancelled
+  readonly signal?: AbortSignal
 }
 
 export interface HttpResponse {

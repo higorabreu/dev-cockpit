@@ -231,6 +231,21 @@ importers:
         specifier: workspace:^
         version: link:../core
 
+  packages/extension-host:
+    dependencies:
+      '@dck/adapter-node-fetch':
+        specifier: workspace:^
+        version: link:../adapters/node-fetch
+      '@dck/adapter-node-net':
+        specifier: workspace:^
+        version: link:../adapters/node-net
+      '@dck/core':
+        specifier: workspace:^
+        version: link:../core
+      '@dck/extension-api':
+        specifier: workspace:^
+        version: link:../extension-api
+
   packages/install:
     devDependencies:
       '@dck/adapter-github':

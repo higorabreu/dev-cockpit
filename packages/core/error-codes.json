@@ -333,5 +333,20 @@
     "category": "invalid_argument",
     "retryable": false,
     "rpc": -32062
+  },
+  "DCK-EXT-009": {
+    "category": "unavailable",
+    "retryable": false,
+    "rpc": -32064
+  },
+  "DCK-EXT-012": {
+    "category": "internal",
+    "retryable": false,
+    "rpc": -32067
+  },
+  "DCK-EXT-013": {
+    "category": "permission_denied",
+    "retryable": false,
+    "rpc": -32068
   }
 }

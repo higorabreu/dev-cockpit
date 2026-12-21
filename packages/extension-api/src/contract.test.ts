@@ -29,8 +29,12 @@ describe('the extension API', () => {
   })
 
   it("should give the HTTP port's request and response when compared with the core", () => {
-    expectTypeOf<Omit<Api.HttpRequest, 'signal'>>().toEqualTypeOf<Core.HttpRequest>()
+    expectTypeOf<Api.HttpRequest>().toEqualTypeOf<Core.HttpRequest>()
     expectTypeOf<Api.HttpResponse>().toEqualTypeOf<Core.HttpResponse>()
+  })
+
+  it("should name the protocol's failure kinds when compared with the core", () => {
+    expectTypeOf<Api.FailureKind>().toEqualTypeOf<Core.FailureKind>()
   })
 
   it("should keep the product's result shape when compared with the core", () => {

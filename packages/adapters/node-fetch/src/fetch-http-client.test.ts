@@ -53,4 +53,21 @@ describe('createFetchHttpClient', () => {
 
     expect(seen).toEqual({ 'private-token': 't' })
   })
+
+  it('should fail with the no response code when the given signal aborts', async () => {
+    const fake = ((_url: string, init?: RequestInit) =>
+      new Promise((_resolve, reject) =>
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason)),
+      )) as unknown as typeof fetch
+    const controller = new AbortController()
+
+    const pending = createFetchHttpClient(fake).get({
+      url: 'https://example.test/a',
+      signal: controller.signal,
+    })
+    controller.abort()
+    const result = await pending
+
+    expect(!result.ok && result.error.data?.code).toBe('DCK-NET-001')
+  })
 })
