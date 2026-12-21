@@ -1,7 +1,15 @@
 import { z } from 'zod'
 import { DckError } from '../errors.ts'
 import type { Logger } from '../ports/logger.ts'
-import { errorBody, isRequest, type Message, type Request } from './protocol.ts'
+import {
+  CANCEL_REQUEST,
+  cancelParams,
+  errorBody,
+  isNotification,
+  isRequest,
+  type Message,
+  type Request,
+} from './protocol.ts'
 
 const jsonrpc = '2.0' as const
 
@@ -9,7 +17,12 @@ export interface Peer {
   send(message: Message): void
 }
 
-export type Handler = (params: unknown, peer: Peer) => unknown | Promise<unknown>
+// `signal` aborts when the peer cancels the request or disconnects
+export type Handler = (
+  params: unknown,
+  peer: Peer,
+  signal: AbortSignal,
+) => unknown | Promise<unknown>
 
 export interface HubConnection {
   receive(message: Message): Promise<void>
@@ -42,14 +55,18 @@ export function createHub(handlers: Readonly<Record<string, Handler>>, logger: L
 
   const methods: Readonly<Record<string, Handler>> = { ...handlers, subscribe, unsubscribe }
 
-  async function respond(request: Request, peer: Peer) {
+  async function respond(request: Request, peer: Peer, signal: AbortSignal) {
     const handler = methods[request.method]
     if (!handler) {
       peer.send({ jsonrpc, id: request.id, error: errorBody('DCK-IPC-001', request.method) })
       return
     }
     try {
-      peer.send({ jsonrpc, id: request.id, result: (await handler(request.params, peer)) ?? null })
+      peer.send({
+        jsonrpc,
+        id: request.id,
+        result: (await handler(request.params, peer, signal)) ?? null,
+      })
     } catch (error) {
       // The base class of both zod builds: a zod/mini schema such as agentSignalSchema throws no ZodError
       if (error instanceof z.core.$ZodError) {
@@ -65,12 +82,23 @@ export function createHub(handlers: Readonly<Record<string, Handler>>, logger: L
 
   return {
     connect(peer) {
+      const running = new Map<number, AbortController>()
       return {
         async receive(message) {
-          if (isRequest(message)) await respond(message, peer)
+          if (isRequest(message)) {
+            const controller = new AbortController()
+            running.set(message.id, controller)
+            await respond(message, peer, controller.signal)
+            running.delete(message.id)
+          } else if (isNotification(message) && message.method === CANCEL_REQUEST) {
+            const cancel = cancelParams.safeParse(message.params)
+            if (cancel.success) running.get(cancel.data.id)?.abort()
+          }
         },
         disconnect() {
           for (const peers of subscribers.values()) peers.delete(peer)
+          for (const controller of running.values()) controller.abort()
+          running.clear()
         },
       }
     },

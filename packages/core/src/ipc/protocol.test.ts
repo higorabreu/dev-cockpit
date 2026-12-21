@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { encode, errorBody, isNotification, isRequest, LineDecoder } from './protocol.ts'
+import {
+  encode,
+  errorBody,
+  isNotification,
+  isRequest,
+  LineDecoder,
+  parseMessage,
+} from './protocol.ts'
 
 describe('encode', () => {
   it('should end the message with a newline when encoding', () => {
@@ -7,6 +14,20 @@ describe('encode', () => {
 
     expect(line.endsWith('\n')).toBe(true)
     expect(JSON.parse(line)).toEqual({ jsonrpc: '2.0', id: 1, method: 'ping' })
+  })
+})
+
+describe('parseMessage', () => {
+  it('should return the message when an object arrives already parsed', () => {
+    const result = parseMessage({ jsonrpc: '2.0', id: 3, result: 'pong' })
+
+    expect(result).toEqual({ ok: true, value: { jsonrpc: '2.0', id: 3, result: 'pong' } })
+  })
+
+  it('should refuse the value when it is not a JSON-RPC message', () => {
+    const result = parseMessage({ id: 3, method: 'host.ping' })
+
+    expect(!result.ok && result.error.data?.code).toBe('DCK-IPC-004')
   })
 })
 

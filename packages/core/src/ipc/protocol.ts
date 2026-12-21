@@ -61,8 +61,18 @@ export function errorBody(code: ErrorCode, detail?: string): ErrorBody {
   }
 }
 
+// A notification, as in the Language Server Protocol: the request with this id is no longer awaited
+export const CANCEL_REQUEST = '$/cancelRequest'
+export const cancelParams = z.object({ id })
+
 export function encode(message: Message): string {
   return `${JSON.stringify(message)}\n`
+}
+
+// A message that arrives already parsed, as over a child process's IPC channel
+export function parseMessage(data: unknown): Result<Message, ErrorBody> {
+  const parsed = messageSchema.safeParse(data)
+  return parsed.success ? ok(parsed.data) : fail(errorBody('DCK-IPC-004'))
 }
 
 function parseLine(line: string): Result<Message, ErrorBody> {
@@ -72,8 +82,7 @@ function parseLine(line: string): Result<Message, ErrorBody> {
   } catch {
     return fail(errorBody('DCK-IPC-004', 'invalid JSON'))
   }
-  const parsed = messageSchema.safeParse(json)
-  return parsed.success ? ok(parsed.data) : fail(errorBody('DCK-IPC-004'))
+  return parseMessage(json)
 }
 
 // Messages are line-delimited JSON; a chunk may arrive split in the middle of a line

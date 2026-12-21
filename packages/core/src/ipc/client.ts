@@ -1,6 +1,13 @@
 import type { Unsubscribe } from '../ports/pty.ts'
 import { fail, ok, type Result } from '../result.ts'
-import { type ErrorBody, errorBody, isNotification, isResponse, type Message } from './protocol.ts'
+import {
+  CANCEL_REQUEST,
+  type ErrorBody,
+  errorBody,
+  isNotification,
+  isResponse,
+  type Message,
+} from './protocol.ts'
 
 export interface Transport {
   send(message: Message): void
@@ -9,8 +16,18 @@ export interface Transport {
   close(): void
 }
 
+// When `signal` aborts, the peer is told the request is cancelled and it settles with `failure`
+export interface Cancellation {
+  readonly signal: AbortSignal
+  readonly failure: ErrorBody
+}
+
 export interface Client {
-  request(method: string, params?: unknown): Promise<Result<unknown, ErrorBody>>
+  request(
+    method: string,
+    params?: unknown,
+    cancellation?: Cancellation,
+  ): Promise<Result<unknown, ErrorBody>>
   subscribe(topic: string, listener: (data: unknown) => void): Promise<Result<unknown, ErrorBody>>
   close(): void
 }
@@ -35,10 +52,20 @@ export function createClient(transport: Transport): Client {
     pending.clear()
   })
 
-  function request(method: string, params?: unknown) {
+  function request(method: string, params?: unknown, cancellation?: Cancellation) {
     return new Promise<Result<unknown, ErrorBody>>((resolve) => {
+      if (cancellation?.signal.aborted) return resolve(fail(cancellation.failure))
       const id = nextId++
-      pending.set(id, resolve)
+      const cancel = () => {
+        if (!pending.delete(id)) return
+        transport.send({ jsonrpc: '2.0', method: CANCEL_REQUEST, params: { id } })
+        resolve(fail(cancellation?.failure ?? errorBody('DCK-IPC-005')))
+      }
+      pending.set(id, (result) => {
+        cancellation?.signal.removeEventListener('abort', cancel)
+        resolve(result)
+      })
+      cancellation?.signal.addEventListener('abort', cancel, { once: true })
       transport.send({ jsonrpc: '2.0', id, method, params })
     })
   }
