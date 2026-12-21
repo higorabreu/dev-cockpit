@@ -4,7 +4,8 @@
   "version": "0.18.0",
   "type": "module",
   "exports": {
-    ".": "./src/host.ts"
+    ".": "./src/host.ts",
+    "./main": "./src/main.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
