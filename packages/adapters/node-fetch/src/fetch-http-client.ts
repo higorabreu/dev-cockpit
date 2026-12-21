@@ -4,11 +4,13 @@ const DEFAULT_TIMEOUT_MS = 10_000
 
 export function createFetchHttpClient(fetchImpl: typeof fetch = fetch): HttpClient {
   return {
-    async get({ url, headers, timeoutMs = DEFAULT_TIMEOUT_MS }) {
+    async get({ url, headers, timeoutMs = DEFAULT_TIMEOUT_MS, signal }) {
       try {
         const response = await fetchImpl(url, {
           headers: { ...headers },
-          signal: AbortSignal.timeout(timeoutMs),
+          signal: signal
+            ? AbortSignal.any([AbortSignal.timeout(timeoutMs), signal])
+            : AbortSignal.timeout(timeoutMs),
         })
         const received: Record<string, string> = {}
         response.headers.forEach((value, name) => {

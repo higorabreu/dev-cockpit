@@ -333,5 +333,70 @@
     "category": "invalid_argument",
     "retryable": false,
     "rpc": -32062
+  },
+  "DCK-EXT-009": {
+    "category": "unavailable",
+    "retryable": false,
+    "rpc": -32064
+  },
+  "DCK-EXT-012": {
+    "category": "internal",
+    "retryable": false,
+    "rpc": -32067
+  },
+  "DCK-EXT-013": {
+    "category": "permission_denied",
+    "retryable": false,
+    "rpc": -32068
+  },
+  "DCK-EXT-010": {
+    "category": "unavailable",
+    "retryable": false,
+    "rpc": -32065
+  },
+  "DCK-EXT-011": {
+    "category": "unavailable",
+    "retryable": true,
+    "rpc": -32066
+  },
+  "DCK-CON-001": {
+    "category": "permission_denied",
+    "retryable": false,
+    "rpc": -32069
+  },
+  "DCK-CON-002": {
+    "category": "permission_denied",
+    "retryable": false,
+    "rpc": -32070
+  },
+  "DCK-CON-003": {
+    "category": "not_found",
+    "retryable": false,
+    "rpc": -32071
+  },
+  "DCK-CON-004": {
+    "category": "unavailable",
+    "retryable": true,
+    "rpc": -32072
+  },
+  "DCK-CON-005": {
+    "category": "unavailable",
+    "retryable": true,
+    "rpc": -32073
+  },
+  "DCK-CON-006": {
+    "category": "internal",
+    "retryable": false,
+    "rpc": -32074
+  },
+  "DCK-CON-007": {
+    "category": "invalid_argument",
+    "retryable": false,
+    "rpc": -32075
+  },
+  "DCK-CON-008": {
+    "category": "invalid_argument",
+    "retryable": false,
+    "rpc": -32076
   }
 }

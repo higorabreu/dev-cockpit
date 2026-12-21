@@ -31,7 +31,7 @@ node scripts/perf/measure.cjs --tables /tmp/dck-perf/results.json
 ```
 
 Options: `--runs` (launches per build and phase, default 3), `--keys`, `--toggles`, `--cold-wait`,
-`--cpu-seconds`, `--phases probe,idle,tui,list,size`, `--display` (default `:95`; an Xvfb is started
+`--cpu-seconds`, `--phases probe,idle,tui,list,host,size`, `--display` (default `:95`; an Xvfb is started
 there when no X server answers, so pass your own display, for example `:0`, to measure on your desktop),
 `--work` (keep it short: the daemon's socket goes in `<work>/run` and a Unix socket path holds 107 bytes)
 and `--out`. One full run of 5 builds with the defaults takes about 45 minutes; one build about 9.
@@ -75,6 +75,14 @@ of one core: a large value there marks a noisy sample.
   then the diff, while the probe stamps every frame of the page's main thread with
   `requestAnimationFrame`, where the lists draw their rows: frames per second, p95 interval, share of
   frames over 20 ms and the pixels scrolled. Builds without the review (before 0.6.0) report nothing.
+- **host**: the extension host on its own (D112), as the daemon starts it: Electron as Node on the build's
+  `extension-host.cjs` with an IPC channel, running `host-items.mjs` (one connector, a list of 1000 merge
+  requests). It records spawn to `host.initialize` answered, the activation, and 100 round trips of the
+  list through the host against the same list in process, both checked with the core's `viewItemSchema`
+  as the daemon checks them; then the PSS at rest. Alone, that PSS holds the whole Electron binary, which
+  in the app the other Electron processes share, so the table also gives its anonymous part; the 40 MB
+  budget is for the `host` row of the idle phase, where the process is found by its
+  `--dck-extension-host` argument and kept out of the 350 MB sum. Builds without the host report nothing.
 - **size**: the size of `packages/shell/dist` and its parts, the UI's JavaScript loaded at start (the
   entry and what it imports statically; the rest loads by `import()` on first use), and the CLI bundled as
   the `.deb` ships it (its `dck.mjs`, what `toggle` loads). The `.deb` itself is `pnpm package` (Electron

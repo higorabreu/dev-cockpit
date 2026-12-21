@@ -479,18 +479,45 @@ starts.
 Useful alone: the API is proven across a real process boundary with a real connector, and its cost is
 measured, while nothing a user does starts it yet.
 
-- [ ] XH-T7. `core/src/extension-host/`: `protocol.ts` (method schemas), `supervision.ts` (crash window,
+- [x] XH-T7. `core/src/extension-host/`: `protocol.ts` (method schemas), `supervision.ts` (crash window,
   backoff), `permissions.ts` (network rule); `parseMessage` split from `LineDecoder`. (H3, H7)
-- [ ] XH-T8. `@dck/adapter-node-net`: spawn a child with an IPC channel as a `Transport`, the parent
+- [x] XH-T8. `@dck/adapter-node-net`: spawn a child with an IPC channel as a `Transport`, the parent
   channel as a `Transport`, the environment allowlist. (H10, H22)
-- [ ] XH-T9. `packages/extension-host`: `main.ts` (entry), `host.ts` (activation, registrations, dispatch,
+- [x] XH-T9. `packages/extension-host`: `main.ts` (entry), `host.ts` (activation, registrations, dispatch,
   cancellation), `api.ts` (the `Dck` object over `@dck/adapter-node-fetch`); fixture extensions in
   `src/testing/` (well behaved, crashing, busy, undeclared). (H2, H7, H8, H9)
-- [ ] XH-T10. `daemon/src/extension-host/supervisor.ts` (lazy start, deadlines, ping, restarts, idle
+- [x] XH-T10. `daemon/src/extension-host/supervisor.ts` (lazy start, deadlines, ping, restarts, idle
   exit, shutdown) and `host-connectors.ts` (the proxy `ConnectorSource`, validation, failure mapping). (H1
   to H4, H9, H10, H14)
-- [ ] XH-T11. Build `extension-host.cjs` beside `daemon.cjs` and the CLI bundle; `parity.test.ts`; a
+- [x] XH-T11. Build `extension-host.cjs` beside `daemon.cjs` and the CLI bundle; `parity.test.ts`; a
   `host` row and a `host` phase in `measure.cjs`. (H12, H13)
+
+Done on 2026-12-21, with these refinements:
+
+- **The environment allowlist is in the core** (`extension-host/environment.ts`), a pure function of the
+  environment, and the adapter only spawns with what it is given. `DCK_PROFILE` is on the list.
+- **The protocol carries a little more.** `extension.activate` takes the extension's `version` and its
+  declared `connectors`, so the host refuses an undeclared registration itself. A connector call answers
+  the API's own `Result` (`{ ok, value }` or `{ ok, error }` with a failure kind); a throw, a malformed
+  answer, a request outside the permissions and an unregistered connector are JSON-RPC errors with their
+  `EXT` codes. `dck.log` fields are nested under `fields`, so an extension cannot overwrite the host's.
+- **Cancellation is the core's, for every client.** The client sends `$/cancelRequest` when the caller's
+  signal aborts, and the hub aborts the handler's signal on it or when the peer disconnects. A request
+  sent after the transport closed now fails at once, where it used to wait forever.
+- **The supervisor's backoff is lazy:** a crashed host starts again on the next call after its delay, not
+  on a timer. The channel closing ends the host as its exit does, since it can close first. The spawn
+  (script, arguments, environment) is the caller's, so H10's environment check is in
+  `host-process.test.ts`, against the real process.
+- **The `EXT` and `CON` codes of XH-T16 arrived here**, as the supervisor and the proxy need them;
+  `DCK-CON-008` is the invalid e-mail of a connector that asks one.
+- **The parity test lives in the daemon** (`daemon/src/extension-host/parity.test.ts`), which already has
+  the registry and the proxy: the GitLab entry's client runs as `extension-host/src/testing/gitlab.ts` and
+  both paths go through a `DaemonConnector`, validation included.
+- **One bundled host per package.** `extension-host.cjs` is built beside `daemon.cjs`; the packaged CLI's
+  daemon can use that copy in `resources/app` rather than carry a second one.
+- **Measured** in `plans/performance.md` ("Watch next"): start 73 ms, boundary 2.5 ms p95, both within
+  budget; the host's own memory after 100 lists is 36.5 MB, so the in-app row may pass 40 MB, to measure
+  in step 5.
 
 ### Step 5: code extensions end to end
 
@@ -509,7 +536,8 @@ per task.
   views and the account checks. (H2, H8)
 - [ ] XH-T15. The window lists installed connectors in Connections and Work (a non-recursive watch of
   `extensions/` and of the approvals file, shared with the themes watch if it has landed). (H18)
-- [ ] XH-T16. The `EXT` and `CON` codes above, both catalogs. (H24)
+- [ ] XH-T16. The `EXT` and `CON` codes above, both catalogs; those of the host and the proxy arrived in
+  step 4. (H24)
 - [ ] XH-T17. `examples/extensions/acme-tracker` (one bundled file, an `issue` view against a fake
   service); e2e under Xvfb with screenshots; budgets rerun. (H13, H18)
 

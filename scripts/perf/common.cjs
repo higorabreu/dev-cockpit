@@ -72,6 +72,8 @@ function kindOf(pid, launch) {
   if (cmdline === undefined) return undefined
   if (pid === launch.pid) return 'main'
   if (/daemon\.cjs(\0|$)/.test(cmdline)) return 'daemon'
+  // Forked by the daemon only for an installed extension with code (D112)
+  if (/\0--dck-extension-host(\0|$)/.test(cmdline)) return 'host'
   // Children forked from the zygote rewrite their title: one string with spaces, not NUL separated
   const type = /--type=([\w-]+)/.exec(cmdline)?.[1]
   if (type === 'renderer') return 'renderer'
@@ -94,6 +96,8 @@ function memoryOf(launch) {
   let pss = 0
   let rss = 0
   let terminal = 0
+  let host = 0
+  let hosts = 0
   for (const { pid, kind } of processesOf(launch)) {
     const text = readText(`/proc/${pid}/smaps_rollup`) ?? ''
     const field = (name) => Number(new RegExp(`^${name}:\\s+(\\d+) kB`, 'm').exec(text)?.[1] ?? 0)
@@ -102,11 +106,26 @@ function memoryOf(launch) {
       terminal += megabytes
       continue
     }
+    // Reported apart from the idle budget (plans/extension-host.md, Q3)
+    if (kind === 'host') {
+      host += megabytes
+      hosts++
+      continue
+    }
     byKind[kind] = (byKind[kind] ?? 0) + megabytes
     pss += megabytes
     rss += field('Rss') / 1024
   }
-  return { pss, rss, byKind, terminal, tabs: countShells(launch), visible: windowVisible(launch) }
+  return {
+    pss,
+    rss,
+    byKind,
+    terminal,
+    host,
+    hosts,
+    tabs: countShells(launch),
+    visible: windowVisible(launch),
+  }
 }
 
 function countShells(launch) {

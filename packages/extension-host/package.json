@@ -1,0 +1,23 @@
+{
+  "name": "@dck/extension-host",
+  "private": true,
+  "version": "0.18.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/host.ts",
+    "./main": "./src/main.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dck/adapter-node-fetch": "workspace:^",
+    "@dck/adapter-node-net": "workspace:^",
+    "@dck/core": "workspace:^",
+    "@dck/extension-api": "workspace:^"
+  },
+  "devDependencies": {
+    "@dck/connectors": "workspace:^"
+  },
+  "license": "AGPL-3.0-only"
+}

@@ -222,6 +222,10 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      '@dck/extension-host':
+        specifier: workspace:^
+        version: link:../extension-host
 
   packages/design: {}
 
@@ -230,6 +234,25 @@ importers:
       '@dck/core':
         specifier: workspace:^
         version: link:../core
+
+  packages/extension-host:
+    dependencies:
+      '@dck/adapter-node-fetch':
+        specifier: workspace:^
+        version: link:../adapters/node-fetch
+      '@dck/adapter-node-net':
+        specifier: workspace:^
+        version: link:../adapters/node-net
+      '@dck/core':
+        specifier: workspace:^
+        version: link:../core
+      '@dck/extension-api':
+        specifier: workspace:^
+        version: link:../extension-api
+    devDependencies:
+      '@dck/connectors':
+        specifier: workspace:^
+        version: link:../connectors
 
   packages/install:
     devDependencies:
