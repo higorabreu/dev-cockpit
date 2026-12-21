@@ -58,6 +58,12 @@ await build({
   entryPoints: [join(root, '..', 'daemon', 'src', 'main.ts')],
   outfile: join(dist, 'daemon.cjs'),
 })
+// The daemon starts it only for an installed extension with code (D112)
+await build({
+  ...common,
+  entryPoints: [join(root, '..', 'extension-host', 'src', 'main.ts')],
+  outfile: join(dist, 'extension-host.cjs'),
+})
 
 cpSync(join(root, '..', 'ui', 'dist'), join(dist, 'ui'), { recursive: true })
 cpSync(join(root, 'assets'), join(dist, 'assets'), { recursive: true })
