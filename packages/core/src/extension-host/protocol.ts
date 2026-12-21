@@ -93,12 +93,14 @@ export const activateResult = z.object({ connectors: z.array(connectorId) })
 export const deactivateParams = z.object({ extension: extensionId })
 
 export const currentUserParams = z.object({ connector: connectorId, account: accountSchema })
+export type CurrentUserParams = z.infer<typeof currentUserParams>
 
 export const itemsParams = z.object({
   connector: connectorId,
   view: z.string().check(z.minLength(1), z.maxLength(64)),
   account: accountSchema,
 })
+export type ItemsParams = z.infer<typeof itemsParams>
 
 const userSchema = z.object({
   username: z.optional(z.string().check(z.maxLength(200))),
