@@ -43,6 +43,7 @@ packages/
   shell/      Electron: window, global shortcut, PTY host, updates
   install/    the npm installer, `npx @devcockpit/install` (D76)
   extension-api/ types only, MIT: the API an extension's code receives (D112, not published yet)
+  extension-host/ the process that runs installed extensions' code, started by the daemon (D112)
   adapters/   node-pty, node-git, node-fs, node-walk, node-net, node-fetch, github, gitlab, jira, docker-cli,
               jsonc, extension-files, gnome-shortcuts, secret-tool, linux-proc, macos-keychain, macos-proc
 ```
@@ -74,7 +75,14 @@ packages/
   checks a connector account when the user connects one or opens Connections (`connectors.verify`,
   `connectors.status`); the window keeps storing the token in the keyring and the address in the
   settings. The rest
-  (PTY, git, files, Docker, projects, themes) runs in the shell (D2). The daemon is versioned and the
+  (PTY, git, files, Docker, projects, themes) runs in the shell (D2).
+- **Extension code runs in a host of its own.** The daemon starts `extension-host` (Electron as Node on
+  `extension-host.cjs`, over a private IPC channel, with an allowlisted environment) only when a connector
+  of an installed extension with code is called, and supervises it (`daemon/src/extension-host/`): a
+  deadline on every request, a ping after a missed one, a restart after a crash with a growing delay, a
+  stop at the fourth crash in 5 minutes, an exit after 10 minutes with no call. Each of its connectors
+  reaches the views as a `ConnectorSource` that checks everything the host answers (D112). Not wired into
+  the daemon yet: nothing a user does starts it. The daemon is versioned and the
   shell replaces an outdated one.
 - **The shell hosts the window.** `shell` is the Electron main process: the anchored window, the global
   shortcut, the PTY host, settings storage, the opt-in updater (D71) and the bridge to the UI. It composes adapters at startup

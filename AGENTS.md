@@ -45,6 +45,7 @@ packages/connectors the connector registry: each connector's declaration, addres
 packages/shell      Electron: window, global shortcut, PTY host, updates
 packages/install    the npm installer, published as @devcockpit/install (npx @devcockpit/install)
 packages/extension-api  types only, MIT: the API an extension's code receives (not published yet)
+packages/extension-host the process that runs installed extensions' code, started by the daemon
 packages/adapters   one package per technology: node-pty, node-git, gitlab, secret-tool, ...
 docs/               architecture, decisions, roadmap        plans/   active plans (plans/local is git-ignored)
 ```
