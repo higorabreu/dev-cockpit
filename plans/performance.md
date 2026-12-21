@@ -350,6 +350,15 @@ once here) is 88 MB and installs 271 MB: the Electron runtime is 265 MB of that,
 
 ## Watch next
 
+- **The extension host's memory (D112).** The `host` phase on a build of the host's first step, 3 runs on a
+  machine without a GPU (2026-12-21), Electron as Node with one connector and its 1000-item list: spawn to
+  `host.initialize` answered in 73 ms (budget 150), activation in 2 ms (100), and 100 lists through the
+  host at 2.8 ms p95 against 0.3 in process, so the boundary costs 2.5 ms (10). At rest after those lists
+  its PSS is 108.7 MB alone, 36.5 MB of it anonymous: the rest is the Electron binary, which in the app
+  the other Electron processes share. Its share there would be about 11 MB, so the in-app row may land
+  near 47 MB against 40. Measure the idle phase's `host` row once the daemon starts the host (step 5)
+  before deciding anything; V8 heap flags and a smaller bundle (the host loads the core's whole index)
+  are the levers.
 - **Broken now: key to echo in the editor at p95** (18.8 ms against 16; median 7.0), on this machine
   without a GPU. The tail is one frame late on about one key in ten, only with a language (above).
   Rerun `viewers.cjs` on the maintainer's machine before changing anything, then a Perfetto trace of

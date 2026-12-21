@@ -36,7 +36,7 @@ const readOptions = () =>
       toggles: { type: 'string', default: '8' },
       'cold-wait': { type: 'string', default: '15' },
       'cpu-seconds': { type: 'string', default: '10' },
-      phases: { type: 'string', default: 'probe,idle,tui,list,size' },
+      phases: { type: 'string', default: 'probe,idle,tui,list,host,size' },
       display: { type: 'string', default: ':95' },
       electron: { type: 'string' },
       work: { type: 'string', default: path.join(os.tmpdir(), 'dck-perf') },
@@ -55,7 +55,7 @@ Each build is a built checkout (pnpm install && pnpm build); without one, this r
   --toggles N       warm shows per run and path for hotkey to window (default 8)
   --cold-wait S     seconds hidden before a cold-ish show (default 15)
   --cpu-seconds S   CPU sampling window (default 10)
-  --phases LIST     probe,idle,tui,list,size (default all)
+  --phases LIST     probe,idle,tui,list,host,size (default all)
   --display :N      X display; an Xvfb is started on it when none answers (default :95)
   --electron PATH   Electron binary (default: the first build's own)
   --work DIR        scratch folder, cleared per launch (default $TMPDIR/dck-perf)
@@ -107,7 +107,8 @@ async function cpuOf(launch, seconds) {
     if (!start) continue
     const value = share(process.ticks - start.ticks)
     byKind[process.kind] = (byKind[process.kind] ?? 0) + value
-    if (process.kind !== 'terminal') total += value
+    // The shells and the extension host are reported apart
+    if (process.kind !== 'terminal' && process.kind !== 'host') total += value
     for (const [name, ticks] of Object.entries(process.threads)) {
       const key = `${process.kind}.${name}`
       threads[key] = (threads[key] ?? 0) + share(ticks - (start.threads[name] ?? 0))
@@ -123,7 +124,7 @@ async function cpuOf(launch, seconds) {
     byKind,
     threads,
     total,
-    others: machine - total - (byKind.terminal ?? 0),
+    others: machine - total - (byKind.terminal ?? 0) - (byKind.host ?? 0),
     visible: windowVisible(launch),
   }
 }
@@ -518,6 +519,108 @@ async function listPhase(build, context) {
   }
 }
 
+// The extension host on its own (D112), as the daemon starts it: Electron as Node on the build's
+// extension-host.cjs with an IPC channel, running host-items.mjs. Nothing a user does starts it yet, so
+// the phase talks to it directly; builds before the host report nothing
+const HOST_ROUND_TRIPS = 100
+const HOST_WARM_UP = 5
+
+// Alone, the host's PSS holds the whole Electron binary, which in the app the other Electron processes
+// share; its anonymous part is what it costs of its own
+function pssOf(pid) {
+  const text = readText(`/proc/${pid}/smaps_rollup`) ?? ''
+  const field = (name) =>
+    Number(new RegExp(`^${name}:\\s+(\\d+) kB`, 'm').exec(text)?.[1] ?? Number.NaN) / 1024
+  return { pss: field('Pss'), anon: field('Pss_Anon') }
+}
+
+async function timed(task) {
+  const samples = []
+  for (let i = 0; i < HOST_WARM_UP + HOST_ROUND_TRIPS; i++) {
+    const from = performance.now()
+    await task()
+    if (i >= HOST_WARM_UP) samples.push(performance.now() - from)
+  }
+  return { median: median(samples), p95: quantile(samples, 0.95) }
+}
+
+async function hostPhase(build, context) {
+  const script = path.join(build.path, 'packages', 'shell', 'dist', 'extension-host.cjs')
+  if (!fs.existsSync(script)) return undefined
+  // The daemon checks every item it gets with this schema, whichever side of the boundary made it
+  const schema = path.join(build.path, 'packages', 'core', 'src', 'views', 'schema.ts')
+  const { viewItemSchema } = await import(pathToFileURL(schema).href)
+  const check = (answer) => {
+    for (const item of answer.value) viewItemSchema.parse(item)
+  }
+  const account = { url: 'https://gitlab.example.com', token: 'perf-token' }
+  const fixture = await import(pathToFileURL(path.join(here, 'host-items.mjs')).href)
+  let local
+  fixture.activate({
+    connectors: {
+      register: (_id, implementation) => {
+        local = implementation
+      },
+    },
+  })
+  const inProcess = await timed(async () =>
+    check(await local.items('perf-list', account, new AbortController().signal)),
+  )
+
+  const home = path.join(context.work, 'host-home')
+  fs.mkdirSync(home, { recursive: true })
+  const spawnedAt = performance.now()
+  const child = spawn(context.electron, [script, '--dck-extension-host'], {
+    env: { PATH: process.env.PATH, HOME: home, ELECTRON_RUN_AS_NODE: '1' },
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    serialization: 'json',
+  })
+  let nextId = 0
+  const pending = new Map()
+  child.on('message', (message) => {
+    const settle = pending.get(message.id)
+    pending.delete(message.id)
+    settle?.(message)
+  })
+  const ask = (method, params) =>
+    new Promise((resolve, reject) => {
+      const id = ++nextId
+      const timer = setTimeout(() => {
+        pending.delete(id)
+        reject(new Error(`${method} timed out`))
+      }, 10000)
+      pending.set(id, (message) => {
+        clearTimeout(timer)
+        if (message.error) reject(new Error(`${method}: ${message.error.message}`))
+        else resolve(message.result)
+      })
+      child.send({ jsonrpc: '2.0', id, method, params })
+    })
+  try {
+    await ask('host.initialize', { apiVersion: 1, apiMinor: 0, appVersion: 'perf' })
+    const start = performance.now() - spawnedAt
+    const activatedFrom = performance.now()
+    await ask('extension.activate', {
+      extension: 'perf.items',
+      version: '1.0.0',
+      location: here,
+      main: 'host-items.mjs',
+      connectors: ['perf-items'],
+      permissions: { network: [] },
+    })
+    const activation = performance.now() - activatedFrom
+    const throughHost = await timed(async () =>
+      check(await ask('connector.items', { connector: 'perf-items', view: 'perf-list', account })),
+    )
+    await sleep(2000)
+    const { pss, anon } = pssOf(child.pid)
+    await ask('host.shutdown').catch(() => undefined)
+    return { start, activation, pss, anon, throughHost, inProcess }
+  } finally {
+    child.kill('SIGKILL')
+  }
+}
+
 function sizeOf(target) {
   const stat = fs.statSync(target, { throwIfNoEntry: false })
   if (!stat) return 0
@@ -559,6 +662,7 @@ function sizePhase(build) {
     withoutMaps: kb(sizeOf(shell) - filesUnder(shell, (n) => n.endsWith('.map'))),
     mainJs: kb(sizeOf(path.join(shell, 'main.cjs'))),
     daemonJs: kb(sizeOf(path.join(shell, 'daemon.cjs'))),
+    hostJs: kb(sizeOf(path.join(shell, 'extension-host.cjs'))),
     preloadJs: kb(sizeOf(path.join(shell, 'preload.cjs'))),
     uiJs: kb(filesUnder(ui, (n) => n.endsWith('.js'))),
     uiStartJs: kb(startJavaScript(ui)),
@@ -583,6 +687,7 @@ function summarize(results) {
     const idle = build.idle.filter(Boolean)
     const tui = build.tui.filter(Boolean)
     const lists = (build.list ?? []).filter(Boolean)
+    const hosts = (build.host ?? []).filter(Boolean)
     const scroll = (pane) => ({
       fps: perRun(lists, (r) => r[pane]?.fps),
       p95: perRun(lists, (r) => r[pane]?.p95),
@@ -615,11 +720,19 @@ function summarize(results) {
       rss: perRun(valid(idle, key), (r) => r[key].rss),
       renderer: perRun(valid(idle, key), (r) => r[key].byKind.renderer ?? 0),
       daemon: perRun(valid(idle, key), (r) => r[key].byKind.daemon ?? 0),
+      hosts: perRun(valid(idle, key), (r) => r[key].hosts ?? 0),
+      host: perRun(valid(idle, key), (r) => r[key].host ?? 0),
       tabs: perRun(valid(idle, key), (r) => r[key].tabs),
       samples: valid(idle, key).length || Number.NaN,
     })
     summary[name] = {
-      runs: { probe: probes.length, idle: idle.length, tui: tui.length, list: lists.length },
+      runs: {
+        probe: probes.length,
+        idle: idle.length,
+        tui: tui.length,
+        list: lists.length,
+        host: hosts.length,
+      },
       list: { rows: perRun(lists, (r) => r.rows), files: scroll('files'), lines: scroll('lines') },
       echo: {
         median: median(echo),
@@ -660,6 +773,15 @@ function summarize(results) {
         promptHidden: cpuSet(idle, 'cpuHidden'),
         tuiShown: cpuSet(tui, 'cpuShown'),
         tuiHidden: cpuSet(tui, 'cpuHidden'),
+      },
+      host: {
+        start: perRun(hosts, (r) => r.start),
+        activation: perRun(hosts, (r) => r.activation),
+        pss: perRun(hosts, (r) => r.pss),
+        anon: perRun(hosts, (r) => r.anon),
+        p95Host: perRun(hosts, (r) => r.throughHost.p95),
+        p95InProcess: perRun(hosts, (r) => r.inProcess.p95),
+        overhead: perRun(hosts, (r) => r.throughHost.p95 - r.inProcess.p95),
       },
       size: build.size,
     }
@@ -733,6 +855,8 @@ function tables(results) {
         ['renderer PSS, 1 tab shown', (s) => s.memory.shown1.renderer, 0, ''],
         ['renderer PSS, 5 tabs shown', (s) => s.memory.shown5.renderer, 0, ''],
         ['daemon PSS, 1 tab shown', (s) => s.memory.shown1.daemon, 0, ''],
+        ['extension host processes, 1 tab shown', (s) => s.memory.shown1.hosts, 0, '0'],
+        ['extension host PSS, 1 tab shown, apart', (s) => s.memory.shown1.host, 1, '40'],
         ['tabs open in the 5 tab case', (s) => s.memory.shown5.tabs, 0, ''],
         ['runs counted, 1 tab hidden', (s) => s.memory.hidden1.samples, 0, ''],
         ['runs counted, 5 tabs hidden', (s) => s.memory.hidden5.samples, 0, ''],
@@ -778,6 +902,22 @@ function tables(results) {
       ],
     ),
   )
+  out.push(
+    table('Extension host, one connector active (median of runs)', '', [
+      ['spawn to host.initialize answered (ms)', (s) => s.host.start, 0, '150'],
+      ['activation of the extension (ms)', (s) => s.host.activation, 0, '100'],
+      ['PSS at rest, the only Electron process (MB)', (s) => s.host.pss, 1, ''],
+      ['  of which its own (anonymous) memory (MB)', (s) => s.host.anon, 1, ''],
+      [
+        `${HOST_ROUND_TRIPS} lists of 1000 items through the host, p95 (ms)`,
+        (s) => s.host.p95Host,
+        1,
+        '',
+      ],
+      ['the same lists in process, p95 (ms)', (s) => s.host.p95InProcess, 1, ''],
+      ['p95 cost of the process boundary (ms)', (s) => s.host.overhead, 1, '10'],
+    ]),
+  )
   if (names.some((n) => summary[n].size)) {
     out.push(
       table('Build size (KB, packages/shell/dist)', '', [
@@ -785,6 +925,7 @@ function tables(results) {
         ['dist without source maps', (s) => s.size?.withoutMaps, 0],
         ['main.cjs', (s) => s.size?.mainJs, 0],
         ['daemon.cjs', (s) => s.size?.daemonJs, 0],
+        ['extension-host.cjs', (s) => s.size?.hostJs, 0],
         ['preload.cjs', (s) => s.size?.preloadJs, 0],
         ['ui JavaScript', (s) => s.size?.uiJs, 0],
         ['ui JavaScript loaded at start', (s) => s.size?.uiStartJs, 0],
@@ -914,6 +1055,7 @@ async function main() {
       idle: [],
       tui: [],
       list: [],
+      host: [],
     }
     if (phases.includes('probe') || phases.includes('size'))
       build.cli = await bundleCli(build, context)
@@ -924,13 +1066,16 @@ async function main() {
   for (let run = 1; run <= runs; run++) {
     for (const build of builds) {
       const record = results.builds[build.name]
-      for (const phase of ['probe', 'idle', 'tui', 'list'].filter((p) => phases.includes(p))) {
+      for (const phase of ['probe', 'idle', 'tui', 'list', 'host'].filter((p) =>
+        phases.includes(p),
+      )) {
         log(`run ${run}/${runs} ${build.name} ${phase}`)
         const measure = {
           probe: probePhase,
           idle: idlePhase,
           tui: tuiPhase,
           list: listPhase,
+          host: hostPhase,
         }[phase]
         try {
           record[phase].push(await measure(build, context))
