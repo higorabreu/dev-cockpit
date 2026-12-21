@@ -27,6 +27,7 @@ import {
 export interface HostExtension {
   readonly id: string
   readonly version: string
+  // The extension's folder on disk, and its entry file relative to it
   readonly location: string
   readonly main: string
   // The connector ids its manifest declares
@@ -137,6 +138,8 @@ export function createHostSupervisor(options: SupervisorOptions): HostSupervisor
       ended: false,
       pinging: false,
     }
+    // The channel can close before the process reports its exit; either one ends this host
+    child.transport.onClose(() => crash(host, 'exited'))
     child.onExit(() => crash(host, 'exited'))
     const { result, timedOut } = await ask(
       host,

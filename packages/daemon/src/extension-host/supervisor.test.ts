@@ -25,7 +25,7 @@ const LIMITS: HostLimits = {
 const EXTENSION: HostExtension = {
   id: 'acme.tracker',
   version: '1.0.0',
-  location: 'file:///home/ana/.local/share/dck/extensions/acme.tracker/',
+  location: '/home/ana/.local/share/dck/extensions/acme.tracker',
   main: 'index.mjs',
   connectors: ['acme-tracker'],
   permissions: { network: ['connection'] },
