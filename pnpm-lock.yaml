@@ -249,6 +249,10 @@ importers:
       '@dck/extension-api':
         specifier: workspace:^
         version: link:../extension-api
+    devDependencies:
+      '@dck/connectors':
+        specifier: workspace:^
+        version: link:../connectors
 
   packages/install:
     devDependencies:

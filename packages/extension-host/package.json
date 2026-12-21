@@ -16,5 +16,8 @@
     "@dck/core": "workspace:^",
     "@dck/extension-api": "workspace:^"
   },
+  "devDependencies": {
+    "@dck/connectors": "workspace:^"
+  },
   "license": "AGPL-3.0-only"
 }
