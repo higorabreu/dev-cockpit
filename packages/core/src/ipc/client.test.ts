@@ -17,6 +17,19 @@ describe('createClient', () => {
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.error.data?.code).toBe('DCK-IPC-005')
   })
+
+  it('should fail at once with a closed connection error when a request follows the close', async () => {
+    // Arrange
+    const hub = createHub({ answer: () => 'late' }, silentLogger)
+    const client = createClient(connectLoopback(hub))
+    client.close()
+
+    // Act
+    const result = await client.request('answer')
+
+    // Assert
+    expect(result.ok ? undefined : result.error.data?.code).toBe('DCK-IPC-005')
+  })
 })
 
 describe('request cancellation', () => {

@@ -47,7 +47,10 @@ export function createClient(transport: Transport): Client {
     }
   })
 
+  let closed = false
+
   transport.onClose(() => {
+    closed = true
     for (const settle of pending.values()) settle(fail(errorBody('DCK-IPC-005')))
     pending.clear()
   })
@@ -55,6 +58,8 @@ export function createClient(transport: Transport): Client {
   function request(method: string, params?: unknown, cancellation?: Cancellation) {
     return new Promise<Result<unknown, ErrorBody>>((resolve) => {
       if (cancellation?.signal.aborted) return resolve(fail(cancellation.failure))
+      // A closed transport never answers, so the request would wait forever
+      if (closed) return resolve(fail(errorBody('DCK-IPC-005')))
       const id = nextId++
       const cancel = () => {
         if (!pending.delete(id)) return
