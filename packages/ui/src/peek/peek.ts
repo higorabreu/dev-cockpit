@@ -1,7 +1,16 @@
-import type { AttentionKind, HelmetColor, MascotState, PeekChange, Translate } from '@dck/core'
+import type {
+  AgentState,
+  AttentionKind,
+  HelmetColor,
+  MascotState,
+  PeekChange,
+  ProgramStatus,
+  Translate,
+} from '@dck/core'
 import { createAnswerWatch } from './answer-watch.ts'
 import { createPeekCard } from './peek-card.ts'
-import { sliceOf } from './slice.ts'
+import { createPeekKeys } from './peek-keys.ts'
+import { markedRow, type Slice, sliceOf } from './slice.ts'
 
 // The user sees the agent take the answer before the card leaves
 const LEAVE_MS = 700
@@ -17,6 +26,7 @@ const STATE_TEXT = {
 export interface PeekTerminal {
   readonly element: HTMLElement
   writtenRows(): readonly boolean[]
+  rowTexts(): readonly string[]
   // Runs after each batch of output is on the grid
   onDrawn(listener: () => void): () => void
   fit(): void
@@ -44,6 +54,8 @@ export interface PeekDependencies {
   giveBack(tabId: string): void
   terminal(tabId: string): PeekTerminal | undefined
   attention(tabId: string): AttentionKind | undefined
+  // What a tab's agent last said it is doing
+  agent(tabId: string): AgentState | undefined
   nextUnseen(currentId?: string): string | undefined
   // The tab a notification has just named, while it still waits
   noticed(): string | undefined
@@ -64,6 +76,11 @@ export function createPeek(deps: PeekDependencies) {
   // The rows of the terminal shown, moved over its empty ones
   let moved: readonly HTMLElement[] = []
   let leaving: ReturnType<typeof setTimeout> | undefined
+  // The rows on the card now, and how far over the end the user moved it
+  let slice: Slice | undefined
+  let up: number | undefined
+  let cell = 1
+  let stopKeys: (() => void) | undefined
 
   const card = createPeekCard(deps.t, {
     show: (tabId) => {
@@ -97,6 +114,29 @@ export function createPeek(deps: PeekDependencies) {
     },
   })
 
+  const keys = createPeekKeys({
+    hasMore: (direction) => ((direction < 0 ? slice?.above : slice?.below) ?? 0) > 0,
+    move(rows) {
+      if (!slice) return
+      const by = rows < 0 ? Math.max(rows, -slice.above) : Math.min(rows, slice.below)
+      up = slice.below - by
+      place()
+    },
+    // A row of the page before stays in view
+    page: () => Math.max(1, (slice?.rows ?? 1) - 1),
+    cell: () => cell,
+    hold() {
+      up ??= slice?.below
+    },
+    follow() {
+      up = undefined
+      place()
+    },
+    atRest: () =>
+      shown !== undefined && shown.kind !== 'needs-you' && deps.agent(shown.tabId) === 'your-turn',
+    close: slideOut,
+  })
+
   const waiting = () => deps.needing().filter((id) => id !== shown?.tabId)
 
   function faceOf(tabId: string): MascotState {
@@ -128,19 +168,23 @@ export function createPeek(deps: PeekDependencies) {
     const terminal = shown && deps.terminal(shown.tabId)
     const screen = terminal?.element.querySelector<HTMLElement>('.xterm-screen')
     const rows = [...(screen?.querySelectorAll<HTMLElement>('.xterm-rows > div') ?? [])]
-    const cell = rows[0]?.offsetHeight
-    if (!terminal || !screen || !cell) return
+    const height = rows[0]?.offsetHeight
+    if (!terminal || !screen || !height) return
+    cell = height
     const top = screen.getBoundingClientRect().top - app.getBoundingClientRect().top
     const room = card.room()
-    const { shift, clip, down } = sliceOf({
+    slice = sliceOf({
       room: room.bottom - room.top - GAP_PX,
       top,
       cell,
       written: terminal.writtenRows(),
       gap: GAP_PX,
+      marked: shown?.kind === 'needs-you' ? markedRow(terminal.rowTexts()) : undefined,
+      up,
     })
+    const { shift, clip, end, down } = slice
     app.style.transform = `translateY(${room.top - shift}px)`
-    app.style.clipPath = `inset(${clip}px 0 0 0)`
+    app.style.clipPath = `inset(${clip}px 0 calc(100% - ${end}px) 0)`
     rows.forEach((row, index) => {
       const by = down[index] ?? 0
       row.style.transform = by > 0 ? `translateY(${by * cell}px)` : ''
@@ -160,6 +204,8 @@ export function createPeek(deps: PeekDependencies) {
     const kind = deps.attention(tabId)
     shown = { tabId, kind }
     latest = tabId
+    up = undefined
+    keys.reset()
     deps.show(tabId)
     watch.start(kind === 'needs-you')
     stopDrawn = deps.terminal(tabId)?.onDrawn(() => {
@@ -226,6 +272,7 @@ export function createPeek(deps: PeekDependencies) {
     window.removeEventListener('resize', release)
     window.addEventListener('resize', place)
     deps.holdKeys(true)
+    stopKeys = keys.listen(app)
     showTab(target)
     slideIn(change.window)
   }
@@ -236,6 +283,8 @@ export function createPeek(deps: PeekDependencies) {
     watch.stop()
     stopDrawn?.()
     stopDrawn = undefined
+    stopKeys?.()
+    slice = undefined
     const { tabId } = shown
     const terminal = deps.terminal(tabId)
     shown = undefined
@@ -265,6 +314,15 @@ export function createPeek(deps: PeekDependencies) {
     release()
   }
 
+  // The question was cancelled, not answered: the card stays, for something else to be written
+  function giveUpQuestion() {
+    if (shown?.kind !== 'needs-you') return
+    shown.kind = undefined
+    watch.start(false)
+    place()
+    draw()
+  }
+
   return {
     apply(change: PeekChange) {
       if (change.kind === 'opened') open(change)
@@ -279,8 +337,12 @@ export function createPeek(deps: PeekDependencies) {
     key(tabId: string, enter: boolean) {
       if (shown?.tabId === tabId) watch.key(enter)
     },
+    // The agents that say nothing after Esc were checked for silence
+    settled() {
+      if (keys.escaped() && shown && deps.agent(shown.tabId) === 'your-turn') giveUpQuestion()
+    },
     // A tab's agent said what it is doing
-    agentMoved(tabId: string, working: boolean) {
+    agentMoved(tabId: string, state: ProgramStatus) {
       if (!shown) return
       if (shown.tabId === tabId) {
         const kind = deps.attention(tabId)
@@ -290,7 +352,8 @@ export function createPeek(deps: PeekDependencies) {
           shown.kind = kind
           watch.start(true)
         }
-        if (working) watch.working()
+        if (state === 'working') watch.working()
+        else if (state !== 'needs-you') giveUpQuestion()
       }
       draw()
     },

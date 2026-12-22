@@ -26,6 +26,7 @@ import { attachPaths, type PathLinkOptions } from './terminal-paths.ts'
 // The shell's prompt is out once its output pauses this long; a slow start is not waited for past the cap
 const PROMPT_QUIET_MS = 120
 const PROMPT_WAIT_MS = 3000
+const MOVES = /^(Arrow(Up|Down|Left|Right)|Page(Up|Down)|Home|End)$/
 
 export interface TerminalSession {
   readonly element: HTMLElement
@@ -59,6 +60,7 @@ export interface TerminalSession {
   selectAll(): void
   // For each row in view, whether something is written on it; the cursor's row counts
   writtenRows(): readonly boolean[]
+  rowTexts(): readonly string[]
   // Runs after each batch of output is on the grid
   onDrawn(listener: () => void): () => void
   // The find bar over the pane; open already, its field takes the keys again
@@ -90,7 +92,8 @@ export interface SessionOptions {
   openMenu(x: number, y: number): void
   onCopied(text: string): void
   onExit(): void
-  // A key the user typed, not the replies xterm sends by itself (focus and cursor reports)
+  // A key the user typed, not the replies xterm sends by itself (focus and cursor reports), nor one that
+  // only moves, which answers nothing
   onInput?(enter: boolean): void
   // What the program in the terminal reports about itself (OSC 7501)
   onProgramStatus?(status: ProgramStatus): void
@@ -208,7 +211,9 @@ export async function createTerminalSession(options: SessionOptions): Promise<Te
       if (resume) options.onProgramResume?.(resume)
     })
   })
-  terminal.onKey(({ domEvent }) => options.onInput?.(domEvent.key === 'Enter'))
+  terminal.onKey(({ domEvent: { key } }) => {
+    if (!MOVES.test(key)) options.onInput?.(key === 'Enter')
+  })
   terminal.onResize(({ cols, rows }) => api.pty.resize(id, cols, rows))
   let lastOutputAt = Date.now()
   let heard = false
@@ -250,6 +255,14 @@ export async function createTerminalSession(options: SessionOptions): Promise<Te
       frameHeight: pad(style.paddingTop, style.paddingBottom),
     }
     return lastGrid
+  }
+
+  function rowTexts() {
+    const { active } = terminal.buffer
+    return Array.from(
+      { length: terminal.rows },
+      (_, row) => active.getLine(active.viewportY + row)?.translateToString(true) ?? '',
+    )
   }
 
   return {
@@ -303,13 +316,11 @@ export async function createTerminalSession(options: SessionOptions): Promise<Te
     pasteClipboard: () => void clipboard.paste(),
     selectAll: () => terminal.selectAll(),
     writtenRows() {
-      const { active } = terminal.buffer
-      return Array.from({ length: terminal.rows }, (_, row) => {
-        const line = active.viewportY + row
-        if (line === active.baseY + active.cursorY) return true
-        return active.getLine(line)?.translateToString(true).trim() !== ''
-      })
+      const { viewportY, baseY, cursorY } = terminal.buffer.active
+      const cursor = baseY + cursorY - viewportY
+      return rowTexts().map((text, row) => row === cursor || text.trim() !== '')
     },
+    rowTexts,
     onDrawn(listener) {
       const drawn = terminal.onWriteParsed(listener)
       return () => drawn.dispose()

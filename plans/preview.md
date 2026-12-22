@@ -16,6 +16,10 @@ work uninvited, and configurable.
   the system on packaged GNOME like the window's (D30).
 - [x] P6. The notification names the key only while the system holds it.
 - [x] P7. The notification's click opens the card or the whole window, by a setting.
+- [x] P8. The keyboard alone reaches every row: the card follows the marked option, and the page keys go
+  through the rest, as the wheel does.
+- [x] P9. Esc closes the card with the agent at rest, and never takes from the agent the Esc that cancels a
+  question or interrupts its work.
 
 ## Tasks
 
@@ -23,6 +27,7 @@ work uninvited, and configurable.
 - [x] `dck preview`, `window.preview` on the daemon, the second GNOME shortcut with its unbind, and
   `shell/src/platform/global-keys.ts` holding both keys.
 - [x] The card (`ui/src/peek`), the terminal alone in its tab (`showAlone` in `panes/tab-view.ts`).
+- [x] The view of the card and its keys (`slice.ts` and `peek-keys.ts` in `ui/src/peek`).
 - [x] The Shortcuts row, with the conflict and swap of the other keys.
 - [x] Runs of the real app: agents that wait under X11, a nested mutter for native Wayland.
 

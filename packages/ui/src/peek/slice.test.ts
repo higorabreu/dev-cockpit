@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sliceOf } from './slice.ts'
+import { markedRow, sliceOf } from './slice.ts'
 
 const rows = (count: number, written: (row: number) => boolean) =>
   Array.from({ length: count }, (_, row) => written(row))
@@ -35,5 +35,56 @@ describe('sliceOf', () => {
     const { down } = sliceOf({ ...card, written: rows(6, (row) => row !== 2 && row !== 3) })
 
     expect(down).toEqual([0, 0, 0, 0, 0, 0])
+  })
+
+  it('should go up to the marked option, with the question over it, when the end leaves it out', () => {
+    const { clip, above, below } = sliceOf({ ...card, written: rows(30, () => true), marked: 8 })
+
+    // From row 6, two over the option
+    expect({ clip, above, below }).toEqual({ clip: 10 + 6 * 20, above: 6, below: 14 })
+  })
+
+  it('should stay at the end when the marked option shows there', () => {
+    const { below } = sliceOf({ ...card, written: rows(30, () => true), marked: 24 })
+
+    expect(below).toBe(0)
+  })
+
+  it('should go where the user moved it when an option is marked too', () => {
+    const { above, below } = sliceOf({ ...card, written: rows(30, () => true), marked: 8, up: 3 })
+
+    expect({ above, below }).toEqual({ above: 17, below: 3 })
+  })
+
+  it('should stop at the first row when moved past it', () => {
+    const { above, below } = sliceOf({ ...card, written: rows(30, () => true), up: 99 })
+
+    expect({ above, below }).toEqual({ above: 0, below: 20 })
+  })
+
+  it('should cut what is under the rows shown when it is not at the end', () => {
+    const { clip, end } = sliceOf({ ...card, written: rows(30, () => true), up: 5 })
+
+    expect(end - clip).toBe(10 * 20)
+  })
+})
+
+describe('markedRow', () => {
+  it.each([
+    ['a pointer', '  ❯ 1. Yes'],
+    ['a pointer with no number', '› Allow once'],
+    ['a pointer in a box', '│ ❯ 1. Yes                │'],
+    ['a bullet before a number', '│ ● 1. Yes                │'],
+    ['a greater-than sign before a number', '> 1. Yes'],
+  ])('should find the option when it is marked with %s', (_name, option) => {
+    expect(markedRow(['Do you want to proceed?', option, '  2. No'])).toBe(1)
+  })
+
+  it('should take the last one when the user wrote a message over the question', () => {
+    expect(markedRow(['❯ Run the tests', '● Running', 'Proceed?', '❯ 1. Yes', '  2. No'])).toBe(3)
+  })
+
+  it('should find none when the rows only have a quote, a bullet or an empty prompt', () => {
+    expect(markedRow(['> a quote', '● Done', '❯ ', ''])).toBeUndefined()
   })
 })
