@@ -294,6 +294,8 @@ export function createHostSupervisor(options: SupervisorOptions): HostSupervisor
       stopped = false
       crashes = []
       notBefore = 0
+      // A host still starting would activate what the reload just withdrew: let it come up, then stop it
+      await starting
       if (current) await stop(current, 'extensions changed')
     },
 

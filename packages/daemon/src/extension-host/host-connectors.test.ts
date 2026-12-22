@@ -186,7 +186,7 @@ describe('host connector', () => {
     expect(calls).toHaveLength(0)
   })
 
-  it('should keep the views apart from the built-in caches', () => {
+  it('should keep the views apart from the built-in caches and from other extensions', () => {
     // Arrange
     const { daemonConnector } = setup(ok(null))
 
@@ -194,7 +194,7 @@ describe('host connector', () => {
     const file = daemonConnector.cacheFile
 
     // Assert
-    expect(file).toBe('extension-acme-tracker-views-cache.json')
+    expect(file).toBe('extension-acme.tracker-acme-tracker-views-cache.json')
   })
 
   it('should fail with DCK-CON-007 when the address is not a service address', () => {

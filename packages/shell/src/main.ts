@@ -414,7 +414,12 @@ app.whenReady().then(async () => {
   }
   // After the daemon read them too, so it already answers for the connectors that came
   const readInstalledExtensions = async () => {
-    await installedExtensions.read()
+    try {
+      await installedExtensions.read()
+    } catch (error) {
+      logger.warn('installed extensions not read', { error: String(error) })
+      return
+    }
     const listed = (value: typeof catalog) => JSON.stringify([value.ready, value.disabled])
     const before = listed(catalog)
     catalog = readCatalog()

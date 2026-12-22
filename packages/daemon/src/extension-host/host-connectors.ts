@@ -104,8 +104,9 @@ export function hostConnector(options: HostConnectorOptions): DaemonConnector {
 
   return {
     connector,
-    // Apart from the built-ins' files, which an installed connector can never share an id with
-    cacheFile: `extension-${connector.id}-views-cache.json`,
+    // Apart from the built-ins' files, and named by the extension too, so a later extension that reuses the
+    // connector id never shows the items cached for another
+    cacheFile: `extension-${extension.id}-${connector.id}-views-cache.json`,
     parse(fields) {
       const url = parseServerUrl(fields.url)
       if (!url) return 'DCK-CON-007'
