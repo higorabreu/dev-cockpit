@@ -3,6 +3,7 @@ import {
   createApprovalStore,
   type ExtensionCandidate,
   type Logger,
+  ok,
   provenanceOf,
   silentLogger,
 } from '@dck/core'
@@ -143,5 +144,26 @@ describe('discoverCodeExtensions', () => {
     const { main: _main, permissions: _permissions, ...plain } = manifest({ contributes: {} })
 
     expect(await discover([installed(plain)])).toEqual([])
+  })
+
+  it('should not read the approvals when nothing is installed', async () => {
+    let reads = 0
+
+    const found = await discoverCodeExtensions({
+      finder: { find: async () => [] },
+      approvals: {
+        read: async () => {
+          reads += 1
+          return {}
+        },
+        write: async () => ok(undefined),
+      },
+      appVersion: '0.18.0',
+      builtIn: BUILT_IN_CONNECTOR_DECLARATIONS,
+      logger: silentLogger,
+    })
+
+    expect(found).toEqual([])
+    expect(reads).toBe(0)
   })
 })

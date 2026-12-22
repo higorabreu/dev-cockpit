@@ -35,7 +35,10 @@ export interface DiscoveryOptions {
 export async function discoverCodeExtensions(
   options: DiscoveryOptions,
 ): Promise<readonly CodeExtension[]> {
-  const [found, approvals] = await Promise.all([options.finder.find(), options.approvals.read()])
+  // Most cockpits have no installed extension: nothing is loaded or validated for them
+  const found = (await options.finder.find()).filter(({ source }) => source === 'installed')
+  if (found.length === 0) return []
+  const approvals = await options.approvals.read()
   const report = applyApprovals(
     loadExtensions({
       candidates: [...builtInExtensions(options.appVersion, options.builtIn), ...found],
