@@ -2404,6 +2404,33 @@ the log with its project and service.
 `compose-control.ts` in the adapter, the `environment:act` channel and the `DCK-DKR-*` codes, and draw the
 rows of `environment-section.ts` without buttons or menu; the section is read-only again, as D21 had it.
 
+## D105. Find in the terminal's scrollback, in a bar over the pane
+
+**Decision:** `Ctrl+Shift+F` (`⌘F` on a Mac), the new `findInTerminal` action, opens a find bar at the top
+right of the active terminal pane, as VS Code's terminal find: the query with a case toggle, the count
+("3 de 12", "Nenhum resultado"), previous, next and close; `Enter` and `Shift+Enter` step, `Esc` closes and
+gives the keys back to the terminal. Opened from the terminal, a selection on one line becomes the query. The
+bar floats over the pane and never resizes the grid, and it belongs to its terminal: each tab keeps its own
+bar, query and matches across tab switches. It uses `@xterm/addon-search` 0.16.0 (the release of xterm
+6.0.0), imported only on a terminal's first open, so startup and idle cost do not change; it highlights and
+counts up to 1000 matches ("1000+" past them). Matches are outlined, not filled: the gray of a control
+border for each, the warning color plus the terminal's selection for the current one, so the program's own
+colors stay on the window background they are checked against (a fill under the sixteen ANSI colors failed
+4.5:1 in most built-in themes). The outlines are xterm decorations, a proposed API, so every terminal now
+sets `allowProposedApi`. The addon reads each line cut at the terminal's width
+(`visible-text.ts`): a full-screen program keeps the cells past a width that shrank (the review opened
+beside it), and the addon would count that unseen text and throw while outlining it. xterm
+hides decorations in a full-screen program, so there only the current match shows, as the selection. While the bar shows, the matches it selects are not copied to the clipboard. The
+mouse path is "Buscar" in the tab's right-click menu (every system), in the terminal's right-click menu on
+a Mac and in the hold menu's Tabs. The regular expression and whole word toggles were left out: an invalid
+expression throws inside the addon and needs its own state.
+**Reason:** asked by the maintainer ("busca no terminal"). `Ctrl+Shift+F` is GNOME Terminal's and Konsole's
+find and leaves `Ctrl+F` to the shell and to the editor's own find in a file. On a Mac `⌘F` is the editor's
+find too: over a file or a subagent's view the key is not taken, so it reaches the editor.
+**How to revert:** drop `ui/src/terminal-search/`, `findInTerminal` from `SHORTCUT_IDS`, the keymap, the
+shortcuts page and the menus, `holdCopy` in `clipboard-behavior.ts`, `allowProposedApi` and the addon
+dependency.
+
 ## D106. The arc of something in progress turns
 
 **Decision:** the glyph of something in progress (`busy` and `starting`: a subagent at work, a Docker action

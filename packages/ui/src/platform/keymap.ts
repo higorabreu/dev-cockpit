@@ -62,6 +62,8 @@ const KEYMAPS: Record<Keyboard, Record<ShortcutId, Chords>> = {
     fontSmaller: [{ ...C, key: '-' }],
     fontReset: [{ ...C, key: '0' }],
     clearTerminal: [{ ...CS, key: 'k' }],
+    // Ctrl+F stays with the shell and is the editor's find in a file, as GNOME Terminal and Konsole do
+    findInTerminal: [{ ...CS, key: 'f' }],
     // Esc stays with the editor and Ctrl+` is a dead key on ABNT2 (plans/files.md)
     toggleFile: [{ ...CS, key: ' ' }],
     // Ctrl+Shift+V, VS Code's, pastes in the terminal
@@ -107,6 +109,8 @@ const KEYMAPS: Record<Keyboard, Record<ShortcutId, Chords>> = {
     fontReset: [{ ...M, key: '0' }],
     // Terminal.app, iTerm2 and VS Code clear with Cmd+K
     clearTerminal: [{ ...M, key: 'k' }],
+    // As Terminal.app and VS Code; over a file the key passes to the editor's own find
+    findInTerminal: [{ ...M, key: 'f' }],
     // ⌘Space and ⌥⌘Space are Spotlight's, ⌃Space and ⌃⌥Space the input sources', ⌃⌘Space the emoji viewer
     toggleFile: [{ ...MS, key: ' ' }],
     filePreview: [{ ...MS, key: 'j' }],

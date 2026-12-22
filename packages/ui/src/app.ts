@@ -99,6 +99,7 @@ import { createTabList } from './tabs/tab-list.ts'
 import { createTabMenu, type MenuAction, type MenuSwatches } from './tabs/tab-menu.ts'
 import { type FilePlace, filePathHint, folderPathHint, pathRoute } from './terminal/path-open.ts'
 import { createTerminalSession, type TerminalSession } from './terminal/terminal-session.ts'
+import { findTexts } from './terminal-search/find-texts.ts'
 import { activeTheme } from './themes/theme-catalog.ts'
 import type { ThemesClient } from './themes/themes-client.ts'
 import { createUpdateNotice } from './updates/update-notice.ts'
@@ -1066,6 +1067,7 @@ export async function startApp(
       macOptionAsMeta: settings.current().terminal.macOptionAsMeta,
       ...(options.cwd ? { cwd: options.cwd } : {}),
       exitedText: i18n.t('terminal.exited'),
+      findTexts: () => findTexts(i18n),
       nativeMiddlePaste,
       keymap,
       links: {
@@ -1190,6 +1192,12 @@ export async function startApp(
           enabled: true,
           key: keymap.commandLabel('a'),
           run: () => session.selectAll(),
+        },
+        {
+          label: i18n.t('terminal.find'),
+          enabled: true,
+          key: keymap.label('findInTerminal'),
+          run: () => session.find(),
         },
       ],
       x,
@@ -1338,6 +1346,12 @@ export async function startApp(
               enabled: true,
               run: () => (reviews.isOpen(id) ? reviews.close(id) : toggleReview(id)),
             },
+            {
+              label: i18n.t('terminal.find'),
+              enabled: true,
+              key: keymap.label('findInTerminal'),
+              run: () => findInTerminal(id),
+            },
             ...(fileTabs.has(id)
               ? [
                   {
@@ -1377,6 +1391,14 @@ export async function startApp(
     t: i18n.t,
   })
 
+  // From a menu the tab comes to the front with its terminal, over a file or a subagent's view
+  function findInTerminal(id: string) {
+    update(activateTab(state, id))
+    if (subagents.shownOn(id)) subagents.close()
+    if (fileTabs.isShown(id)) fileTabs.show(id, false)
+    sessions.get(id)?.find()
+  }
+
   // The review belongs to a tab: it opens on that tab, which comes to the front
   function toggleReview(id: string) {
     update(activateTab(state, id))
@@ -1404,6 +1426,12 @@ export async function startApp(
     togglePanel,
     toggleFullHeight: () => api.window.toggleFullHeight(),
     clearTerminal: () => activeSession()?.clear(),
+    findInTerminal() {
+      const id = state.activeId
+      if (id === undefined || fileTabs.isShown(id) || subagents.shownOn(id)) return false
+      sessions.get(id)?.find()
+      return true
+    },
     toggleFile: () => state.activeId && toggleFile(state.activeId),
     togglePreview: () => state.activeId && fileTabs.togglePreview(state.activeId),
     nextFinished() {
@@ -1436,6 +1464,7 @@ export async function startApp(
     'tab:review': actions.toggleReview,
     'tab:review-layout': actions.toggleReviewLayout,
     'tab:clear': actions.clearTerminal,
+    'tab:find': () => state.activeId && findInTerminal(state.activeId),
     'tab:file': actions.toggleFile,
     'agent:start': () => void startAgent(),
     'agent:resume': openHistory,
@@ -1487,6 +1516,11 @@ export async function startApp(
             id: 'tab:clear',
             label: i18n.t('terminal.clear'),
             shortcut: keymap.label('clearTerminal'),
+          },
+          {
+            id: 'tab:find',
+            label: i18n.t('terminal.find'),
+            shortcut: keymap.label('findInTerminal'),
           },
           ...(state.activeId !== undefined && fileTabs.has(state.activeId)
             ? [

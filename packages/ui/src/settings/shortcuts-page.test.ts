@@ -8,6 +8,7 @@ import {
   type Settings,
   type SettingsFileState,
   type SettingsPatch,
+  SHORTCUT_IDS,
   settingsFileOk,
 } from '@dck/core'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -126,7 +127,7 @@ describe('shortcuts page, recording an action key', () => {
     const buttons = [...body.querySelectorAll<HTMLElement>('button.skey')]
 
     // Assert
-    expect(buttons).toHaveLength(24)
+    expect(buttons).toHaveLength(SHORTCUT_IDS.length)
     expect(buttons[0]?.textContent).toBe('Ctrl+Shift+T')
     expect(buttons[0]?.getAttribute('aria-labelledby')).toBe(
       'set-label-shortcuts-keys-newTab set-key-newTab',

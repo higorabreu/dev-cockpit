@@ -42,7 +42,18 @@ export interface ShortcutsPageContext {
 
 // The actions in the order the page lists them, under the group of the settings they belong with
 const GROUPS: ReadonlyArray<readonly [MessageKey, readonly ShortcutId[]]> = [
-  ['menu.cat.tabs', ['newTab', 'closeTab', 'renameTab', 'nextTab', 'previousTab', 'clearTerminal']],
+  [
+    'menu.cat.tabs',
+    [
+      'newTab',
+      'closeTab',
+      'renameTab',
+      'nextTab',
+      'previousTab',
+      'clearTerminal',
+      'findInTerminal',
+    ],
+  ],
   ['settings.group.review', ['review', 'reviewLayout', 'reviewSend']],
   ['settings.group.files', ['toggleFile', 'filePreview']],
   [
@@ -62,6 +73,7 @@ const ACTION_LABELS: Readonly<Record<ShortcutId, MessageKey>> = {
   nextTab: 'tabs.next',
   previousTab: 'tabs.previous',
   clearTerminal: 'terminal.clear',
+  findInTerminal: 'terminal.find',
   toggleFile: 'files.toggle',
   filePreview: 'files.preview.toggle',
   review: 'review.toggle',

@@ -52,6 +52,7 @@ const OPENING = [
   /#search\b/,
   /#files\b/,
   /\.fv-search|\.fv-drawer-ghost/,
+  /\.terminal-search/,
   /\.tabview\[data-moving\]/,
   /#panel\b/,
 ]

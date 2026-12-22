@@ -197,6 +197,10 @@ export const ptBR = {
   'terminal.copy': 'Copiar',
   'terminal.paste': 'Colar',
   'terminal.selectAll': 'Selecionar tudo',
+  'terminal.find': 'Buscar',
+  'terminal.find.results.one': '{count} resultado',
+  'terminal.find.results.other': '{count} resultados',
+  'terminal.find.many': '{total}+ resultados',
 
   'projects.search': 'Buscar projeto',
   'projects.none': 'Nenhum projeto encontrado',

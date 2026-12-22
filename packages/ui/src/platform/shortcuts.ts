@@ -23,6 +23,8 @@ export interface ShortcutActions {
   changeOpacity(direction: 1 | -1): void
   changeFontSize(delta: number | 'reset'): void
   clearTerminal(): void
+  // False when no terminal is in front (a file over the tab): the key goes on to what has the focus
+  findInTerminal(): boolean
   toggleFile(): void
   // A Markdown file between its text and its preview, an SVG between its image and its code
   togglePreview(): void
@@ -30,7 +32,7 @@ export interface ShortcutActions {
 
 // Listened for in the capture phase: the app's keys never reach the shell
 export function bindShortcuts(actions: ShortcutActions, keymap: Keymap): () => void {
-  const bindings: Readonly<Record<ShortcutId, () => void>> = {
+  const bindings: Readonly<Record<ShortcutId, () => unknown>> = {
     newTab: actions.newTab,
     closeTab: actions.closeTab,
     renameTab: actions.renameTab,
@@ -53,6 +55,7 @@ export function bindShortcuts(actions: ShortcutActions, keymap: Keymap): () => v
     fontSmaller: () => actions.changeFontSize(-1),
     fontReset: () => actions.changeFontSize('reset'),
     clearTerminal: actions.clearTerminal,
+    findInTerminal: actions.findInTerminal,
     toggleFile: actions.toggleFile,
     filePreview: actions.togglePreview,
   }
@@ -63,8 +66,7 @@ export function bindShortcuts(actions: ShortcutActions, keymap: Keymap): () => v
     const tab = id === undefined ? keymap.tabIndex(event) : undefined
     const action =
       id !== undefined ? bindings[id] : tab === undefined ? undefined : () => actions.goToTab(tab)
-    if (!action) return
-    action()
+    if (!action || action() === false) return
     event.preventDefault()
     event.stopPropagation()
   }
