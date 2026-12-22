@@ -41,7 +41,8 @@ changed, and your pull requests, merge requests and tasks. The clips show exampl
   publish, which open in the browser. A changed file's row opens the review on it.
 - **Coding agents.** A tab running an agent is marked when the agent needs you, the panel's Sessions
   button shows a dot, and a notification comes when the tab is out of sight, so you can keep working in
-  another tab; a click on the notification brings the cockpit forward on that tab. Claude Code connects
+  another tab; a click on the notification, or `Shift+F12`, opens a small preview of that agent at the top
+  of the screen, to answer it without the whole window (or the window itself, in Settings). Claude Code connects
   with its plugin in two commands, Codex (0.163 or newer) needs nothing because it reports its state to
   the terminal, and any agent that runs a command on its own events can send the same signals
   ([docs/agents.md](docs/agents.md)). When the cockpit reopens, a tab that had Claude Code or Codex (0.176
@@ -180,6 +181,7 @@ Mac, `pnpm package:mac` builds the `.app` and the `.dmg` in `release/`.
 | Key | What it does |
 | --- | --- |
 | `F12` (configurable) | Shows or hides the window, on the monitor where the mouse is |
+| `Shift+F12` (configurable) | Shows or hides the preview: the agent that waits, in a small card. `F12` grows it to the whole window |
 | `F11` | Full height or anchored |
 | `Ctrl+Shift+T` / `W` | New tab / close tab (a middle click on a tab also closes it) |
 | `Ctrl+Shift+R` | Rename the tab in place (also a double-click on it); an empty name brings back the automatic one. The tabs, with their folders and names, open again on the next start |
@@ -224,6 +226,7 @@ allowed with a note that the terminal no longer gets it. `settings.json` keeps o
 ```jsonc
 "shortcuts": {
   "keys": { "newTab": "Ctrl+Alt+N", "fullHeight": "F10" }, // Cmd and Option on a Mac
+  "preview": "Ctrl+Shift+Space", // the preview's global key; "off" for none, null for the window's with Shift
   "holdTrigger": "Mouse1" // the middle button; Mouse3 back, Mouse4 forward, or a key such as "F13"
 }
 ```
@@ -235,7 +238,7 @@ release together: click an item or press Enter to run it, and Esc, a click elsew
 closes it. While a mouse button opens the wheel, its click does nothing else (no middle-click paste, and a
 middle click on a tab opens the wheel instead of closing the tab).
 
-The `dck` command controls the window from outside (`dck toggle`, `dck ping`): useful to bind to a system
+The `dck` command controls the window from outside (`dck toggle`, `dck preview`, `dck ping`): useful to bind to a system
 shortcut if the global key is refused.
 
 ## Settings
@@ -244,10 +247,10 @@ shortcut if the global key is refused.
 Shortcuts, Projects, Connections, System and About. It holds the language, the mode (dark, light or the
 system's) and its color theme, opacity, the interface and code fonts, the terminal's font, size and cursor
 (block, bar or underline, blinking or not), which Option is Meta on a Mac, window height, whether the
-panel opens at full height, reopening the tabs on start, the review layout, global key, hold menu key or
+panel opens at full height, reopening the tabs on start, the review layout, the global keys, hold menu key or
 button, every interface key, projects folder and how deep to search it, whether files save and merge a
 change on disk by themselves and where a path clicked in the terminal opens, start with the system, the
-threshold to notify a long command, whether agents connect by themselves, and the GitHub, GitLab and
+threshold to notify a long command, what a notification's click opens, whether agents connect by themselves, and the GitHub, GitLab and
 Jira connections; an About page shows the version, the updates and the project's links. Everything applies at
 once. Settings live in a `settings.json` that can also be edited by hand, like VS Code's: the button
 beside the screen's close (or Open the settings file in the hold menu's System list) opens it in a tab of

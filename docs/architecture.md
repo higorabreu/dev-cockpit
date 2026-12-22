@@ -98,7 +98,7 @@ packages/
   or the user's in the `themes` folder the host reads) recolors those tokens; the window applies the result
   to the root's variables and to each terminal (D93).
 - **Portability.** No Unix assumption: paths through a library, no fixed `~/.config`, IPC behind an
-  interface. The global shortcut has a plan B: `dck toggle`, which the user can bind to any system
+  interface. The global shortcuts have a plan B: `dck toggle` and `dck preview`, which the user can bind to any system
   shortcut. macOS runs through its own adapters (Keychain, process inspection, launchd, the panel window)
   and is still being tested ([plans/macos.md](../plans/macos.md)); Windows arrives the same way.
 - **Extensions.** A manifest, contribution points and four sources with precedence exist, and `dck ext`

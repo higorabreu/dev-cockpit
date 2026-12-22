@@ -2599,3 +2599,26 @@ connector code that outlives the window (D2). The API is extracted from the thre
 **Accepted cost:** extension code runs with the user's rights; an installed connector's error texts name
 no service; connecting an account needs the daemon.
 **How to revert:** nothing is built yet; drop the plan and this entry.
+
+## D113. A preview card answers one agent without the whole window
+
+**Decision:** a notification's click, or a second global key, opens a small card (800 by 352) centered on
+the top edge with the end of one agent's terminal ([plans/preview.md](../plans/preview.md)). It never opens
+by itself. The mascots of the tabs that wait look out over its edge, so the mascot now also shows there
+(D98). An answer moves it on to the next tab that waits or puts it away. It is the cockpit's own window made
+small, not a second one: the page keeps the docked height and shows a slice of itself, so the terminal keeps
+its rows and only its width changes. The key is the window's with Shift (`shortcuts.preview`: null follows,
+`off` turns it off, else a key), and `system.notificationOpens` chooses between the card and the window.
+On packaged GNOME the key is a second custom shortcut that runs `dck preview` (D30). The two keys are held
+by one module (`shell/src/platform/global-keys.ts`), one change at a time, because both rewrite the same
+GNOME list and may trade places; the window asks it which key is held before naming it anywhere.
+**Reason:** most answers to an agent are one key, and the whole window covers what the user is doing. A
+second window would cost another renderer (premise 1) and a second copy of each terminal.
+**Native Wayland:** a client cannot place its window, and mutter put an 800 wide one in the corner. There
+the card's window takes the whole width, clear around the card, and a click on the clear part closes it.
+**Accepted cost:** the agent draws again when the card opens and closes, because its width changes; opening
+and growing wait 40 ms for the page to empty itself, or the window's old frame flashes; under Wayland the
+strip beside the card takes one click. With mutter's `center-new-windows` on (off by default, Ubuntu
+included) the card is misplaced, as the whole window already is.
+**How to revert:** remove `peek` from the dock controller and `ui/src/peek`; a notification then opens the
+window as before.
