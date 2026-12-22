@@ -1,0 +1,32 @@
+{
+  "id": "acme.tracker",
+  "name": "Acme Tracker",
+  "version": "1.0.0",
+  "description": "An example connector with code: the open Acme Tracker issues assigned to you",
+  "apiVersion": 1,
+  "engines": { "dck": ">=0.18.0" },
+  "main": "extension.mjs",
+  "permissions": { "network": ["connection"] },
+  "contributes": {
+    "connectors": [
+      {
+        "id": "acme-tracker",
+        "name": "Acme Tracker",
+        "connection": {
+          "address": { "placeholder": "https://tracker.example.com" },
+          "token": { "label": "%token.label%", "hint": "%token.hint%" }
+        },
+        "views": [
+          {
+            "id": "acme-issues",
+            "kind": "issue",
+            "title": "%issues.title%",
+            "description": "%issues.description%",
+            "empty": "%issues.empty%"
+          }
+        ],
+        "issueLink": { "path": "/issues/{key}", "tip": "%issue.tip%" }
+      }
+    ]
+  }
+}

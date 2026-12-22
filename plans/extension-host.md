@@ -567,8 +567,15 @@ per task.
   Refined while building: every code of the table arrived in step 4 (`DCK-EXT-009` to `013`, `DCK-CON-001`
   to `008`), each in both catalogs as the conventions test requires; "needs approval" became a state of
   `dck ext list`, so this task adds no code.
-- [ ] XH-T17. `examples/extensions/acme-tracker` (one bundled file, an `issue` view against a fake
+- [x] XH-T17. `examples/extensions/acme-tracker` (one bundled file, an `issue` view against a fake
   service); e2e under Xvfb with screenshots; budgets rerun. (H13, H18)
+  Refined while building: the example has its texts in `l10n/` and a fake service beside it
+  (`examples/extensions/fake-tracker-service.mjs`, on 127.0.0.1 only); `daemon/src/extension-host/
+  example.test.ts` runs the example through the real host against that service. The e2e under Xvfb (both
+  themes, both languages) installed it with `--approve` while the window was open, connected it, read its
+  three issues in Work and removed it, token and section gone, with no restart. The budgets rerun is in
+  `plans/performance.md`: everything within budget except the host's own PSS in the app, 42 MB against 40,
+  whose lever is recorded there.
 
 ### Step 6: authors
 
