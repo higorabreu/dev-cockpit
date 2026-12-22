@@ -1,4 +1,4 @@
-import type { ErrorBody } from '../../ipc/protocol.ts'
+import { type ErrorBody, errorBody } from '../../ipc/protocol.ts'
 import { fail, ok, type Result } from '../../result.ts'
 import { EXTENSION_API_VERSION } from '../built-in.ts'
 import {
@@ -14,7 +14,7 @@ import {
 } from '../load.ts'
 import { type Manifest, parseManifest } from '../manifest.ts'
 import { compareVersions } from '../version.ts'
-import { manifestOf, type PackageFile, SOURCE_FILE } from './package.ts'
+import { l10nOf, manifestOf, type PackageFile, SOURCE_FILE } from './package.ts'
 import type { SourceRecord } from './source.ts'
 
 export type InstallChange =
@@ -75,6 +75,10 @@ export function planInstall(options: InstallOptions): Result<InstallPlan, ErrorB
   if (!parsed.ok) return parsed
   const id = parsed.value.id
   const location = options.locationOf(id)
+  const main = parsed.value.main
+  if (main !== undefined && !options.files.some((file) => file.path === main)) {
+    return fail(errorBody('DCK-EXT-001', `main names ${main}, which is not in the package`))
+  }
 
   const before = load(options.candidates, options)
   const installed = [
@@ -98,7 +102,13 @@ export function planInstall(options: InstallOptions): Result<InstallPlan, ErrorB
         candidate.location !== location &&
         idOf(candidate.manifest) !== id),
   )
-  const after = load([...others, { source: 'installed', location, manifest: raw.value }], options)
+  const candidate = {
+    source: 'installed',
+    location,
+    manifest: raw.value,
+    l10n: l10nOf(options.files),
+  } as const
+  const after = load([...others, candidate], options)
   const refused = after.rejected.find((entry) => entry.location === location)
   if (refused !== undefined) return fail(refused.error)
   const loaded = [...after.active, ...after.disabled].find(

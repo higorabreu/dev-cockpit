@@ -51,7 +51,8 @@ const extensionId = z.string().check(z.minLength(1), z.maxLength(100))
 export const NETWORK_CONNECTION = 'connection'
 const HOST_PATTERN = /^[a-z0-9-]+(\.[a-z0-9-]+)*(:\d{1,5})?$/
 
-export const permissionsSchema = z.object({
+// Strict: a permission this version does not know is refused rather than dropped unseen
+export const permissionsSchema = z.strictObject({
   network: z
     .array(
       z.union([

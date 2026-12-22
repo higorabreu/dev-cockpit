@@ -1,12 +1,15 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
+  EXTENSION_L10N_FILES,
   type ExtensionCandidate,
   type ExtensionFinder,
+  type ExtensionL10n,
   type ImplicitSource,
   implicitManifest,
   type Logger,
   MANIFEST_FILE,
+  parseExtensionL10n,
   silentLogger,
 } from '@dck/core'
 
@@ -105,6 +108,16 @@ export function createFileExtensionFinder(options: FileExtensionFinderOptions): 
     }
   }
 
+  // Read in full before parsing, so the parser stays synchronous and shared with the install
+  async function l10nIn(location: string): Promise<ExtensionL10n | undefined> {
+    const texts = new Map<string, string>()
+    for (const path of Object.values(EXTENSION_L10N_FILES)) {
+      const text = await files.readFile(join(location, ...path.split('/')))
+      if (text !== undefined) texts.set(path, text)
+    }
+    return texts.size === 0 ? undefined : parseExtensionL10n((path) => texts.get(path))
+  }
+
   async function installed(): Promise<ExtensionCandidate[]> {
     const entries = (await files.readDir(options.installedDir)) ?? []
     const folders = entries
@@ -118,7 +131,8 @@ export function createFileExtensionFinder(options: FileExtensionFinderOptions): 
       const content = (await files.readDir(location)) ?? []
       if (!content.some((entry) => entry.name === MANIFEST_FILE)) continue
       const manifest = await readManifest(join(location, MANIFEST_FILE))
-      candidates.push({ source: 'installed', location, manifest })
+      const l10n = await l10nIn(location)
+      candidates.push({ source: 'installed', location, manifest, ...(l10n && { l10n }) })
     }
     return candidates
   }

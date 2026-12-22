@@ -7,6 +7,10 @@ export interface ContributionPoint<T> {
   readonly schema: z.ZodType<T>
   // The sources whose extensions may contribute here; undefined means every source
   readonly sources?: readonly ExtensionSource[]
+  // An extension that does not ship with the app contributes here only with code of its own, its main file
+  readonly needsCode?: boolean
+  // `%key%` strings in a declaration are the extension's texts, resolved from its l10n files
+  readonly texts?: boolean
   // Why a declaration cannot live beside the ones loaded before it, or undefined when it can
   conflict?(declaration: T, earlier: readonly T[]): string | undefined
 }

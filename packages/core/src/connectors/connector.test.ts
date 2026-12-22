@@ -39,6 +39,18 @@ const manifest = (contributes: unknown) => ({
   contributes,
 })
 
+const codeManifest = (contributes: unknown) => ({ ...manifest(contributes), main: 'index.mjs' })
+
+const installed = (
+  manifestInput: unknown,
+  l10n?: ExtensionCandidate['l10n'],
+): ExtensionCandidate => ({
+  source: 'installed',
+  location: '/home/ana/.config/dev-cockpit/extensions/acme.tracker',
+  manifest: manifestInput,
+  ...(l10n === undefined ? {} : { l10n }),
+})
+
 const load = (candidates: readonly ExtensionCandidate[], disabled: string[] = []) =>
   loadExtensions({
     candidates,
@@ -66,7 +78,6 @@ describe('connectors contribution point', () => {
   })
 
   it.each([
-    ['installed', '/home/ana/.config/dev-cockpit/extensions/acme.tracker'],
     ['global', '/home/ana/.config/dev-cockpit'],
     ['repository', '/home/ana/acme/backend/.dck'],
   ] as const)(
@@ -84,10 +95,80 @@ describe('connectors contribution point', () => {
       expect(report.rejected).toHaveLength(1)
       expect(report.rejected[0]?.error.data?.code).toBe('DCK-EXT-002')
       expect(report.rejected[0]?.error.message).toContain(
-        'acme.tracker contributes connectors, which only built-in extensions can do in this version',
+        'acme.tracker contributes connectors, which only built-in, installed extensions can do',
       )
     },
   )
+
+  it('should refuse an installed connector with a clear reason when the extension has no code', () => {
+    const report = load([installed(manifest({ connectors: [tracker] }))])
+
+    expect(report.rejected[0]?.error.data?.code).toBe('DCK-EXT-002')
+    expect(report.rejected[0]?.error.message).toContain(
+      'acme.tracker contributes connectors, which needs code of its own (main)',
+    )
+  })
+
+  it('should load an installed connector when the extension runs code', () => {
+    const report = load([installed(codeManifest({ connectors: [tracker] }))])
+
+    expect(report.rejected).toEqual([])
+    expect(contributionsFor(report, connectorsPoint)[0]?.declaration).toEqual([tracker])
+  })
+
+  it('should resolve the %key% texts from the l10n files when an installed connector declares them', () => {
+    const own = { ...tracker, views: [{ ...tracker.views[0], title: '%view.tasks%' }] }
+
+    const report = load([
+      installed(codeManifest({ connectors: [own] }), {
+        en: { 'view.tasks': 'Tasks' },
+        'pt-BR': { 'view.tasks': 'Tarefas' },
+      }),
+    ])
+
+    const [connector] = contributionsFor(report, connectorsPoint)[0]?.declaration ?? []
+    expect(connector?.views[0]?.title).toEqual({ en: 'Tasks', 'pt-BR': 'Tarefas' })
+  })
+
+  it.each([
+    [
+      'the English file is missing',
+      { 'pt-BR': { 'view.tasks': 'Tarefas' } },
+      'l10n/en.json is missing',
+    ],
+    ['the key is not in the English file', { en: {} }, '%view.tasks% is not in l10n/en.json'],
+    ['a file is not a map of texts', { en: ['Tasks'] }, 'l10n/en.json must map each key to a text'],
+  ])('should refuse the connector with DCK-EXT-001 when %s', (_label, l10n, reason) => {
+    const own = { ...tracker, views: [{ ...tracker.views[0], title: '%view.tasks%' }] }
+
+    const report = load([installed(codeManifest({ connectors: [own] }), l10n)])
+
+    expect(report.rejected[0]?.error.data?.code).toBe('DCK-EXT-001')
+    expect(report.rejected[0]?.error.message).toContain(reason)
+  })
+
+  it('should refuse an installed connector when its text holds a control character', () => {
+    const own = { ...tracker, views: [{ ...tracker.views[0], title: '%view.tasks%' }] }
+
+    const report = load([
+      installed(codeManifest({ connectors: [own] }), { en: { 'view.tasks': 'Tasks\u001b[2J' } }),
+    ])
+
+    expect(report.rejected[0]?.error.data?.code).toBe('DCK-EXT-001')
+  })
+
+  it('should refuse an installed connector when it takes the id of a built-in one that is disabled', () => {
+    const report = load(
+      [
+        ...builtInExtensions('0.3.0', BUILT_IN_CONNECTOR_DECLARATIONS),
+        installed(codeManifest({ connectors: [{ ...tracker, id: 'gitlab' }] })),
+      ],
+      ['dck.gitlab'],
+    )
+
+    expect(report.active.map((extension) => extension.manifest.id)).not.toContain('acme.tracker')
+    expect(report.rejected[0]?.error.message).toContain('connector id gitlab is already used')
+  })
 
   it('should refuse the declaration when a text is not a key of the catalogs', () => {
     const parsed = connectorSchema.safeParse({

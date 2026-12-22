@@ -1,13 +1,13 @@
 import { parseSiteRoot } from '../connections/url.ts'
+import type { ConnectorText } from '../extension-host/texts.ts'
 import { ticketFromBranch } from '../git/status.ts'
-import type { MessageKey } from '../i18n/pt-BR.ts'
 import type { Connector } from './connector.ts'
 
 export interface TicketLink {
   readonly key: string
   readonly url: string
   // The connector's text offering to open it, with `{key}`
-  readonly tip: MessageKey
+  readonly tip: ConnectorText
 }
 
 export interface TicketLinkSource {

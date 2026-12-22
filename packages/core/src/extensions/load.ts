@@ -1,3 +1,8 @@
+import {
+  type ExtensionL10n,
+  type ResolvedTexts,
+  resolveExtensionTexts,
+} from '../extension-host/texts.ts'
 import { type ErrorBody, errorBody } from '../ipc/protocol.ts'
 import { fail, ok, type Result } from '../result.ts'
 import type { ContributionPoint } from './contribution-points.ts'
@@ -13,6 +18,8 @@ export interface ExtensionCandidate {
   readonly location: string
   // Whatever the source read, validated here and never trusted
   readonly manifest: unknown
+  // The extension's l10n files, for the `%key%` texts of what it contributes
+  readonly l10n?: ExtensionL10n
 }
 
 export interface LoadedExtension {
@@ -66,6 +73,11 @@ function validate(
   if (candidate.source === 'installed' && manifest.id.startsWith(RESERVED_OWNER)) {
     return fail(errorBody('DCK-EXT-001', `${manifest.id}: the dck owner is reserved`))
   }
+  // Code runs only from what the user installed: cloning a repository or filling a shared folder never runs it
+  if (manifest.main !== undefined && candidate.source !== 'installed') {
+    const detail = `${manifest.id}: only an installed extension can run code`
+    return fail(errorBody('DCK-EXT-002', detail))
+  }
   if (manifest.apiVersion !== options.apiVersion) {
     const detail = `${manifest.id} needs API ${manifest.apiVersion}, this version supports ${options.apiVersion}`
     return fail(errorBody('DCK-EXT-003', detail))
@@ -87,7 +99,18 @@ function validate(
       const detail = `${manifest.id} contributes ${pointId}, which only ${allowed} extensions can do in this version`
       return fail(errorBody('DCK-EXT-002', detail))
     }
-    const checked = point.schema.safeParse(declaration)
+    if (point.needsCode && candidate.source !== 'built-in' && manifest.main === undefined) {
+      const detail = `${manifest.id} contributes ${pointId}, which needs code of its own (main)`
+      return fail(errorBody('DCK-EXT-002', detail))
+    }
+    const resolved: ResolvedTexts = point.texts
+      ? resolveExtensionTexts(declaration, candidate.l10n)
+      : { kind: 'resolved', value: declaration }
+    if (resolved.kind === 'refused') {
+      const detail = `${manifest.id} contributes.${pointId}: ${resolved.reason}`
+      return fail(errorBody('DCK-EXT-001', detail))
+    }
+    const checked = point.schema.safeParse(resolved.value)
     if (!checked.success) {
       const reason = checked.error.issues[0]?.message ?? 'invalid'
       return fail(errorBody('DCK-EXT-001', `${manifest.id} contributes.${pointId}: ${reason}`))
@@ -131,33 +154,51 @@ export function loadExtensions(options: LoadOptions): LoadReport {
   }
 
   const ordered = winners.sort(byPrecedence)
+  const isDisabled = (extension: LoadedExtension) => options.disabled.has(extension.manifest.id)
+  // What ships with the app keeps its ids even disabled, so an installed extension can never take a built-in
+  // connector's id and be handed the token of its account
+  const reserved = declarationsOf(
+    ordered.filter((extension) => extension.source === 'built-in' && isDisabled(extension)),
+  )
   const active = withoutConflicts(
-    ordered.filter((extension) => !options.disabled.has(extension.manifest.id)),
+    ordered.filter((extension) => !isDisabled(extension)),
     options.points,
+    reserved,
     rejected,
   )
   return {
     active,
-    disabled: ordered.filter((extension) => options.disabled.has(extension.manifest.id)),
+    disabled: ordered.filter(isDisabled),
     shadowed,
     rejected,
   }
+}
+
+function declarationsOf(extensions: readonly LoadedExtension[]): Map<string, unknown[]> {
+  const declarations = new Map<string, unknown[]>()
+  for (const extension of extensions) {
+    for (const [pointId, declaration] of extension.declarations)
+      declarations.set(pointId, [...(declarations.get(pointId) ?? []), declaration])
+  }
+  return declarations
 }
 
 // Ids two extensions both claim (a view id, for example): the one loaded first keeps it, the later one is refused
 function withoutConflicts(
   extensions: readonly LoadedExtension[],
   points: readonly ContributionPoint<unknown>[],
+  reserved: ReadonlyMap<string, readonly unknown[]>,
   rejected: RejectedExtension[],
 ): LoadedExtension[] {
   const earlier = new Map<string, unknown[]>()
   return extensions.filter((extension) => {
     for (const point of points) {
       if (!extension.declarations.has(point.id)) continue
-      const reason = point.conflict?.(
-        extension.declarations.get(point.id),
-        earlier.get(point.id) ?? [],
-      )
+      const taken = [
+        ...(extension.source === 'built-in' ? [] : (reserved.get(point.id) ?? [])),
+        ...(earlier.get(point.id) ?? []),
+      ]
+      const reason = point.conflict?.(extension.declarations.get(point.id), taken)
       if (reason === undefined) continue
       const detail = `${extension.manifest.id} contributes.${point.id}: ${reason}`
       rejected.push({

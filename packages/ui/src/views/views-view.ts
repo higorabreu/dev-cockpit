@@ -4,6 +4,7 @@ import {
   type Connector,
   type ConnectorView,
   connectionErrorKey,
+  connectorText,
   filterViewItems,
   groupByProgress,
   type HostApi,
@@ -277,9 +278,9 @@ export function createViewsView(overlay: HTMLElement, deps: ViewsViewDeps) {
           ),
         )
       }
-      const title = t(view.title)
+      const title = connectorText(i18n, view.title)
       const count = String(snapshotOf(view.id).items.length)
-      const description = t(view.description)
+      const description = connectorText(i18n, view.description)
       const tab = h(
         'button',
         {
@@ -540,7 +541,7 @@ export function createViewsView(overlay: HTMLElement, deps: ViewsViewDeps) {
         query !== '' ||
         (onlyPending && view.kind === 'mergeRequest') ||
         projects.chosen() !== undefined
-      show(t(filtered ? 'views.empty.filtered' : view.empty))
+      show(filtered ? t('views.empty.filtered') : connectorText(i18n, view.empty))
     }
   }
 

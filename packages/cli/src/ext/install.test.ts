@@ -376,7 +376,9 @@ describe('dck ext install from npm', () => {
     const result = await run(['install', '@acme/dck-nord', '--yes'], { fetch: npm.fake })
 
     expect(result.code).toBe(EXIT.failed)
-    expect(result.err).toContain('declares dependencies, which this version cannot install')
+    expect(result.err).toContain(
+      'declares dependencies, which an extension cannot install: bundle them into its main file',
+    )
     expect(npm.requests).toEqual([`${REGISTRY}/@acme%2fdck-nord`])
   })
 

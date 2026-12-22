@@ -175,7 +175,7 @@ describe('formatExtensionList', () => {
         candidate('installed', '/home/ana/.config/dck/extensions/acme.commits'),
         candidate('repository', '/home/ana/work/backend/.dck'),
         candidate('global', '/home/ana/.config/dck/global', { id: 'ana.personal' }),
-        candidate('installed', '/home/ana/.config/dck/extensions/broken', { main: 'index.js' }),
+        candidate('installed', '/home/ana/.config/dck/extensions/broken', { run: 'make' }),
       ],
       ['ana.personal'],
     )
@@ -189,7 +189,7 @@ describe('formatExtensionList', () => {
       'acme.commits  1.0.0  instalada    sobreposta por repositório  /home/ana/.config/dck/extensions/acme.commits',
       '',
       'Recusadas:',
-      '  /home/ana/.config/dck/extensions/broken  instalada  Recurso de extensão não suportado por esta versão: this version cannot run code: main',
+      '  /home/ana/.config/dck/extensions/broken  instalada  Recurso de extensão não suportado por esta versão: this version does not support: run',
     ])
   })
 })
@@ -387,7 +387,7 @@ describe('runExtCommand enable and disable', () => {
 })
 
 describe('runExtCommand with connectors from other sources', () => {
-  it('should list an installed extension that contributes a connector as rejected with the reason', async () => {
+  it('should list an installed connector with no code as rejected with the reason', async () => {
     const connector = {
       id: 'tracker',
       name: 'Acme Tracker',
@@ -415,7 +415,7 @@ describe('runExtCommand with connectors from other sources', () => {
     await cli.run(['list'])
 
     expect(cli.out.join('')).toContain(
-      'Rejected:\n  /home/ana/.config/dev-cockpit/extensions/acme.tracker  installed  Extension feature not supported by this version: acme.tracker contributes connectors, which only built-in extensions can do in this version\n',
+      'Rejected:\n  /home/ana/.config/dev-cockpit/extensions/acme.tracker  installed  Extension feature not supported by this version: acme.tracker contributes connectors, which needs code of its own (main)\n',
     )
   })
 })

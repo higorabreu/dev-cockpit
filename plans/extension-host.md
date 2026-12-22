@@ -524,9 +524,14 @@ Done on 2026-12-21, with these refinements:
 The user-visible feature. One PR, since half of it would show a connector that cannot run; one commit
 per task.
 
-- [ ] XH-T12. Manifest: `main` and `permissions` for the `installed` source; `connectors` for installed
+- [x] XH-T12. Manifest: `main` and `permissions` for the `installed` source; `connectors` for installed
   extensions with `main`; built-in connector ids reserved; `%key%` texts and `l10n` files; the install's
   dependency refusal says to bundle. (H5, H16, H20, H21)
+  Refined while building: a text with a control character refuses the extension rather than being
+  filtered, so what is installed is what is shown; a built-in connector keeps its id even while its
+  extension is disabled; `permissions` without `main` and a `main` the package does not hold are
+  DCK-EXT-001 at install; the `main` path is a `.js`, `.mjs` or `.cjs` file inside the folder (no `..`,
+  absolute path, drive or backslash); an installed connector may still use a key of the app's catalogs.
 - [ ] XH-T13. Approvals: `approval.ts` (when a record holds, what grew), the store in
   `extension-approvals.json`, `dck ext approve`, `needs approval` in `dck ext list`, the install summary
   lines, `--approve`, `remove` deleting the record and the tokens. (H6, H21, H23)
