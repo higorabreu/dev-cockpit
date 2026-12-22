@@ -86,12 +86,13 @@ if (run('plutil', ['-p', plist]).includes('"ElectronAsarIntegrity" =>')) {
   run('plutil', ['-remove', 'ElectronAsarIntegrity', plist])
 }
 
-// 4. The icon, scaled down from the 512 px PNG
+// 4. The icon, scaled down from the 512 px PNG, except 16 and 32 px, which have their own drawing
 const iconset = join(stage, `${NAME}.iconset`)
-const iconSource = join(shell, 'assets', 'app-512.png')
 mkdirSync(iconset)
-const scale = (pixels, name) =>
-  run('sips', ['-z', String(pixels), String(pixels), iconSource, '--out', join(iconset, name)])
+const scale = (pixels, name) => {
+  const source = join(shell, 'assets', `app-${pixels > 32 ? 512 : pixels}.png`)
+  run('sips', ['-z', String(pixels), String(pixels), source, '--out', join(iconset, name)])
+}
 for (const size of [16, 32, 128, 256, 512]) {
   scale(size, `icon_${size}x${size}.png`)
   // The source is 512 px, so there is no 512@2x

@@ -2634,3 +2634,16 @@ strip beside the card takes one click. With mutter's `center-new-windows` on (of
 included) the card is misplaced, as the whole window already is.
 **How to revert:** remove `peek` from the dock controller and `ui/src/peek`; a notification's click
 already opens the window.
+
+## D115. The logo is the pilot's helmet from the front, with its own drawing for each small size
+
+**Decision:** the app icon and the tray icon are the mascot's pilot helmet seen from the front, flat and in one
+color: shell, visor rail, ear cups, boom microphone and `>_` where the face goes. The logo stays still and in
+one color; states and colors belong to the mascot. Its chin is closed, unlike the mascot's: with the visor in
+the color of the ground, an open one loses its outline. Under 40 px the microphone and the rail are left out,
+and the 16, 24 and 32 px icons and the tray icon are separate SVGs, the 16, 24 and tray ones on whole pixels
+so `>_` stays sharp. `scripts/make-icons.sh` draws each PNG at its final size with `rsvg-convert`; the `.deb`
+installs all seven sizes and the `.app` takes 16 and 32 px from their own drawings.
+**Reason:** chosen by the maintainer on 2026-12-22 among three finishes (flat, flat with a colored prompt, with
+shading). The old helmet read as if its visor were at the back, and the mascot and the logo are one helmet.
+**How to revert:** restore the SVGs in `packages/shell/assets/` and run `make-icons.sh`.

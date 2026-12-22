@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" role="img">
+<title>Dev Cockpit</title>
+<rect width="24" height="24" rx="5.3" fill="#12171D"/>
+<path d="M2 10 H4 V16 H2 Z M20 10 H22 V16 H20 Z" fill="#E8E6E1"/>
+<path d="M12 5 C7.52 5 5 7.94 5 12 V15.8 Q5 19 8.2 19 H15.8 Q19 19 19 15.8 V12 C19 7.94 16.48 5 12 5 Z" fill="#E8E6E1"/>
+<path d="M8.6 9 H15.4 Q17 9 17 10.6 V15.4 Q17 17 15.4 17 H8.6 Q7 17 7 15.4 V10.6 Q7 9 8.6 9 Z" fill="#12171D"/>
+<path d="M9 11 L11 13 L9 15" fill="none" stroke="#E8E6E1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M12 14 H16 V15.5 H12 Z" fill="#E8E6E1"/>
+</svg>

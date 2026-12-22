@@ -1,9 +1,14 @@
 #!/bin/sh
-# Generates the PNGs from the SVGs in assets (needs ImageMagick): `sh scripts/make-icons.sh`
+# Generates the PNGs from the SVGs in assets (needs rsvg-convert, from librsvg): `sh scripts/make-icons.sh`
 set -e
 cd "$(dirname "$0")/../assets"
+draw() { rsvg-convert -w "$2" -h "$2" "$1" -o "$3"; }
 for s in 48 128 256 512; do
-  convert -background none -density 288 app-icon.svg -resize "${s}x${s}" "PNG32:app-$s.png"
+  draw app-icon.svg "$s" "app-$s.png"
 done
-convert -background none -density 576 tray-icon.svg -resize 24x24 PNG32:icon.png
-convert -background none -density 576 tray-icon.svg -resize 48x48 PNG32:icon@2x.png
+# Below 40 px the microphone and the visor rail turn to noise, so each of those sizes has its own drawing
+for s in 16 24 32; do
+  draw "app-icon-$s.svg" "$s" "app-$s.png"
+done
+draw tray-icon.svg 24 icon.png
+draw tray-icon.svg 48 icon@2x.png

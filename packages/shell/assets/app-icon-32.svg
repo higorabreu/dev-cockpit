@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 100 100" role="img">
+<title>Dev Cockpit</title>
+<rect width="100" height="100" rx="22" fill="#12171D"/>
+<g transform="translate(4 6.3) scale(0.92)">
+<path d="M11 44.5 V69.5 H8.8 C6.7 69.5 5 67.8 5 65.7 V48.3 C5 46.2 6.7 44.5 8.8 44.5 Z M89 44.5 V69.5 H91.2 C93.3 69.5 95 67.8 95 65.7 V48.3 C95 46.2 93.3 44.5 91.2 44.5 Z" fill="#E8E6E1"/>
+<path d="M50 15 C27.6 15 14.5 30 14.5 51 V64 C14.5 74 21 80 31 80 H69 C79 80 85.5 74 85.5 64 V51 C85.5 30 72.4 15 50 15 Z" fill="#E8E6E1"/>
+<path d="M24.5 48 C24.5 42.4 27.8 39.4 33.4 39 C44.4 38.2 55.6 38.2 66.6 39 C72.2 39.4 75.5 42.4 75.5 48 V58.6 C75.5 66 71.4 70 64 70 H36 C28.6 70 24.5 66 24.5 58.6 Z" fill="#12171D"/>
+<path d="M36 45.4 L44.6 54 L36 62.6" fill="none" stroke="#E8E6E1" stroke-width="7.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M54 62.6 H66" fill="none" stroke="#E8E6E1" stroke-width="7.4" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>
