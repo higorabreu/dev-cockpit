@@ -105,6 +105,7 @@ function setup(
     secrets: new MemorySecretStore(),
     profile: undefined,
     now: () => '2026-12-01T10:00:00.000Z',
+    reloadDaemon: async () => {},
   }
   return { run: (args: string[]) => runExtCommand(args, io, deps), deps, out, err, saved }
 }

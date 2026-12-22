@@ -541,10 +541,17 @@ per task.
   whose approval still covers it asks the plain install question; the install and approve tests live in
   `cli/src/ext/approve.test.ts`. The "needs approval" state is a line of `dck ext list` and of the install,
   not an error code: no request fails for it, since an unapproved connector is never configured.
-- [ ] XH-T14. Daemon discovery of approved code extensions (the extensions folder through the finder,
+- [x] XH-T14. Daemon discovery of approved code extensions (the extensions folder through the finder,
   the approvals file), `extensions.reload` sent by `dck ext install|remove|approve` (a disabled one is
   simply no longer configured by the window, as today), `DAEMON_PROTOCOL` 8; host-backed connectors in the
   views and the account checks. (H2, H8)
+  Refined while building: `createExtensionConnectors` keeps a connector's service, and so its account,
+  across a reload when its extension and declaration did not change, and builds it again otherwise; every
+  reload resets the supervisor, which clears "stopped" and lets changed code load. The daemon reads the
+  extensions once at start (a folder listing; the host still starts only on a call). The window's watch
+  will also send `extensions.reload` before it configures, so it never races the CLI's. Bundled, the host
+  script is `extension-host.cjs` beside `daemon.cjs`, and `../app/extension-host.cjs` from the packaged
+  CLI's `cli/daemon-process.mjs`.
 - [ ] XH-T15. The window lists installed connectors in Connections and Work (a non-recursive watch of
   `extensions/` and of the approvals file, shared with the themes watch if it has landed). (H18)
 - [ ] XH-T16. The `EXT` and `CON` codes above, both catalogs; those of the host and the proxy arrived in

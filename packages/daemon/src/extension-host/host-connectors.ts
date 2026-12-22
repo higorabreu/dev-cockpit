@@ -115,5 +115,6 @@ export function hostConnector(options: HostConnectorOptions): DaemonConnector {
     },
     complete: (account) => !asksEmail || account.email !== undefined,
     source,
+    extension: extension.id,
   }
 }

@@ -12,10 +12,12 @@ import { createExtDeps } from './deps.ts'
 
 let root = ''
 let secrets = new MemorySecretStore()
+let reloads: string[] = []
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'dck-approve-'))
   secrets = new MemorySecretStore()
+  reloads = []
   await mkdir(join(root, 'config'), { recursive: true })
 })
 
@@ -85,6 +87,7 @@ async function run(args: string[], options: Options = {}) {
     secrets,
     profile: 'dev',
     now: () => new Date('2026-12-01T10:00:00.000Z'),
+    daemon: { reload: async () => void reloads.push(args[0] ?? '') },
   })
   const io = {
     out: (text: string) => void out.push(text),
@@ -292,6 +295,27 @@ describe('dck ext approve', () => {
     expect(result.out).toContain(
       '  Permissões     Executa código neste computador com os direitos do seu usuário',
     )
+  })
+})
+
+describe('the daemon after a change', () => {
+  it('should be told to read the extensions again when an install, an approval or a removal succeeds', async () => {
+    await source('tracker', manifest())
+
+    await run(['install', './tracker', '--yes'], { interactive: false })
+    await run(['approve', 'acme.tracker', '--yes'], { interactive: false })
+    await run(['list'])
+    await run(['approve', 'acme.tracker', '--yes'], { interactive: false })
+    await run(['remove', 'acme.tracker'])
+
+    expect(reloads).toEqual(['install', 'approve', 'approve', 'remove'])
+  })
+
+  it('should not be told anything when the command fails', async () => {
+    const result = await run(['approve', 'acme.missing', '--yes'], { interactive: false })
+
+    expect(result.code).toBe(EXIT.usage)
+    expect(reloads).toEqual([])
   })
 })
 

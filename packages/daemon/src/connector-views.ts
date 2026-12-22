@@ -32,8 +32,9 @@ export function createConnectorViews(
 ): ReadonlyMap<string, ViewsService> {
   const { stateDir, files, clock, logger, secrets } = options
 
-  const viewsOf = ({ connector, cacheFile, complete, source }: DaemonConnector): ViewsService => {
-    const tokenKey = connectorTokenKey(connector.id, options.profile)
+  const viewsOf = (found: DaemonConnector): ViewsService => {
+    const { connector, cacheFile, complete, source } = found
+    const tokenKey = connectorTokenKey(connector.id, options.profile, found.extension)
     return createViewsService({
       views: connector.views.map((view) => view.id),
       source: async (account) => {

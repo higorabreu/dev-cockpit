@@ -4,6 +4,7 @@ import { createJsoncSettingsText } from '@dck/adapter-jsonc'
 import { createNodeStateFiles } from '@dck/adapter-node-fs'
 import {
   checkProfile,
+  createClient,
   createTranslator,
   environmentLanguages,
   localeFor,
@@ -67,6 +68,16 @@ export async function runFullCli(
       // An invalid profile keeps its raw name, so its keys never match the default profile's tokens
       profile: profile.kind === 'invalid' ? process.env.DCK_PROFILE : profile.profile,
       now: () => new Date(),
+      daemon: {
+        // A daemon that is not running reads the extensions when it starts
+        async reload() {
+          const connected = await io.connect(io.endpoint)
+          if (!connected.ok) return
+          const client = createClient(connected.value)
+          await client.request('extensions.reload')
+          client.close()
+        },
+      },
       ...createPrompt({ input: process.stdin, output: process.stderr }),
     }),
   })

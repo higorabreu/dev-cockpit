@@ -43,6 +43,8 @@ export interface ExtDeps extends InstallDeps {
   readonly profile: string | undefined
   // The time an approval is recorded with, as an ISO string
   now(): string
+  // Tells a running daemon to read the extensions again; nothing happens when none runs
+  reloadDaemon(): Promise<void>
 }
 
 interface Io {
@@ -152,11 +154,20 @@ async function setEnabled(id: string, enabled: boolean, io: Io, deps: ExtDeps): 
   return EXIT_OK
 }
 
+// What changes the code a daemon may run: it reads the extensions again right after
+const CHANGES_CODE = new Set(['install', 'remove', 'approve'])
+
 export async function runExtCommand(
   args: readonly string[],
   io: Io,
   deps: ExtDeps,
 ): Promise<number> {
+  const code = await dispatch(args, io, deps)
+  if (code === EXIT_OK && CHANGES_CODE.has(args[0] ?? '')) await deps.reloadDaemon()
+  return code
+}
+
+async function dispatch(args: readonly string[], io: Io, deps: ExtDeps): Promise<number> {
   const [subcommand, ...rest] = args
   if (subcommand === 'list' && rest.length === 0) return list(io, deps)
   if (subcommand === 'install') return runInstall(rest, io, deps)

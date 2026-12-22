@@ -44,6 +44,8 @@ export interface ExtDepsOptions {
   // DCK_PROFILE, already checked
   readonly profile: string | undefined
   now(): Date
+  // The running daemon, if any; it is told when an extension's code changes
+  readonly daemon?: { reload(): Promise<void> }
 }
 
 export function createExtDeps(options: ExtDepsOptions): ExtDeps {
@@ -61,6 +63,7 @@ export function createExtDeps(options: ExtDepsOptions): ExtDeps {
     secrets: options.secrets,
     profile: options.profile,
     now: () => options.now().toISOString(),
+    reloadDaemon: async () => options.daemon?.reload(),
     interactive: options.interactive,
     ask: options.ask,
     folders: createExtensionFolders({ installedDir, cwd: options.cwd, logger }),
