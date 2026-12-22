@@ -5,12 +5,12 @@ import type { AgentState } from './agent-signal.ts'
 export interface FinishedCommand {
   readonly process: string
   readonly durationMs: number
+  // An agent's turn, or a command the shell ran
+  readonly source: 'agent' | 'command'
 }
 
 export interface FinishedEvent extends FinishedCommand {
   readonly tabId: string
-  // An agent's turn, or a command the shell ran
-  readonly source: 'agent' | 'command'
   // Long enough to deserve a system notification
   readonly notify: boolean
 }
@@ -96,7 +96,7 @@ export function createAttentionTracker(options: AttentionOptions) {
     const durationMs = endedAt - startedAt
     if (durationMs < markAfter) return undefined
     const process = state.process ?? state.foreground ?? ''
-    mark(tabId, { kind: 'finished', command: { process, durationMs } })
+    mark(tabId, { kind: 'finished', command: { process, durationMs, source: 'agent' } })
     const notify = durationMs >= notifyAfter()
     return { kind: 'finished', tabId, source: 'agent', process, durationMs, notify }
   }
@@ -120,7 +120,7 @@ export function createAttentionTracker(options: AttentionOptions) {
         const durationMs = options.clock.now() - state.startedAt
         const process = state.process ?? current.process
         if (!seen && durationMs >= markAfter) {
-          mark(tabId, { kind: 'finished', command: { process, durationMs } })
+          mark(tabId, { kind: 'finished', command: { process, durationMs, source: 'command' } })
           const notify = durationMs >= notifyAfter()
           event = { tabId, source: 'command', process, durationMs, notify }
         }

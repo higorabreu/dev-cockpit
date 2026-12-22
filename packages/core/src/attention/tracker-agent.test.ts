@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { agentSignalSchema } from './agent-signal.ts'
-import { createAttentionTracker } from './tracker.ts'
+import { createAttentionTracker, type AttentionTracker as Tracker } from './tracker.ts'
 
 function setup() {
   let now = 0
@@ -93,7 +93,11 @@ describe('createAttentionTracker with agent signals', () => {
       notify: false,
     })
     expect(tracker.attention('a')).toBe('finished')
-    expect(tracker.finished('a')).toEqual({ process: 'claude', durationMs: 5000 })
+    expect(tracker.finished('a')).toEqual({
+      process: 'claude',
+      durationMs: 5000,
+      source: 'agent',
+    })
   })
 
   it('should notify a finished turn when it lasted past the notify threshold', () => {

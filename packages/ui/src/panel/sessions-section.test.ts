@@ -119,9 +119,25 @@ describe('sessions section, unknown command', () => {
   ])(
     'should leave the name out in $locale when an unknown command finished',
     ({ locale, expected }) => {
-      const finished = { process: UNKNOWN_FOREGROUND, durationMs: 42_000 }
+      const finished = {
+        process: UNKNOWN_FOREGROUND,
+        durationMs: 42_000,
+        source: 'command' as const,
+      }
 
       expect(stateText(unknown, locale, finished)).toBe(expected)
+    },
+  )
+
+  it.each([
+    { source: 'agent' as const, expected: 'Terminou em 17 s' },
+    { source: 'command' as const, expected: 'Terminou, pnpm em 17 s' },
+  ])(
+    'should name what finished only when it was a command, given $source',
+    ({ source, expected }) => {
+      const finished = { process: 'pnpm', durationMs: 17_000, source }
+
+      expect(stateText(unknown, 'pt-BR', finished)).toBe(expected)
     },
   )
 })
