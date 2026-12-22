@@ -283,6 +283,8 @@ function setup(picked: string | undefined = undefined) {
       return Math.round((height / 1000) * 100) / 100
     },
     endResizeWindow: (keep) => void resizeEnds.push(keep),
+    previewKey: async () => undefined,
+    endPeek() {},
   })
   const call = (channel: string, ...args: unknown[]) =>
     (handlers.get(channel) as (...a: unknown[]) => unknown)({}, ...args)

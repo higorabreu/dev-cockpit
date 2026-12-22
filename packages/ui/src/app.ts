@@ -24,6 +24,7 @@ import {
   isHelmetColor,
   localeFor,
   type MenuCategory,
+  mascotState,
   nextHelmet,
   noSystemFonts,
   notificationText,
@@ -77,7 +78,10 @@ import { createPanel } from './panel/panel.ts'
 import { createSessionsSection } from './panel/sessions-section.ts'
 import { createSplitPreferences } from './panes/split-preferences.ts'
 import { createTabView, type TabView } from './panes/tab-view.ts'
+import { createPeek } from './peek/peek.ts'
+import { createRecentNotice } from './peek/recent-notice.ts'
 import { applyAppearance, loadFont, terminalLook } from './platform/appearance.ts'
+import { inputGate } from './platform/input-gate.ts'
 import type { Keymap, TabTarget } from './platform/keymap.ts'
 import { bindShortcuts } from './platform/shortcuts.ts'
 import { applyTheme, terminalTheme, themeFor, watchSystemTheme } from './platform/theme.ts'
@@ -108,6 +112,7 @@ import { createViewsView } from './views/views-view.ts'
 import { createResizeEdge } from './window/resize-edge.ts'
 
 export interface AppElements {
+  readonly app: HTMLElement
   readonly bar: HTMLElement
   readonly tabs: HTMLElement
   readonly tabsNew: HTMLElement
@@ -340,6 +345,7 @@ export async function startApp(
       previewOpacity: applyOpacity,
       previewChime: (chime) => chimes.play(chime),
       keymap,
+      previewKey: () => previewHeld,
     },
   )
 
@@ -547,6 +553,14 @@ export async function startApp(
     notifyAfterMs: () => settings.current().system.notifyAfterSeconds * 1000,
   })
   const soundGate = createSoundGate({ now: () => Date.now() })
+  const recentNotice = createRecentNotice(() => Date.now())
+
+  // The preview's key as the system holds it: a refused one is promised nowhere
+  let previewHeld: string | undefined
+  async function readPreviewKey() {
+    previewHeld = await api.window.previewKey()
+    if (settingsView.isOpen()) settingsView.rerender()
+  }
 
   // Seen means the active tab in a focused window; otherwise the notice stays pending
   const isSeen = (tabId: string) => tabId === state.activeId && document.hasFocus()
@@ -562,9 +576,13 @@ export async function startApp(
       event.kind === 'needs-you' ? 'needs-you' : 'done',
       tab.helmet ?? helmetColors[0],
     )
+    const hint = previewHeld
+      ? `\n${i18n.t('peek.hint', { key: keymap.accelerator(previewHeld) })}`
+      : ''
+    recentNotice.shown(tab.id)
     api.notifications.show({
       title: i18n.t('notify.title'),
-      body: notificationText(event, tab.label, i18n.t),
+      body: notificationText(event, tab.label, i18n.t) + hint,
       tabId: tab.id,
       ...(icon ? { icon } : {}),
       ...(sound.silent ? { silent: true } : {}),
@@ -627,10 +645,60 @@ export async function startApp(
       const event = attention.signal(tabId, status, isSeen(tabId))
       if (event) void announce(event)
     }
+    peek.agentMoved(tabId, status === 'working')
     reviews.syncAgents()
     watchQuiet()
     showAttention()
   }
+
+  // The card that answers one agent without the whole window
+  const peek = createPeek({
+    t: i18n.t,
+    app: elements.app,
+    now: () => Date.now(),
+    keys() {
+      return {
+        open: keymap.accelerator(settings.current().shortcuts.toggleWindow),
+        ...(previewHeld ? { close: keymap.accelerator(previewHeld) } : {}),
+      }
+    },
+    end: (expand) => api.window.endPeek(expand),
+    activeTab: () => state.activeId,
+    label: (tabId) => state.tabs.find((tab) => tab.id === tabId)?.label ?? '',
+    helmet: (tabId) => state.tabs.find((tab) => tab.id === tabId)?.helmet ?? helmetColors[0],
+    face(tabId) {
+      const activity = watcher.get(tabId)?.activity
+      const agent = attention.agent(tabId)
+      return mascotState({ ...(activity ? { activity } : {}), ...(agent ? { agent } : {}) })
+    },
+    activate(tabId) {
+      update(activateTab(state, tabId))
+      showPanes(tabId)
+      tabViews.get(tabId)?.focus(tabId)
+    },
+    show(tabId) {
+      update(activateTab(state, tabId))
+      tabViews.get(tabId)?.showAlone(true)
+      sessions.get(tabId)?.focus()
+    },
+    release: (tabId) => tabViews.get(tabId)?.showAlone(false),
+    giveBack(tabId) {
+      update(activateTab(state, tabId))
+      focusActive()
+    },
+    terminal: (tabId) => sessions.get(tabId),
+    attention: (tabId) => attention.attention(tabId),
+    nextUnseen: (currentId) => attention.nextUnseen(currentId),
+    noticed() {
+      const tabId = recentNotice.tab()
+      return tabId && attention.attention(tabId) ? tabId : undefined
+    },
+    needing: () =>
+      [...attention.marks()].flatMap(([tabId, kind]) => (kind === 'needs-you' ? [tabId] : [])),
+    holdKeys: (held) => {
+      inputGate.blocked = held
+    },
+  })
 
   // A subagent's view over its tab, read only; going back gives the keys to the tab again
   const subagentView = createSubagentView({
@@ -1093,7 +1161,8 @@ export async function startApp(
       openMenu: (x, y) => openTerminalMenu(id, x, y),
       onCopied: (text) => notice.copied(text),
       onExit: () => void close(id),
-      onInput() {
+      onInput(enter) {
+        peek.key(id, enter)
         // Only the key that answers a waiting agent redraws: the rest echo with no extra work
         if (attention.input(id)) showAttention()
         watchQuiet()
@@ -1258,6 +1327,8 @@ export async function startApp(
     for (const session of sessions.values()) session.setTheme(colors)
     if (settingsView.isOpen()) settingsView.rerender()
   }
+  void readPreviewKey()
+
   // A theme file saved, added or removed
   themes.onChange(() => showTheme())
 
@@ -1288,6 +1359,8 @@ export async function startApp(
     if (changed.includes('opacity')) applyOpacity(next.opacity)
     // Turned off, the saved tabs lose their conversations at once; turned on, they get them back
     if (changed.includes('window.resumeAgents')) saveTabsSoon()
+    if (changed.some((key) => key === 'shortcuts.toggleWindow' || key === 'shortcuts.preview'))
+      void readPreviewKey()
     // The keymap reads the keys by itself; what drew a key's label draws it again
     if (changed.some((key) => key.startsWith('shortcuts.keys'))) reviews.keysChanged()
     // A connector was enabled or disabled: its tabs and the Work dot follow
@@ -1660,6 +1733,7 @@ export async function startApp(
       autoOpened = false
     }
   })
+  api.window.onPeek((change) => peek.apply(change))
   window.addEventListener('focus', markActiveSeen)
   // Hiding the window leaves the files: auto save writes them
   document.addEventListener('visibilitychange', () => {

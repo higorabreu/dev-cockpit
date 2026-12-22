@@ -7,6 +7,8 @@ import {
   isShellChord,
   type MessageKey,
   mouseTrigger,
+  PREVIEW_KEY_OFF,
+  previewKey,
   type SettingsPatch,
   type SettingsUpdate,
   type ShortcutId,
@@ -17,7 +19,14 @@ import { keyCap, keys as keyCaps } from '../kit/keys.ts'
 import { h } from '../panel/dom.ts'
 import { inputGate } from '../platform/input-gate.ts'
 import type { Keymap } from '../platform/keymap.ts'
-import { type KeySlot, type KeySlots, place, type SlotValue } from './key-slots.ts'
+import {
+  isAction,
+  type KeySlot,
+  type KeySlots,
+  place,
+  type SlotValue,
+  slotValue,
+} from './key-slots.ts'
 import type { SettingsClient } from './settings-client.ts'
 import { triggerLabel } from './trigger-label.ts'
 
@@ -30,6 +39,8 @@ export interface ShortcutsPageContext {
   // Per setting key, shown under the row's name: a recording's refusal, and a calmer note
   readonly errors: Map<string, string>
   readonly notes: Map<string, string>
+  // The preview's key the system accepted, which may be none
+  previewKey(): string | undefined
   // `more` sits under the row's name, such as an offer of another key
   row(key: string, label: string, control: Child, hint?: string, more?: Child): HTMLElement
   labelId(key: string): string
@@ -98,10 +109,10 @@ const ACTION_LABELS: Readonly<Record<ShortcutId, MessageKey>> = {
 const CTRL_P: Chord = { ctrl: true, key: 'p' }
 
 const settingKey = (slot: KeySlot) =>
-  slot === 'toggleWindow' || slot === 'holdTrigger' ? `shortcuts.${slot}` : `shortcuts.keys.${slot}`
+  isAction(slot) ? `shortcuts.keys.${slot}` : `shortcuts.${slot}`
 
-const focusId = (slot: KeySlot) =>
-  slot === 'toggleWindow' ? 'set-record' : slot === 'holdTrigger' ? 'set-hold' : `set-key-${slot}`
+const FOCUS_IDS = { toggleWindow: 'set-record', preview: 'set-preview', holdTrigger: 'set-hold' }
+const focusId = (slot: KeySlot) => (isAction(slot) ? `set-key-${slot}` : FOCUS_IDS[slot])
 
 const HOLD_REFUSALS: Readonly<Record<string, MessageKey>> = {
   terminalKey: 'settings.holdTrigger.terminalKey',
@@ -128,7 +139,7 @@ interface Pending {
   readonly swap?: SettingsPatch
 }
 
-// The Shortcuts page: the global key, the hold menu key and one row per interface action, each recorded
+// The Shortcuts page: the global keys, the hold menu key and one row per interface action, each recorded
 // in place (D69)
 export function createShortcutsPage(ctx: ShortcutsPageContext) {
   const { settings, keymap } = ctx
@@ -140,15 +151,11 @@ export function createShortcutsPage(ctx: ShortcutsPageContext) {
   const slots = (): KeySlots => ({
     keymap,
     toggleWindow: settings.current().shortcuts.toggleWindow,
+    preview: settings.current().shortcuts.preview,
     holdTrigger: settings.current().shortcuts.holdTrigger ?? keymap.holdTrigger,
   })
 
-  const slotName = (slot: KeySlot) =>
-    slot === 'toggleWindow'
-      ? t('settings.toggleWindow')
-      : slot === 'holdTrigger'
-        ? t('settings.holdTrigger')
-        : t(ACTION_LABELS[slot])
+  const slotName = (slot: KeySlot) => t(isAction(slot) ? ACTION_LABELS[slot] : `settings.${slot}`)
 
   // A cap for a key and for a mouse button alike, so the row reads the same whatever the trigger is
   function triggerView(code: HoldTrigger): HTMLElement {
@@ -212,7 +219,7 @@ export function createShortcutsPage(ctx: ShortcutsPageContext) {
         return { kind: 'refused', text: HOLD_REFUSALS[problem] ?? 'settings.holdTrigger.unknown' }
       return { kind: 'value', value: { kind: 'trigger', code: event.code } }
     }
-    if (slot === 'toggleWindow') {
+    if (slot === 'toggleWindow' || slot === 'preview') {
       const result = acceleratorFromEvent(event)
       if (result.type === 'accelerator')
         return { kind: 'value', value: { kind: 'accelerator', text: result.value } }
@@ -291,9 +298,11 @@ export function createShortcutsPage(ctx: ShortcutsPageContext) {
     )
   }
 
-  // The global key can be refused by the system: its error then shows on its row
-  const errorKey = (patch: SettingsPatch) =>
-    patch.shortcuts?.toggleWindow === undefined ? undefined : 'shortcuts.toggleWindow'
+  // A global key can be refused by the system: its error then shows on its row
+  const errorKey = (patch: SettingsPatch) => {
+    if (patch.shortcuts?.toggleWindow !== undefined) return settingKey('toggleWindow')
+    return patch.shortcuts?.preview === undefined ? undefined : settingKey('preview')
+  }
 
   function save(slot: KeySlot, patch: SettingsPatch) {
     ctx.focusNext(focusId(slot))
@@ -338,20 +347,21 @@ export function createShortcutsPage(ctx: ShortcutsPageContext) {
     return h('span', { class: 'sshortcut' }, valueView(held.value), swap, cancel)
   }
 
-  // Under the row's name: the key another slot holds, or a custom key the shell no longer gets
+  // Under the row's name: the key another slot holds, one the system refused, or a custom key the shell no
+  // longer gets
   function noteFor(slot: KeySlot) {
     const key = settingKey(slot)
-    const custom = slot !== 'toggleWindow' && slot !== 'holdTrigger' && keymap.isCustom(slot)
-    const chord = custom ? keymap.chords(slot)[0] : undefined
+    const chord = isAction(slot) && keymap.isCustom(slot) ? keymap.chords(slot)[0] : undefined
     if (pending?.slot === slot)
       ctx.notes.set(key, t('settings.shortcut.used', { action: slotName(pending.owner) }))
     else if (chord && isShellChord(chord, keymap.keyboard))
       ctx.notes.set(key, t('settings.shortcut.shell', { key: keymap.chordLabel(chord) }))
+    else if (slot === 'preview' && previewKey(slots()) !== ctx.previewKey())
+      ctx.notes.set(key, t('settings.preview.refused'))
     else ctx.notes.delete(key)
   }
 
-  function globalRow(): HTMLElement {
-    const slot = 'toggleWindow'
+  function globalRow(slot: 'toggleWindow' | 'preview', hint: string): HTMLElement {
     const key = settingKey(slot)
     noteFor(slot)
     const button = h(
@@ -366,17 +376,33 @@ export function createShortcutsPage(ctx: ShortcutsPageContext) {
       recording === slot ? t('settings.recording') : t('settings.record'),
     )
     button.addEventListener('click', () => (recording === slot ? stop() : start(slot)))
-    const current = settings.current().shortcuts.toggleWindow
+    const value = slotValue(slots(), slot)
     const control =
       pending?.slot === slot
         ? pendingControl(pending)
-        : h('span', { class: 'sshortcut' }, keyCaps(keymap.accelerator(current)), button)
-    return ctx.row(
-      key,
-      t('settings.toggleWindow'),
-      control,
-      t(mac ? 'settings.toggleWindow.hint.mac' : 'settings.toggleWindow.hint'),
+        : h(
+            'span',
+            { class: 'sshortcut' },
+            value
+              ? valueView(value)
+              : h('span', { class: 'sshortcut-off' }, t('settings.preview.off')),
+            button,
+            slot === 'preview' && value && recording !== slot && turnOff(),
+          )
+    return ctx.row(key, slotName(slot), control, hint)
+  }
+
+  // Only the preview can go without a key: the window has no other way back everywhere
+  function turnOff(): HTMLElement {
+    const button = h(
+      'button',
+      { type: 'button', class: 'srecord', disabled: ctx.disabled(settingKey('preview')) },
+      t('settings.preview.turnOff'),
     )
+    button.addEventListener('click', () =>
+      save('preview', { shortcuts: { preview: PREVIEW_KEY_OFF } }),
+    )
+    return button
   }
 
   // The hold menu's key or mouse button: shown as a cap or a name, with Change beside it like the global key
@@ -463,7 +489,16 @@ export function createShortcutsPage(ctx: ShortcutsPageContext) {
   return {
     groups(): HTMLElement[] {
       return [
-        h('section', { class: 'sgroup skeys' }, globalRow(), holdRow()),
+        h(
+          'section',
+          { class: 'sgroup skeys' },
+          globalRow(
+            'toggleWindow',
+            t(mac ? 'settings.toggleWindow.hint.mac' : 'settings.toggleWindow.hint'),
+          ),
+          globalRow('preview', t('settings.preview.hint')),
+          holdRow(),
+        ),
         ...GROUPS.map(([title, ids]) =>
           h(
             'section',

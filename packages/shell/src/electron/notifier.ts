@@ -3,6 +3,7 @@ import type { Notifier } from '@dck/core'
 export interface NotificationHandle {
   on(event: 'click' | 'close', listener: () => void): void
   show(): void
+  close(): void
 }
 
 export interface NotificationApi {
@@ -18,7 +19,7 @@ export interface NotificationApi {
 export function createElectronNotifier(
   api: NotificationApi,
   onClick: (tabId: string) => void,
-): Notifier {
+): Notifier & { clear(): void } {
   // Electron discards a notification with no reference before the click; keeps it until it closes
   const alive = new Set<NotificationHandle>()
 
@@ -38,6 +39,11 @@ export function createElectronNotifier(
       })
       handle.on('close', () => alive.delete(handle))
       handle.show()
+    },
+    // What they announced is on screen now, under them
+    clear() {
+      for (const handle of [...alive]) handle.close()
+      alive.clear()
     },
   }
 }

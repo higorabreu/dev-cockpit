@@ -18,7 +18,35 @@ export interface DockOptions {
   readonly clock?: Clock
   // The lowest fraction of the work area a drag of the bottom edge can leave
   readonly minRatio?: number
+  // Told before the window moves, so the page is laid out for the card by the time it shows
+  readonly onPeek?: (change: PeekChange) => void
+  // Native Wayland ignores a requested position and puts a new window where it likes, a full-width one at the
+  // left edge: the card's window takes the whole width there, clear around the card
+  readonly systemPlaces?: boolean
 }
+
+// The card shows a slice of the page, whose terminal takes the card's width and keeps the docked height
+export type PeekChange =
+  | {
+      readonly kind: 'opened'
+      // The card in its window: as wide as the window, or centered in it
+      readonly card: { readonly left: number; readonly width: number }
+      readonly window: { readonly width: number; readonly height: number }
+      readonly docked: { readonly width: number; readonly height: number }
+      // The tab a notification named; without it, the one that waits
+      readonly tabId?: string
+    }
+  // The card was already there and another tab was asked for
+  | { readonly kind: 'tab'; readonly tabId: string }
+  // The whole window takes the card's place
+  | { readonly kind: 'expanded' }
+  | { readonly kind: 'closed' }
+  // The window was already there, whole: nothing to open, only the tab that waits to bring forward
+  | { readonly kind: 'whole'; readonly tabId?: string }
+
+// Wide enough for an agent's lines, tall enough for a question with its options. The height counts the
+// room over the card, where the mascots look out, and the gap that keeps it off the screen's edge
+export const PEEK_SIZE = { width: 800, height: 352 } as const
 
 export interface DockController {
   toggle(): void
@@ -27,6 +55,9 @@ export interface DockController {
   // window again: mapped again without the focus, it opens behind the focused app (no always on top on Wayland)
   present(): void
   hide(): void
+  // Shows a small card in the window's place, or puts it away. With a tab, from its notification, it only shows
+  peek(tabId?: string): void
+  isPeeking(): boolean
   // Switches full height. Leaving it, or pressing it at an anchored height of 100% that looks the same, lands
   // on half the screen when the anchored height is 100%, and returns that fraction for the caller to save
   toggleFullHeight(): number | undefined
@@ -45,6 +76,9 @@ export interface DockController {
 }
 
 const REAPPLY_DELAY_MS = 250
+// A window shows its last frame until the page draws another: told by onPeek, the page empties itself first,
+// so no frame of the whole window shows in the card's place, nor the other way around
+const PEEK_CLEAR_MS = 40
 // A held key or a shortcut delivered twice would hide the window and show it again at once
 const TOGGLE_REPEAT_MS = 300
 
@@ -92,6 +126,18 @@ export function dockBounds(
   }
 }
 
+// The card centered on the top edge, where the window comes from, in whole device pixels
+export function peekBounds(workArea: Rectangle, scale = 1): Rectangle {
+  const width = deviceHeight(Math.min(PEEK_SIZE.width, workArea.width), scale, workArea.width)
+  const height = deviceHeight(Math.min(PEEK_SIZE.height, workArea.height), scale, workArea.height)
+  return {
+    x: workArea.x + Math.round((workArea.width - width) / 2),
+    y: workArea.y,
+    width,
+    height,
+  }
+}
+
 export function createDockController(options: DockOptions): DockController {
   const { screen, window, scheduler } = options
   // While the edge is dragged, the height it is at; the setting changes only when the drag ends
@@ -109,13 +155,43 @@ export function createDockController(options: DockOptions): DockController {
   // Monitor where the window was shown; reading the window position is unreliable on X11 with several monitors
   let anchor: Point | undefined
   let lastToggleAt: number | undefined
+  let peeking = false
 
-  const boundsAt = (point: Point) => {
+  const dockedAt = (point: Point) => {
     const display = screen.displayNearest(point)
     return dockBounds(display.workArea, ratio(), fullHeight, display.scaleFactor)
   }
 
+  const boundsAt = (point: Point) => {
+    if (!peeking) return dockedAt(point)
+    const { workArea, scaleFactor } = screen.displayNearest(point)
+    const card = peekBounds(workArea, scaleFactor)
+    return options.systemPlaces ? { ...card, x: workArea.x, width: workArea.width } : card
+  }
+
+  // The same press can arrive twice, and a held key repeats
+  function repeated(): boolean {
+    const now = options.clock?.now()
+    const last = lastToggleAt
+    if (now !== undefined && last !== undefined && now - last < TOGGLE_REPEAT_MS) return true
+    lastToggleAt = now
+    return false
+  }
+
+  function expand() {
+    peeking = false
+    options.onPeek?.({ kind: 'expanded' })
+    window.focus()
+    cancelReapply?.()
+    cancelReapply = scheduler.after(PEEK_CLEAR_MS, placeInPlace)
+  }
+
   function show(point: Point = screen.cursorPoint()) {
+    if (peeking && window.isVisible()) return expand()
+    place(point)
+  }
+
+  function place(point: Point) {
     cancelReapply?.()
     if (window.isVisible()) window.hide()
     anchor = point
@@ -144,26 +220,50 @@ export function createDockController(options: DockOptions): DockController {
   function hide() {
     cancelReapply?.()
     window.hide()
+    if (!peeking) return
+    peeking = false
+    options.onPeek?.({ kind: 'closed' })
   }
 
   return {
     show,
     present() {
-      if (window.isVisible()) window.focus()
+      if (window.isVisible() && !peeking) window.focus()
       else show()
     },
     hide,
-    toggle() {
-      const now = options.clock?.now()
-      if (
-        now !== undefined &&
-        lastToggleAt !== undefined &&
-        now - lastToggleAt < TOGGLE_REPEAT_MS
-      ) {
+    peek(tabId) {
+      if (tabId === undefined && repeated()) return
+      const visible = window.isVisible()
+      const tab = tabId === undefined ? {} : { tabId }
+      if (visible && !peeking) {
+        options.onPeek?.({ kind: 'whole', ...tab })
+        window.focus()
         return
       }
-      lastToggleAt = now
-      if (window.isVisible() && window.isFocused()) hide()
+      if (visible && tabId !== undefined) options.onPeek?.({ kind: 'tab', tabId })
+      else if (visible && window.isFocused()) return hide()
+      if (visible) return window.focus()
+      const point = screen.cursorPoint()
+      peeking = true
+      const { width, height } = dockedAt(point)
+      const bounds = boundsAt(point)
+      const { workArea, scaleFactor } = screen.displayNearest(point)
+      const card = peekBounds(workArea, scaleFactor)
+      options.onPeek?.({
+        kind: 'opened',
+        card: { left: card.x - bounds.x, width: card.width },
+        window: { width: bounds.width, height: bounds.height },
+        docked: { width, height },
+        ...tab,
+      })
+      cancelReapply?.()
+      cancelReapply = scheduler.after(PEEK_CLEAR_MS, () => place(point))
+    },
+    isPeeking: () => peeking,
+    toggle() {
+      if (repeated()) return
+      if (window.isVisible() && window.isFocused() && !peeking) hide()
       else show()
     },
     toggleFullHeight() {

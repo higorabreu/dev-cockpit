@@ -3,6 +3,7 @@ import type { AgentSignal, SubagentSignal } from '../attention/agent-signal.ts'
 import type { TabResume } from '../attention/program-resume.ts'
 import type { Connector } from '../connectors/connector.ts'
 import type { DiffFile } from '../diff/diff.ts'
+import type { PeekChange } from '../dock/dock-controller.ts'
 import type { EditorConfigFile } from '../files/editorconfig.ts'
 import type { OpenedFile } from '../files/file-opener.ts'
 import type { SystemFontsInfo } from '../fonts/fonts.ts'
@@ -256,6 +257,12 @@ export interface HostApi {
     // The tray asks to open the settings screen inside the window
     onOpenSettings(listener: () => void): Unsubscribe
     onFullHeightChange(listener: (fullHeight: boolean) => void): Unsubscribe
+    // The preview card at the top of the screen (dock-controller.ts)
+    onPeek(listener: (change: PeekChange) => void): Unsubscribe
+    // The key that opens the card, once the system accepted it; undefined when none does
+    previewKey(): Promise<string | undefined>
+    // From the card: put away, or the whole window in its place
+    endPeek(expand: boolean): void
   }
 }
 
@@ -350,4 +357,7 @@ export const hostChannels = {
   windowShown: 'window:shown',
   windowOpenSettings: 'window:open-settings',
   windowFullHeight: 'window:full-height',
+  windowPeek: 'window:peek',
+  windowPreviewKey: 'window:preview-key',
+  windowPeekEnd: 'window:peek-end',
 } as const

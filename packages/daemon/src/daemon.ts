@@ -99,6 +99,7 @@ export async function startDaemon(
         return { stopping: true }
       },
       'window.toggle': () => ({ delivered: hub.publish('window', { action: 'toggle' }) }),
+      'window.preview': () => ({ delivered: hub.publish('window', { action: 'preview' }) }),
       // A coding agent tells what it is doing in a tab; the daemon only relays it to the window
       'agent.signal': (params) => ({
         delivered: hub.publish('agent', agentSignalSchema.parse(params)),

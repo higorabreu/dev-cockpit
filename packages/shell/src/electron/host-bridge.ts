@@ -238,6 +238,8 @@ export interface BridgeOptions {
   toggleFullHeight(): void
   resizeWindow(height: number): number | undefined
   endResizeWindow(keep: boolean): void
+  previewKey(): Promise<string | undefined>
+  endPeek(expand: boolean): void
 }
 
 // Wires the preload channels to the ports: PTY, clipboard and window
@@ -514,6 +516,10 @@ export function registerHostBridge(options: BridgeOptions) {
   })
   ipcMain.on(hostChannels.windowResizeEnd, (_event, keep: unknown) =>
     options.endResizeWindow(keep === true),
+  )
+  ipcMain.handle(hostChannels.windowPreviewKey, () => options.previewKey())
+  ipcMain.on(hostChannels.windowPeekEnd, (_event, expand: unknown) =>
+    options.endPeek(expand === true),
   )
   ipcMain.handle(hostChannels.fontsSystem, () => options.fonts.read())
   ipcMain.handle(hostChannels.tabsSaved, () => options.savedTabs.load())

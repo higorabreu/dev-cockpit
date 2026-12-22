@@ -5,11 +5,15 @@ function setup(supported = true) {
   const created: Array<{ title: string; body: string; icon?: string; silent?: boolean }> = []
   const handlers = new Map<string, () => void>()
   let shown = 0
+  let closed = 0
   const clicked: string[] = []
   const handle: NotificationHandle = {
     on: (event, listener) => void handlers.set(event, listener),
     show: () => {
       shown += 1
+    },
+    close: () => {
+      closed += 1
     },
   }
   const notifier = createElectronNotifier(
@@ -22,7 +26,7 @@ function setup(supported = true) {
     },
     (tabId) => clicked.push(tabId),
   )
-  return { notifier, created, handlers, clicked, shown: () => shown }
+  return { notifier, created, handlers, clicked, shown: () => shown, closed: () => closed }
 }
 
 describe('createElectronNotifier', () => {
@@ -59,6 +63,16 @@ describe('createElectronNotifier', () => {
     handlers.get('click')?.()
 
     expect(clicked).toEqual(['tab-3'])
+  })
+
+  it('should close what is still on screen once when cleared', () => {
+    const { notifier, closed } = setup()
+    notifier.notify({ title: 't', body: 'b', tabId: 'tab-3' })
+
+    notifier.clear()
+    notifier.clear()
+
+    expect(closed()).toBe(1)
   })
 
   it('should show nothing when the system does not support notifications', () => {

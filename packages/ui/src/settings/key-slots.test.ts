@@ -8,7 +8,7 @@ function slotsWith(
   keyboard: Keyboard = 'pc',
 ): KeySlots {
   const keymap = createKeymap(keyboard, () => custom)
-  return { keymap, toggleWindow: 'F12', holdTrigger: keymap.holdTrigger, ...more }
+  return { keymap, toggleWindow: 'F12', preview: null, holdTrigger: keymap.holdTrigger, ...more }
 }
 
 describe('place', () => {
@@ -112,6 +112,59 @@ describe('place', () => {
       kind: 'conflict',
       owner: 'theme',
       swap: { shortcuts: { toggleWindow: 'Ctrl+Shift+L', keys: { theme: 'F12' } } },
+    })
+  })
+
+  it('should name the preview when its key follows the window and is recorded elsewhere', () => {
+    const placement = place(slotsWith(), 'theme', {
+      kind: 'chord',
+      chord: { key: 'F12', shift: true },
+    })
+
+    expect(placement).toEqual({
+      kind: 'conflict',
+      owner: 'preview',
+      swap: { shortcuts: { keys: { theme: 'Shift+F12' }, preview: 'Ctrl+Shift+L' } },
+    })
+  })
+
+  it('should trade the two global keys when the window takes the preview one', () => {
+    const placement = place(slotsWith(), 'toggleWindow', { kind: 'accelerator', text: 'Shift+F12' })
+
+    expect(placement).toEqual({
+      kind: 'conflict',
+      owner: 'preview',
+      swap: { shortcuts: { toggleWindow: 'Shift+F12', preview: 'F12' } },
+    })
+  })
+
+  it('should save no choice when the preview key recorded is the one that follows the window', () => {
+    const placement = place(slotsWith({}, { preview: 'F8' }), 'preview', {
+      kind: 'accelerator',
+      text: 'Shift+F12',
+    })
+
+    expect(placement).toEqual({ kind: 'save', patch: { shortcuts: { preview: null } } })
+  })
+
+  it('should offer no swap when the preview without a key takes one in use', () => {
+    const placement = place(slotsWith({}, { preview: 'off' }), 'preview', {
+      kind: 'accelerator',
+      text: 'F11',
+    })
+
+    expect(placement).toEqual({ kind: 'conflict', owner: 'fullHeight' })
+  })
+
+  it('should leave the preview without a key when the one that follows the window is in use', () => {
+    const placement = place(slotsWith({ theme: 'Shift+F9' }), 'toggleWindow', {
+      kind: 'accelerator',
+      text: 'F9',
+    })
+
+    expect(placement).toEqual({
+      kind: 'save',
+      patch: { shortcuts: { toggleWindow: 'F9', preview: 'off' } },
     })
   })
 

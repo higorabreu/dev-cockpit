@@ -96,6 +96,8 @@ export function createTabView(host: HTMLElement, deps: TabViewDeps) {
   let frame = 0
   let shownIds = ''
   let dragging = false
+  // Only the terminal shows, whatever the panes are: the preview card has room for nothing else
+  let alone = false
   // The end of the slide under way: the next open or close runs it first, so a slide is never left half done
   let moving: (() => void) | undefined
 
@@ -131,7 +133,11 @@ export function createTabView(host: HTMLElement, deps: TabViewDeps) {
     if (!layout || moving) return
     const tab = shape()
     const before = arranged
-    arranged = arrangePanes(layout, tab, deps.preferences().preference)
+    const [terminal] = layout.panes
+    arranged =
+      alone && terminal
+        ? { visible: [{ id: terminal.id, size: tab.width }], orientation: undefined, narrow: false }
+        : arrangePanes(layout, tab, deps.preferences().preference)
     const { orientation } = arranged
     const shown = new Map(arranged.visible.map((pane) => [pane.id, pane.size]))
     for (const [id, view] of views) {
@@ -242,7 +248,7 @@ export function createTabView(host: HTMLElement, deps: TabViewDeps) {
 
   // Clicking or tabbing into a pane makes it the focused one, which is what a narrow tab shows
   element.addEventListener('focusin', (event) => {
-    if (!layout) return
+    if (!layout || alone) return
     for (const [id, view] of views) {
       if (view.element.contains(event.target as Node) && layout.focused !== id) {
         layout = focusPane(layout, id)
@@ -338,6 +344,13 @@ export function createTabView(host: HTMLElement, deps: TabViewDeps) {
     },
     focusCurrent() {
       if (layout) views.get(layout.focused)?.focus()
+    },
+    // The terminal by itself, then the panes back as they were, the focused one included
+    showAlone(on: boolean) {
+      if (alone === on) return
+      settle()
+      alone = on
+      arrange()
     },
     // The preference or the kept shares changed, or a pane's grid did (the font size)
     relayout() {

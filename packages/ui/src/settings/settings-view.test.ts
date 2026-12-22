@@ -155,6 +155,7 @@ function open(
       previewOpacity: () => undefined,
       previewChime: (chime) => void chimes.push(chime),
       keymap: createKeymap(keyboard),
+      previewKey: () => 'Shift+F12',
     },
   )
   view.open()

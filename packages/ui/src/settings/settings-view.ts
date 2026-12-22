@@ -12,6 +12,7 @@ import {
   type HostApi,
   LIMITS,
   type MessageKey,
+  NOTIFICATION_OPENS,
   NOTIFICATION_SOUNDS,
   noSystemFonts,
   type Settings,
@@ -37,6 +38,9 @@ import { createShortcutsPage } from './shortcuts-page.ts'
 import { clearOverridesPatch, createThemeSection, overrideCount } from './theme-section.ts'
 
 type Child = Node | string | false | undefined
+
+// The keys the system may refuse
+const GLOBAL_KEYS = new Set(['shortcuts.toggleWindow', 'shortcuts.preview'])
 
 export interface SettingsViewElements {
   readonly overlay: HTMLElement
@@ -105,6 +109,8 @@ export function createSettingsView(
     // Plays a notification tone, so the user hears the choice when picking it
     previewChime(chime: Chime): void
     readonly keymap: Keymap
+    // The key that opens the preview, once the system accepted it
+    previewKey(): string | undefined
   },
 ) {
   const { overlay, body } = elements
@@ -194,9 +200,7 @@ export function createSettingsView(
     button.textContent = '↺'
     button.hidden = !resettable(key)
     button.addEventListener('click', () => {
-      void commit(defaultPatch(key), key === 'shortcuts.toggleWindow' ? key : undefined).then(
-        render,
-      )
+      void commit(defaultPatch(key), GLOBAL_KEYS.has(key) ? key : undefined).then(render)
     })
     return button
   }
@@ -886,6 +890,7 @@ export function createSettingsView(
     row: (key, label, control, hint, more) => row(key, label, control, hint, true, more),
     labelId,
     disabled,
+    previewKey: deps.previewKey,
     commit,
     render,
     focusNext: (target) => {
@@ -1162,6 +1167,14 @@ export function createSettingsView(
               LIMITS.notifyAfterSeconds.min,
               LIMITS.notifyAfterSeconds.max,
               t('settings.notifyAfter.unit'),
+            ),
+          ),
+          row(
+            'system.notificationOpens',
+            t('settings.notificationOpens'),
+            select(
+              'system.notificationOpens',
+              NOTIFICATION_OPENS.map((opens) => [opens, t(`settings.notificationOpens.${opens}`)]),
             ),
           ),
           row(

@@ -79,7 +79,7 @@ describe('selectPlatform', () => {
     const platform = selectPlatform(selected)
 
     // Assert
-    expect(platform.desktopShortcut !== undefined).toBe(bound)
+    expect(platform.desktopShortcuts !== undefined).toBe(bound)
   })
 
   it.each([

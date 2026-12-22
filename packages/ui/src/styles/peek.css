@@ -1,0 +1,194 @@
+/* The card that answers one agent (peek/peek.ts): small, centered on the top edge of the screen, with the end of
+   one terminal. The page keeps its height and moves up behind the card, over which only the rows show */
+:root {
+  --peek-heads: 36px;
+  --peek-gap: 12px;
+}
+
+/* The page is taller than the card: clipped by the body itself, giving the terminal focus cannot scroll it */
+html:has(> body[data-peek]) {
+  overflow: hidden;
+}
+
+body[data-peek] {
+  position: relative;
+  overflow: clip;
+  background: transparent;
+}
+
+/* Unseen until the window has the card's size; not hidden, which would refuse the focus */
+body[data-peek]:not([data-peek-in]),
+body[data-peek-gone] {
+  opacity: 0;
+  /* The window paints the page's own background whatever its opacity */
+  background: transparent;
+}
+
+/* The card shows a terminal, not what its tab has open over it */
+body[data-peek] .tabview > :is(.file-view, .subagent-view) {
+  display: none;
+}
+
+body[data-peek] .tabview.active > .session {
+  visibility: inherit;
+}
+
+body[data-peek] :is(#dock, #edge) {
+  display: none;
+}
+
+/* The tab bar keeps its place, so the terminal keeps its rows */
+body[data-peek] :is(#bar, #tab-list, #tab-menu, #views, #settings, #search, #files, #menu) {
+  visibility: hidden;
+}
+
+#peek {
+  position: fixed;
+  inset: 0;
+}
+
+#peek[hidden] {
+  display: none;
+}
+
+.peek-box {
+  position: absolute;
+  inset: 0 auto var(--peek-gap) 0;
+}
+
+.peek-card {
+  position: absolute;
+  inset: var(--peek-heads) 0 0 0;
+  box-sizing: border-box;
+  border: var(--size-hairline) solid var(--control-line);
+  border-radius: var(--radius-large);
+  background: rgba(var(--bg-rgb), var(--surface-alpha, 1));
+}
+
+.peek-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 6px 0 16px;
+  border-bottom: var(--size-hairline) solid var(--line);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.peek-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+
+.peek-state {
+  flex: 1;
+  color: var(--muted);
+}
+
+.peek-action {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-medium);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.peek-action:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+/* Over the terminal's page, which covers the card */
+#peek {
+  z-index: 0;
+}
+
+body[data-peek] #app {
+  z-index: 1;
+  pointer-events: none;
+}
+
+body[data-peek] #host {
+  pointer-events: auto;
+}
+
+/* The heads look out from behind the card: what is under its edge is cut */
+.peek-heads {
+  position: absolute;
+  inset: 0 0 auto 14px;
+  height: var(--peek-heads);
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.peek-head {
+  width: 52px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.peek-head[aria-pressed="true"] {
+  height: 34px;
+}
+
+.peek-head .mascot {
+  display: block;
+  width: 52px;
+  height: 42px;
+}
+
+.peek-action:focus-visible,
+.peek-head:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .peek-head {
+    transition: height var(--motion-normal) var(--motion-easing);
+  }
+
+  body[data-peek-in] .peek-head {
+    animation: peek-head-in var(--motion-normal) var(--motion-easing) var(--motion-fast) backwards;
+  }
+
+  body[data-peek-in] {
+    animation: peek-in var(--motion-normal) var(--motion-easing);
+  }
+
+  body[data-peek-in][data-peek-leaving] {
+    animation: peek-out var(--motion-normal) var(--motion-easing) forwards;
+  }
+}
+
+/* The card slides in from the top edge of the screen and back to it */
+@keyframes peek-in {
+  from {
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes peek-out {
+  to {
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes peek-head-in {
+  from {
+    transform: translateY(100%);
+  }
+}

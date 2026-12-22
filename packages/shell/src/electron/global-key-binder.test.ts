@@ -1,6 +1,6 @@
-import type { GlobalShortcuts } from '@dck/core'
+import type { DesktopShortcut, GlobalShortcuts } from '@dck/core'
 import { describe, expect, it } from 'vitest'
-import { createToggleKeyBinder } from './toggle-key-binder.ts'
+import { createGlobalKeyBinder } from './global-key-binder.ts'
 
 function fakeElectron(taken: readonly string[] = []) {
   const active = new Set<string>()
@@ -15,15 +15,16 @@ function fakeElectron(taken: readonly string[] = []) {
   return { api, active }
 }
 
-const binderOf = (parts: {
-  electron: GlobalShortcuts
-  desktop?: { bind(key: string): Promise<boolean> }
-}) => createToggleKeyBinder({ ...parts, onToggle: () => {}, onInvalid: () => {} })
+const binderOf = (parts: { electron: GlobalShortcuts; desktop?: DesktopShortcut }) =>
+  createGlobalKeyBinder({ ...parts, onPress: () => {}, onInvalid: () => {} })
 
-describe('createToggleKeyBinder', () => {
+describe('createGlobalKeyBinder', () => {
   it('should use only the desktop shortcut when one is available', async () => {
     const electron = fakeElectron()
-    const binder = binderOf({ electron: electron.api, desktop: { bind: async () => true } })
+    const binder = binderOf({
+      electron: electron.api,
+      desktop: { bind: async () => true, unbind: async () => {} },
+    })
 
     const bound = await binder.bind('F12')
 
@@ -33,7 +34,10 @@ describe('createToggleKeyBinder', () => {
 
   it('should refuse when the desktop shortcut is refused', async () => {
     const electron = fakeElectron()
-    const binder = binderOf({ electron: electron.api, desktop: { bind: async () => false } })
+    const binder = binderOf({
+      electron: electron.api,
+      desktop: { bind: async () => false, unbind: async () => {} },
+    })
 
     const bound = await binder.bind('F12')
 
@@ -82,6 +86,40 @@ describe('createToggleKeyBinder', () => {
     await binder.bind('F9')
 
     binder.release()
+
+    expect(electron.active.size).toBe(0)
+  })
+
+  it('should take the key out of the desktop when unbound', async () => {
+    const electron = fakeElectron()
+    let unbound = 0
+    const desktop = { bind: async () => true, unbind: async () => void unbound++ }
+    const binder = binderOf({ electron: electron.api, desktop })
+    await binder.bind('F12')
+
+    await binder.unbind()
+
+    expect(unbound).toBe(1)
+  })
+
+  it('should leave the desktop key in place when the app quits', async () => {
+    const electron = fakeElectron()
+    let unbound = 0
+    const desktop = { bind: async () => true, unbind: async () => void unbound++ }
+    const binder = binderOf({ electron: electron.api, desktop })
+    await binder.bind('F12')
+
+    binder.release()
+
+    expect(unbound).toBe(0)
+  })
+
+  it('should free the electron key when unbound', async () => {
+    const electron = fakeElectron()
+    const binder = binderOf({ electron: electron.api })
+    await binder.bind('F9')
+
+    await binder.unbind()
 
     expect(electron.active.size).toBe(0)
   })

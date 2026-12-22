@@ -1,30 +1,38 @@
 import type { DesktopShortcut, GlobalShortcuts } from '@dck/core'
 
-export interface ToggleKeyBinder {
+export interface GlobalKeyBinder {
   bind(key: string): Promise<boolean>
+  // The user turned the key off
+  unbind(): Promise<void>
+  // The app quits: the system's own shortcut stays, for the next start
   release(): void
 }
 
-export interface ToggleKeyBinderDependencies {
+export interface GlobalKeyBinderDependencies {
   // When there is one, it is the main path: the system restores the key on every login
   readonly desktop?: DesktopShortcut
   readonly electron: GlobalShortcuts
-  readonly onToggle: () => void
+  readonly onPress: () => void
   readonly onInvalid: (key: string, error: unknown) => void
 }
 
-export function createToggleKeyBinder(dependencies: ToggleKeyBinderDependencies): ToggleKeyBinder {
-  const { desktop, electron, onToggle, onInvalid } = dependencies
+export function createGlobalKeyBinder(dependencies: GlobalKeyBinderDependencies): GlobalKeyBinder {
+  const { desktop, electron, onPress, onInvalid } = dependencies
   let electronKey: string | undefined
 
   const registerElectron = (key: string) => {
     try {
-      return electron.register(key, onToggle)
+      return electron.register(key, onPress)
     } catch (error) {
       // A malformed accelerator makes Electron throw instead of returning false
       onInvalid(key, error)
       return false
     }
+  }
+
+  const release = () => {
+    if (electronKey) electron.unregister(electronKey)
+    electronKey = undefined
   }
 
   return {
@@ -47,9 +55,10 @@ export function createToggleKeyBinder(dependencies: ToggleKeyBinderDependencies)
       else electronKey = undefined
       return false
     },
-    release() {
-      if (electronKey) electron.unregister(electronKey)
-      electronKey = undefined
+    async unbind() {
+      if (desktop) await desktop.unbind()
+      release()
     },
+    release,
   }
 }

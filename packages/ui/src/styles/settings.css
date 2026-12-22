@@ -408,6 +408,10 @@
   gap: 8px;
 }
 
+.sshortcut-off {
+  color: var(--muted);
+}
+
 .srange input {
   width: 140px;
   accent-color: var(--fg);

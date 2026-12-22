@@ -39,6 +39,7 @@ import {
   createTranscriptFollower,
   createTranslator,
   createUpdater,
+  type DesktopShortcut,
   EXTENSION_API_VERSION,
   errorBody,
   FILE_SCHEME,
@@ -82,13 +83,13 @@ import { type DaemonLink, startDaemonLink } from './daemon/daemon-link.ts'
 import { createViewsGateway } from './daemon/views-gateway.ts'
 import { logDockWindow, logScreen } from './electron/dock-log.ts'
 import { createElectronDockWindow } from './electron/dock-window.ts'
+import { createGlobalKeyBinder } from './electron/global-key-binder.ts'
 import { registerHostBridge } from './electron/host-bridge.ts'
 import { createElectronIpc } from './electron/ipc.ts'
 import { createElectronNotifier } from './electron/notifier.ts'
 import { createElectronScreen } from './electron/screen.ts'
 import { createElectronShortcuts } from './electron/shortcuts.ts'
 import { createElectronStatusIcon } from './electron/status-icon.ts'
-import { createToggleKeyBinder } from './electron/toggle-key-binder.ts'
 import { buildTrayMenu } from './electron/tray-menu.ts'
 import { createWindowSender } from './electron/window-sender.ts'
 import { registerFileSearchBridge } from './file-search/file-search-bridge.ts'
@@ -99,6 +100,7 @@ import { agentProfiles } from './inspectors/agent-profiles.ts'
 import { createEnvironmentInspector } from './inspectors/environment-inspector.ts'
 import { createSessionInspector } from './inspectors/session-inspector.ts'
 import { createDockActions } from './platform/dock-actions.ts'
+import { createGlobalKeys } from './platform/global-keys.ts'
 import {
   boundedScreen,
   createWaylandArea,
@@ -167,7 +169,6 @@ app.whenReady().then(async () => {
   // No input spell checks, yet Chromium would fetch a dictionary from Google at boot for nothing
   session.defaultSession.setSpellCheckerLanguages([])
 
-  let activeKey = ''
   // Native Wayland hides the pointer: the compositor tells, before each show, the size the window may take
   const waylandPath = nativeWayland(process.platform, process.env, app.commandLine)
     ? waylandSocket(process.env)
@@ -184,6 +185,7 @@ app.whenReady().then(async () => {
     : undefined
   const toggleWindow = () => void dockActions.toggle()
   const showWindow = () => void dockActions.show()
+  const togglePreview = () => void dockActions.peek()
 
   const platform = selectPlatform({
     platform: process.platform,
@@ -201,14 +203,22 @@ app.whenReady().then(async () => {
   const loginPath = platform.loginPath().then((path) => {
     if (path) process.env.PATH = path
   })
-  const toggleKey = createToggleKeyBinder({
-    desktop: platform.desktopShortcut,
-    electron: createElectronShortcuts(globalShortcut),
-    onToggle: toggleWindow,
-    onInvalid: (key, error) => logger.warn('shortcut is not valid', { key, error: String(error) }),
+  const electronShortcuts = createElectronShortcuts(globalShortcut)
+  const keyBinder = (onPress: () => void, desktop?: DesktopShortcut) =>
+    createGlobalKeyBinder({
+      ...(desktop ? { desktop } : {}),
+      electron: electronShortcuts,
+      onPress,
+      onInvalid: (key, error) =>
+        logger.warn('shortcut is not valid', { key, error: String(error) }),
+    })
+  const globalKeys = createGlobalKeys({
+    window: keyBinder(toggleWindow, platform.desktopShortcuts?.window),
+    preview: keyBinder(togglePreview, platform.desktopShortcuts?.preview),
+    logger,
   })
 
-  // Changing the window key only holds if the system accepts the new one; otherwise the old one returns
+  // Changing a global key only holds if the system accepts the new one; otherwise the old one returns
   const settingsFile = join(app.getPath('userData'), 'settings.json')
   const stateFiles = createNodeStateFiles()
   const settingsStore = createSettingsStore({
@@ -222,17 +232,7 @@ app.whenReady().then(async () => {
         (stats) => stats.isDirectory(),
         () => false,
       ),
-    async veto(next, changed) {
-      if (!changed.includes('shortcuts.toggleWindow')) return []
-      const key = next.shortcuts.toggleWindow
-      if (await toggleKey.bind(key)) {
-        activeKey = key
-        logger.info('shortcut registered', { key })
-        return []
-      }
-      logger.warn('shortcut refused, keeping the previous one', { key })
-      return ['shortcuts.toggleWindow']
-    },
+    veto: (next, changed) => globalKeys.change(next.shortcuts, changed),
   })
   // The window asks for them with the settings: read meanwhile, off the settings' path
   const themesFolder = join(app.getPath('userData'), 'themes')
@@ -331,9 +331,38 @@ app.whenReady().then(async () => {
     },
     heightRatio: () => settingsStore.get().settings.window.heightRatio,
     clock: { now: () => Date.now() },
+    systemPlaces: waylandArea !== undefined,
+    onPeek: (change) => {
+      if (change.kind === 'opened') notifier.clear()
+      send(hostChannels.windowPeek, change)
+    },
   })
   const dockActions = createDockActions(dock, waylandArea)
-  const windowRequests = createWindowRequests(dockActions, send)
+  const windowRequests = createWindowRequests(
+    dockActions,
+    send,
+    () => settingsStore.get().settings.system.notificationOpens === 'preview',
+  )
+  const notifier = createElectronNotifier(
+    {
+      isSupported: () => Notification.isSupported(),
+      create({ icon, ...text }) {
+        const notification = new Notification({
+          ...text,
+          ...(icon ? { icon: nativeImage.createFromDataURL(icon) } : {}),
+        })
+        return {
+          on(event, listener) {
+            if (event === 'click') notification.on('click', listener)
+            else notification.on('close', listener)
+          },
+          show: () => notification.show(),
+          close: () => notification.close(),
+        }
+      },
+    },
+    windowRequests.notificationClick,
+  )
   // The window lays out for the whole screen (tab bar on top) whenever it takes the whole height: at full
   // height or at 100%. Sent only when that changes
   let layoutFull = false
@@ -537,25 +566,7 @@ app.whenReady().then(async () => {
       openPath: (path) => electronShell.openPath(path),
       showItemInFolder: (path) => electronShell.showItemInFolder(path),
     },
-    notifier: createElectronNotifier(
-      {
-        isSupported: () => Notification.isSupported(),
-        create({ icon, ...text }) {
-          const notification = new Notification({
-            ...text,
-            ...(icon ? { icon: nativeImage.createFromDataURL(icon) } : {}),
-          })
-          return {
-            on(event, listener) {
-              if (event === 'click') notification.on('click', listener)
-              else notification.on('close', listener)
-            },
-            show: () => notification.show(),
-          }
-        },
-      },
-      windowRequests.notificationClick,
-    ),
+    notifier,
     shell: platform.terminal,
     home: homedir(),
     logger,
@@ -579,6 +590,12 @@ app.whenReady().then(async () => {
       const ratio = dock.endResize(keep)
       if (ratio === undefined) syncLayout()
       else void settingsStore.update({ window: { heightRatio: ratio } }).then(syncLayout)
+    },
+    previewKey: () => globalKeys.preview(),
+    endPeek(expand) {
+      if (!dock.isPeeking()) return
+      if (expand) showWindow()
+      else dock.hide()
     },
   })
 
@@ -697,11 +714,7 @@ app.whenReady().then(async () => {
   // The app menu's Quit (⌘Q) and the menu bar icon's; a logout or shutdown quits without asking
   const quit = platform.asksBeforeQuit ? () => void quitGuard.request() : () => quitFiles.request()
 
-  activeKey = loaded.settings.shortcuts.toggleWindow
-  void toggleKey.bind(activeKey).then((bound) => {
-    if (bound) logger.info('shortcut registered', { key: activeKey })
-    else logger.warn('shortcut refused, another program owns it', { key: activeKey })
-  })
+  void globalKeys.start(loaded.settings.shortcuts)
 
   settingsStore.onChange((settings, changed) => {
     send(hostChannels.settingsChanged, settings, changed)
@@ -855,6 +868,10 @@ app.whenReady().then(async () => {
       logger.info('toggle requested by the daemon')
       toggleWindow()
     },
+    onPreview: () => {
+      logger.info('preview requested by the daemon')
+      togglePreview()
+    },
   })
 
   daemonLink = link
@@ -943,7 +960,7 @@ app.whenReady().then(async () => {
     bridge.killAll()
     files.closeAll()
     subagentFeed.closeAll()
-    toggleKey.release()
+    globalKeys.release()
   })
 })
 

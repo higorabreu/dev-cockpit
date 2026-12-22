@@ -57,6 +57,10 @@ export interface TerminalSession {
   copySelection(): void
   pasteClipboard(): void
   selectAll(): void
+  // For each row in view, whether something is written on it; the cursor's row counts
+  writtenRows(): readonly boolean[]
+  // Runs after each batch of output is on the grid
+  onDrawn(listener: () => void): () => void
   // The find bar over the pane; open already, its field takes the keys again
   find(): void
   dispose(): void
@@ -87,7 +91,7 @@ export interface SessionOptions {
   onCopied(text: string): void
   onExit(): void
   // A key the user typed, not the replies xterm sends by itself (focus and cursor reports)
-  onInput?(): void
+  onInput?(enter: boolean): void
   // What the program in the terminal reports about itself (OSC 7501)
   onProgramStatus?(status: ProgramStatus): void
   // The agent conversation a program in the terminal reported, once the host checked its signature (OSC 7577)
@@ -159,7 +163,7 @@ export async function createTerminalSession(options: SessionOptions): Promise<Te
   // Each handler sees the key until one keeps it from xterm; the Option switch comes first, for every key
   const keyHandlers = [clipboard.onKey]
   if (optionKeys) keyHandlers.unshift(optionKeys.onKey)
-  if (mac) keyHandlers.push(attachLineEditing(terminal, () => options.onInput?.()))
+  if (mac) keyHandlers.push(attachLineEditing(terminal, () => options.onInput?.(false)))
   terminal.attachCustomKeyEventHandler((event) => keyHandlers.every((handler) => handler(event)))
   const findBar = createFindBar({
     host: element,
@@ -204,7 +208,7 @@ export async function createTerminalSession(options: SessionOptions): Promise<Te
       if (resume) options.onProgramResume?.(resume)
     })
   })
-  terminal.onKey(() => options.onInput?.())
+  terminal.onKey(({ domEvent }) => options.onInput?.(domEvent.key === 'Enter'))
   terminal.onResize(({ cols, rows }) => api.pty.resize(id, cols, rows))
   let lastOutputAt = Date.now()
   let heard = false
@@ -298,6 +302,18 @@ export async function createTerminalSession(options: SessionOptions): Promise<Te
     copySelection: clipboard.copySelection,
     pasteClipboard: () => void clipboard.paste(),
     selectAll: () => terminal.selectAll(),
+    writtenRows() {
+      const { active } = terminal.buffer
+      return Array.from({ length: terminal.rows }, (_, row) => {
+        const line = active.viewportY + row
+        if (line === active.baseY + active.cursorY) return true
+        return active.getLine(line)?.translateToString(true).trim() !== ''
+      })
+    },
+    onDrawn(listener) {
+      const drawn = terminal.onWriteParsed(listener)
+      return () => drawn.dispose()
+    },
     find: findBar.open,
     dispose() {
       findBar.dispose()

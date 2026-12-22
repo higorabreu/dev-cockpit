@@ -12,7 +12,7 @@ paths:
   only the semantic color draws attention, minimal motion. AI is not a character: no chat bubble, sparkle
   icon, purple gradient or robot avatar; it appears as a verifiable result (a diff, a suggestion with source).
   The one exception is the session mascot (`ui/src/mascot/`, D98): the logo's helmet with a face that shows
-  a tab's state, in the sessions list and the notification only. Its colors are the `mascot` tokens; no other
+  a tab's state, in the sessions list, the notification and over the preview card (D113) only. Its colors are the `mascot` tokens; no other
   figure, and the mascot never speaks or stands in for the agent's output.
 - **Tooltip:** only the design system's (`ui/src/kit/tooltip.ts`), never the native `title`. Text cut by an
   ellipsis shows its full content by itself; `data-tip` always shows a text (icons, counters, arrows);
@@ -55,6 +55,7 @@ paths:
   bob and a glance, on the svg's transform with the `--motion-mascot-*` tokens, stopped while the panel is
   closed or the window hidden. The arc of something in progress (the `busy` and `starting` glyph) is the
   other (D106): it turns while it grows and shrinks, on its transform and stroke with `--motion-busy`, only
-  while it is on screen, stopped while the panel is closed or the window hidden.
+  while it is on screen, stopped while the panel is closed or the window hidden. The preview card slides in
+  from the top edge and out again (D113): it is opened by a notification or its own key, not the window's.
 - Styles for a feature go in its file in `ui/src/styles/`, imported in order by `styles/index.css`.
 - Components are keyboard accessible with the shortcut visible beside the action (see the accessibility rule).

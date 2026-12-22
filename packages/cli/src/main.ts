@@ -35,7 +35,7 @@ async function readSmallFile(path: string): Promise<string | undefined> {
   }
 }
 
-// The window's global key runs `dck toggle` on every press (D30) and coding agents' hooks run
+// The global keys run `dck toggle` and `dck preview` on every press (D30) and coding agents' hooks run
 // `dck agent signal` on every event, so only the socket and the protocol load up front: the settings, the
 // catalogs, the daemon and the extensions come in by import() when needed
 if (isDaemonCommand(command)) {

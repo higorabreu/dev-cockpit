@@ -44,7 +44,9 @@ export interface Platform {
   readonly processScanner: ProcessScanner
   readonly secrets: SecretStore
   readonly autostart: Autostart
-  readonly desktopShortcut: DesktopShortcut | undefined
+  readonly desktopShortcuts:
+    | { readonly window: DesktopShortcut; readonly preview: DesktopShortcut }
+    | undefined
   readonly terminal: Pick<PtyOptions, 'file' | 'args'>
   // The PATH child processes should get, or undefined to keep the inherited one
   loginPath(): Promise<string | undefined>
@@ -88,6 +90,13 @@ export function selectPlatform(context: PlatformContext): Platform {
   // A Linux workaround for Chromium's sandbox helper; the Mac runs with the sandbox
   const sandbox = platform === 'linux' ? ['--no-sandbox'] : []
   const app = packaged ? [execPath] : [execPath, appPath]
+  const packagedCli = [
+    'env',
+    'ELECTRON_RUN_AS_NODE=1',
+    'DCK_PACKAGED=1',
+    execPath,
+    join(resourcesPath, 'dck.mjs'),
+  ]
   const proc = processAdapters(platform)
 
   return {
@@ -109,21 +118,22 @@ export function selectPlatform(context: PlatformContext): Platform {
             command: [...app, ...sandbox],
             env: { DCK_START_HIDDEN: '1' },
           }),
-    // The system shortcut calls the packaged CLI; in dev mode Electron registers the key
-    desktopShortcut:
+    // The system shortcuts call the packaged CLI; in dev mode Electron registers the keys
+    desktopShortcuts:
       packaged && onGnome
-        ? createGnomeShortcut({
-            command: [
-              'env',
-              'ELECTRON_RUN_AS_NODE=1',
-              'DCK_PACKAGED=1',
-              execPath,
-              join(resourcesPath, 'dck.mjs'),
-              'toggle',
-            ],
-            name: 'Dev Cockpit',
-            logger,
-          })
+        ? {
+            window: createGnomeShortcut({
+              command: [...packagedCli, 'toggle'],
+              name: 'Dev Cockpit',
+              logger,
+            }),
+            preview: createGnomeShortcut({
+              entry: 'preview',
+              command: [...packagedCli, 'preview'],
+              name: 'Dev Cockpit (preview)',
+              logger,
+            }),
+          }
         : undefined,
     // The Mac opens a login shell, like Terminal.app, so `.zprofile` runs in every tab
     terminal,

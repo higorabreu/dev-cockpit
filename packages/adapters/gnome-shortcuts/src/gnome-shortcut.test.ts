@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { createGnomeShortcut, type GsettingsRunner, toGnomeBinding } from './gnome-shortcut.ts'
 
 const OWN = '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/dev-cockpit/'
+const PREVIEW =
+  '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/dev-cockpit-preview/'
 const OTHER = '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/'
 
 // Mimics gsettings: keeps the list and the fields of each path
@@ -35,6 +37,15 @@ const shortcut = (run: GsettingsRunner) =>
   createGnomeShortcut({
     command: ['/opt/dev-cockpit/dev-cockpit', 'toggle'],
     name: 'Dev Cockpit',
+    logger: silentLogger,
+    run,
+  })
+
+const previewShortcut = (run: GsettingsRunner) =>
+  createGnomeShortcut({
+    entry: 'preview',
+    command: ['/opt/dev-cockpit/dev-cockpit', 'preview'],
+    name: 'Dev Cockpit (preview)',
     logger: silentLogger,
     run,
   })
@@ -102,5 +113,50 @@ describe('createGnomeShortcut', () => {
 
     expect(bound).toBe(false)
     expect(calls).toEqual([])
+  })
+
+  it('should keep an entry of its own when the shortcut has a name', async () => {
+    const { state, run } = fakeGsettings({ list: [OWN], bindings: { [OWN]: 'F12' } })
+
+    const bound = await previewShortcut(run).bind('Shift+F12')
+
+    expect(bound).toBe(true)
+    expect(state.list).toEqual([OWN, PREVIEW])
+    expect(state.fields[`${OWN}binding`]).toBe('F12')
+    expect(state.fields[`${PREVIEW}binding`]).toBe('<Shift>F12')
+    expect(state.fields[`${PREVIEW}command`]).toBe("'/opt/dev-cockpit/dev-cockpit' 'preview'")
+  })
+
+  it('should accept the key when only another entry of the cockpit has it', async () => {
+    const { run } = fakeGsettings({ list: [PREVIEW], bindings: { [PREVIEW]: 'F12' } })
+
+    const bound = await shortcut(run).bind('F12')
+
+    expect(bound).toBe(true)
+  })
+
+  it('should leave only the other entries in the list when unbound', async () => {
+    const { state, run } = fakeGsettings({ list: [OTHER, OWN, PREVIEW] })
+
+    await previewShortcut(run).unbind()
+
+    expect(state.list).toEqual([OTHER, OWN])
+  })
+
+  it('should write an empty list with its type when the last entry is unbound', async () => {
+    const { state, calls, run } = fakeGsettings({ list: [OWN] })
+
+    await shortcut(run).unbind()
+
+    expect(state.list).toEqual([])
+    expect(calls.at(-1)?.at(-1)).toBe('@as []')
+  })
+
+  it('should write nothing when it is unbound without being in the list', async () => {
+    const { calls, run } = fakeGsettings({ list: [OTHER] })
+
+    await previewShortcut(run).unbind()
+
+    expect(calls.some(([verb]) => verb === 'set')).toBe(false)
   })
 })
