@@ -18,6 +18,8 @@ export interface MascotOptions {
   readonly terminal?: TerminalSide
   // Turns to its state's pose when it comes into view, instead of being in it from the start
   readonly arrives?: boolean
+  // Never hops: something cuts what is drawn above it
+  readonly grounded?: boolean
 }
 
 export interface Actor extends Performer {
@@ -71,7 +73,7 @@ export function createActor(stage: Stage, svg: SVGSVGElement, options: MascotOpt
       parts = movingParts(svg)
       svg.querySelector('.mtint')?.setAttribute('fill', faceColor[state])
       if (!stage.plays(actor)) return actor.rest()
-      playing = { play: enteringPlay(state, pose, side), start: since }
+      playing = { play: enteringPlay(state, pose, side, options.grounded), start: since }
       stage.wake()
     },
     draw(now) {
@@ -107,7 +109,7 @@ export function createActor(stage: Stage, svg: SVGSVGElement, options: MascotOpt
     if (!options.arrives || !stage.plays(actor)) return
     take({ ...pose, yaw: AWAY_YAW * sign(side) })
     const start = stage.now() + stage.random() * STAGGER_MS
-    playing = { play: enteringPlay(state, pose, side), start }
+    playing = { play: enteringPlay(state, pose, side, options.grounded), start }
   })
   return actor
 }

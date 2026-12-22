@@ -44,6 +44,14 @@ describe('enteringPlay', () => {
     expect([last.hop, last.lids]).toEqual([0, 1])
   })
 
+  it('should turn all the way around on the ground when nothing above it can be drawn', () => {
+    const { at, seconds } = enteringPlay('done', stillPose('done'), 'right', true)
+    const poses = Array.from({ length: Math.ceil(seconds / PICTURE) }, (_, i) => at(i * PICTURE))
+
+    expect(poses.every((pose) => pose.hop === 0 && pose.squash <= 1)).toBe(true)
+    expect(Math.max(...poses.map((pose) => Math.abs(pose.yaw)))).toBeGreaterThan(355)
+  })
+
   it('should turn all the way around once and leave the ground when the agent finished', () => {
     const { at, seconds } = enteringPlay('done', stillPose('working'), 'left')
     const poses = Array.from({ length: Math.ceil(seconds / PICTURE) }, (_, i) => at(i * PICTURE))

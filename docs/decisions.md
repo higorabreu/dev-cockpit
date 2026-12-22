@@ -2664,7 +2664,7 @@ moves, waits on one timer between gestures, and asks for nothing when no gesture
 closed, the row out of view, the window hidden or reduced motion, the still pose of each state shows at once.
 The chances come in as a parameter, as the time does, so the tests decide both.
 **Where the terminal is:** at the mascot's left in the side panel, and at its right over the preview card,
-whose heads turn from it to the user as they come up (D113). The notification's image is the front, still.
+whose heads turn from it to the user as they come up (D113) and never hop, as the window ends above them. The notification's image is the front, still.
 **Reason:** the maintainer found that the logo's visor, with a face in it, read as if it were at the back of
 the helmet, and chose this figure on 2026-12-22 from an animated study.
 **Cost:** a turn rewrites the figure's paths, which costs more than moving a finished drawing, but it lasts a

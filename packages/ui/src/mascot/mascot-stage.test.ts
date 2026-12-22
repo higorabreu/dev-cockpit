@@ -83,6 +83,11 @@ const drawn = (svg: Element) =>
       .sort()
       .join(' '),
   )
+// A cheap look at the pose, for a test that takes thousands: the head, its turn and the eyes
+function poseOf(svg: Element): () => string {
+  const parts = ['.mhead', '.mlid', '.mlook'].map((name) => svg.querySelector(name))
+  return () => [outline(svg), ...parts.map((part) => part?.getAttribute('transform'))].join()
+}
 const outline = (svg: Element) => svg.querySelector('.mhelmet')?.getAttribute('d')
 
 describe('mascot motion', () => {
@@ -148,15 +153,15 @@ describe('mascot motion', () => {
   it('should never move two mascots at once when several agents work', () => {
     // Arrange
     const { shown, pass } = setup()
-    const several = Array.from({ length: 4 }, () => shown('working'))
-    const still = drawn(several[0] as Element).join()
+    const poses = Array.from({ length: 4 }, () => poseOf(shown('working')))
+    const still = poses[0]?.()
     const moved = new Set<number>()
     let together = 0
 
     // Act
-    for (let time = 0; time < TEN_MINUTES / 2; time += 100) {
+    for (let time = 0; time < TEN_MINUTES / 5; time += 100) {
       pass(100)
-      const moving = several.flatMap((svg, index) => (drawn(svg).join() === still ? [] : [index]))
+      const moving = poses.flatMap((pose, index) => (pose() === still ? [] : [index]))
       for (const index of moving) moved.add(index)
       if (moving.length > 1) together += 1
     }

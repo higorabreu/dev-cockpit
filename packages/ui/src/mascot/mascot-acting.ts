@@ -195,5 +195,13 @@ export function playAct(act: Act, from: Pose, rest: Pose, side: TerminalSide): P
   }
 }
 
-export const enteringPlay = (state: MascotState, from: Pose, side: TerminalSide): Play =>
-  playAct(ENTERING[state], from, stillPose(state, side), side)
+export function enteringPlay(
+  state: MascotState,
+  from: Pose,
+  side: TerminalSide,
+  grounded = false,
+): Play {
+  const { hop, ...onTheGround } = ENTERING[state]
+  const act = hop && !grounded ? { ...onTheGround, hop } : onTheGround
+  return playAct(act, from, stillPose(state, side), side)
+}
