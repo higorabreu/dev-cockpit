@@ -106,8 +106,9 @@ or one of your own whose checks failed or whose discussion moved since you last 
 Settings, Connections; tokens stay in the system keyring.
 
 All three ship as built-in connector extensions that can be turned off (`dck ext disable dck.github`).
-Connectors from third-party extensions are planned; [docs/extensions.md](docs/extensions.md) describes
-what exists today.
+An installed extension can bring its own connector too: its code runs in a separate process only after you
+approve it (`dck ext approve`). [docs/extensions.md](docs/extensions.md) describes how, and
+[examples/extensions/acme-tracker](examples/extensions/acme-tracker) is a working example.
 
 ## Install
 
