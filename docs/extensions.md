@@ -213,7 +213,10 @@ missing `l10n/en.json`, a key it does not hold or a text with a control characte
 (`DCK-EXT-001`). The declaration is strict: an unknown field is an error.
 
 A connector or view id that an extension loaded before already uses refuses the later extension
-(`DCK-EXT-001`, with the id and its owner in the detail), so a view id always names one view.
+(`DCK-EXT-001`, with the id and its owner in the detail), so a view id always names one view. A built-in
+extension and one with `main` keep their ids while disabled, so the window and the daemon always name the
+same extension for a connector and a token typed for one never reaches another's code. A code extension
+that waits for approval takes no id, so installing one never takes a connector away from an approved one.
 
 A built-in connector is one entry of the connector registry (`packages/connectors`, D109): its declaration
 and extension, the rules and error codes of its address (and e-mail), its client, which list each view

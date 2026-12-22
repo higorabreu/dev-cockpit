@@ -1,6 +1,6 @@
 import {
   type ApprovalStore,
-  applyApprovals,
+  type Approvals,
   type BuiltInConnector,
   builtInExtensions,
   CONTRIBUTION_POINTS,
@@ -11,6 +11,7 @@ import {
   type LoadedExtension,
   type LoadReport,
   loadExtensions,
+  needsApproval,
   type SecretStore,
   type Translate,
 } from '@dck/core'
@@ -62,10 +63,7 @@ const byPrecedence = (a: LoadedExtension, b: LoadedExtension) =>
   a.manifest.id.localeCompare(b.manifest.id)
 
 // A code extension the user has not approved is loaded but held back; the list says so in its state
-export function formatExtensionList(
-  report: LoadReport & { readonly pending?: readonly LoadedExtension[] },
-  t: Translate,
-): string[] {
+export function formatExtensionList(report: LoadReport, t: Translate): string[] {
   const source = (extension: { source: LoadedExtension['source'] }) =>
     t(`cli.ext.source.${extension.source}`)
   const row = (extension: LoadedExtension, state: string, last: string[] = []) => [
@@ -109,12 +107,14 @@ export function formatExtensionList(
   return [...lines, ...separator, t('cli.ext.rejected'), ...rejected.map((line) => `  ${line}`)]
 }
 
-async function loadReport(deps: ExtDeps) {
+// With the approvals, the list holds back what waits for one, as the window and the daemon do
+async function loadReport(deps: ExtDeps, approvals?: Approvals) {
   const [found, disabled] = await Promise.all([deps.finder.find(), deps.disabled()])
   const report = loadExtensions({
     candidates: [...builtInExtensions(deps.appVersion, deps.connectors), ...found],
     points: CONTRIBUTION_POINTS,
     disabled,
+    ...(approvals === undefined ? {} : { pending: needsApproval(approvals) }),
     apiVersion: EXTENSION_API_VERSION,
     appVersion: deps.appVersion,
   })
@@ -122,9 +122,9 @@ async function loadReport(deps: ExtDeps) {
 }
 
 async function list(io: Io, deps: ExtDeps): Promise<number> {
-  const [{ report }, approvals] = await Promise.all([loadReport(deps), deps.approvals.read()])
+  const { report } = await loadReport(deps, await deps.approvals.read())
   // A refused extension is part of the report, not a failure of the command
-  io.out(`${formatExtensionList(applyApprovals(report, approvals), io.t).join('\n')}\n`)
+  io.out(`${formatExtensionList(report, io.t).join('\n')}\n`)
   return EXIT_OK
 }
 

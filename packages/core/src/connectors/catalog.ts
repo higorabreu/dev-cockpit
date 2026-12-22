@@ -1,4 +1,4 @@
-import { type Approvals, applyApprovals } from '../extension-host/approval.ts'
+import { type Approvals, needsApproval } from '../extension-host/approval.ts'
 import {
   type BuiltInConnector,
   builtInExtensions,
@@ -33,24 +33,18 @@ export interface ConnectorCatalogOptions {
 // A connector needs code, so only built-in and installed extensions bring one; the other sources are not read
 export function connectorCatalog(options: ConnectorCatalogOptions): ConnectorCatalog {
   const found = (options.installed ?? []).filter(({ source }) => source === 'installed')
-  const report = applyApprovals(
-    loadExtensions({
-      candidates: [...builtInExtensions(options.appVersion, options.connectors), ...found],
-      points: CONTRIBUTION_POINTS,
-      disabled: options.disabled,
-      apiVersion: EXTENSION_API_VERSION,
-      appVersion: options.appVersion,
-    }),
-    options.approvals ?? {},
-  )
+  const report = loadExtensions({
+    candidates: [...builtInExtensions(options.appVersion, options.connectors), ...found],
+    points: CONTRIBUTION_POINTS,
+    disabled: options.disabled,
+    pending: needsApproval(options.approvals ?? {}),
+    apiVersion: EXTENSION_API_VERSION,
+    appVersion: options.appVersion,
+  })
   const contributions = contributionsFor(report, connectorsPoint)
   const ready = contributions.flatMap((contribution) => contribution.declaration)
-  // A disabled extension that is not approved stays out: enabling it would bring nothing yet
-  const unapproved = new Set(
-    applyApprovals({ ...report, active: report.disabled }, options.approvals ?? {}).pending,
-  )
+  // One that is not approved is pending, not disabled: enabling it would bring nothing yet
   const declared = report.disabled.flatMap((extension) => {
-    if (unapproved.has(extension)) return []
     const parsed = connectorsPoint.schema.safeParse(extension.declarations.get(connectorsPoint.id))
     return parsed.success ? [{ extension, declaration: parsed.data }] : []
   })

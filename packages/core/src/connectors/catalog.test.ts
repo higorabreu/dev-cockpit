@@ -201,3 +201,58 @@ describe('connectorCatalog with an installed code extension', () => {
     expect(installedCatalog({ candidate: repository }).installed.size).toBe(0)
   })
 })
+
+describe('connectorCatalog with two installed extensions that declare one connector id', () => {
+  const tracker = { ...TRACKER_CONNECTOR, id: 'acme-tracker' }
+  const RECORD = { kind: 'folder', path: '/home/ana/src/acme-tracker' }
+  const locationOf = (id: string) => `/home/ana/.config/dev-cockpit/extensions/${id}`
+  const named = (id: string): ExtensionCandidate => ({
+    source: 'installed',
+    location: locationOf(id),
+    record: RECORD,
+    manifest: {
+      id,
+      name: id,
+      version: '1.0.0',
+      apiVersion: 1,
+      engines: { dck: '>=0.3.0' },
+      main: 'extension.mjs',
+      permissions: { network: ['connection'] },
+      contributes: { connectors: [tracker] },
+    },
+  })
+  const approvalOf = (approvals: Approvals, id: string) =>
+    approve(
+      approvals,
+      id,
+      {
+        version: '1.0.0',
+        main: true,
+        permissions: { network: ['connection'] },
+        provenance: provenanceOf(RECORD, locationOf(id)),
+      },
+      '2026-12-01T10:00:00.000Z',
+    )
+  const twoCatalog = (options: { approved: string[]; disabled?: string[] }) =>
+    connectorCatalog({
+      appVersion: '0.3.0',
+      connectors: BUILT_IN_CONNECTOR_DECLARATIONS,
+      disabled: new Set(options.disabled ?? []),
+      installed: [named('acme.alpha'), named('acme.beta')],
+      approvals: options.approved.reduce(approvalOf, {}),
+    })
+
+  it('should keep the id with the disabled one rather than hand it to the other when the first is disabled', () => {
+    const result = twoCatalog({ approved: ['acme.alpha', 'acme.beta'], disabled: ['acme.alpha'] })
+
+    expect(result.ready.map(({ id }) => id)).toEqual(['github', 'gitlab', 'jira'])
+    expect([...result.installed]).toEqual([['acme-tracker', 'acme.alpha']])
+  })
+
+  it('should give the id to the approved one when the other is not approved', () => {
+    const result = twoCatalog({ approved: ['acme.beta'] })
+
+    expect(result.ready.map(({ id }) => id)).toEqual(['github', 'gitlab', 'jira', 'acme-tracker'])
+    expect([...result.installed]).toEqual([['acme-tracker', 'acme.beta']])
+  })
+})

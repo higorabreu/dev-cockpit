@@ -50,6 +50,8 @@ export interface LoadReport {
   // From the lowest to the highest precedence, so a consumer can fold them in order
   readonly active: readonly LoadedExtension[]
   readonly disabled: readonly LoadedExtension[]
+  // Code the user has not approved as it is: held out of everything, conflicts included
+  readonly pending: readonly LoadedExtension[]
   readonly shadowed: readonly ShadowedExtension[]
   readonly rejected: readonly RejectedExtension[]
 }
@@ -58,6 +60,8 @@ export interface LoadOptions {
   readonly candidates: readonly ExtensionCandidate[]
   readonly points: readonly ContributionPoint<unknown>[]
   readonly disabled: ReadonlySet<string>
+  // Whether an extension waits for the user's approval (`needsApproval`); none does when absent
+  readonly pending?: (extension: LoadedExtension) => boolean
   // The manifest API version this build understands and the running app version
   readonly apiVersion: number
   readonly appVersion: string
@@ -162,51 +166,51 @@ export function loadExtensions(options: LoadOptions): LoadReport {
   }
 
   const ordered = winners.sort(byPrecedence)
+  const isPending = (extension: LoadedExtension) => options.pending?.(extension) ?? false
   const isDisabled = (extension: LoadedExtension) => options.disabled.has(extension.manifest.id)
-  // What ships with the app keeps its ids even disabled, so an installed extension can never take a built-in
-  // connector's id and be handed the token of its account
-  const reserved = declarationsOf(
-    ordered.filter((extension) => extension.source === 'built-in' && isDisabled(extension)),
+  // What ships with the app and code keep their ids while disabled, so every reader names the same owner
+  // for a connector whatever the user disabled (the daemon reads no settings) and a token typed for one
+  // extension never reaches another's code. What waits for approval takes no id, so installing one never
+  // knocks out an approved one
+  const keepsIds = (extension: LoadedExtension) =>
+    extension.source === 'built-in' || extension.manifest.main !== undefined
+  const kept = new Set(
+    withoutConflicts(
+      ordered.filter(
+        (extension) => !isPending(extension) && (!isDisabled(extension) || keepsIds(extension)),
+      ),
+      options.points,
+      rejected,
+    ),
   )
-  const active = withoutConflicts(
-    ordered.filter((extension) => !isDisabled(extension)),
-    options.points,
-    reserved,
-    rejected,
+  const loaded = ordered.filter(
+    (extension) =>
+      !isPending(extension) &&
+      (kept.has(extension) || (isDisabled(extension) && !keepsIds(extension))),
   )
   return {
-    active,
-    disabled: ordered.filter(isDisabled),
+    active: loaded.filter((extension) => !isDisabled(extension)),
+    disabled: loaded.filter(isDisabled),
+    pending: ordered.filter(isPending),
     shadowed,
     rejected,
   }
-}
-
-function declarationsOf(extensions: readonly LoadedExtension[]): Map<string, unknown[]> {
-  const declarations = new Map<string, unknown[]>()
-  for (const extension of extensions) {
-    for (const [pointId, declaration] of extension.declarations)
-      declarations.set(pointId, [...(declarations.get(pointId) ?? []), declaration])
-  }
-  return declarations
 }
 
 // Ids two extensions both claim (a view id, for example): the one loaded first keeps it, the later one is refused
 function withoutConflicts(
   extensions: readonly LoadedExtension[],
   points: readonly ContributionPoint<unknown>[],
-  reserved: ReadonlyMap<string, readonly unknown[]>,
   rejected: RejectedExtension[],
 ): LoadedExtension[] {
   const earlier = new Map<string, unknown[]>()
   return extensions.filter((extension) => {
     for (const point of points) {
       if (!extension.declarations.has(point.id)) continue
-      const taken = [
-        ...(extension.source === 'built-in' ? [] : (reserved.get(point.id) ?? [])),
-        ...(earlier.get(point.id) ?? []),
-      ]
-      const reason = point.conflict?.(extension.declarations.get(point.id), taken)
+      const reason = point.conflict?.(
+        extension.declarations.get(point.id),
+        earlier.get(point.id) ?? [],
+      )
       if (reason === undefined) continue
       const detail = `${extension.manifest.id} contributes.${point.id}: ${reason}`
       rejected.push({

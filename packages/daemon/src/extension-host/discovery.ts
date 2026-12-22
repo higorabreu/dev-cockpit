@@ -1,6 +1,5 @@
 import {
   type ApprovalStore,
-  applyApprovals,
   type BuiltInConnector,
   builtInExtensions,
   CONTRIBUTION_POINTS,
@@ -11,6 +10,7 @@ import {
   type ExtensionFinder,
   type Logger,
   loadExtensions,
+  needsApproval,
 } from '@dck/core'
 import type { HostExtension } from './supervisor.ts'
 
@@ -39,16 +39,16 @@ export async function discoverCodeExtensions(
   const found = (await options.finder.find()).filter(({ source }) => source === 'installed')
   if (found.length === 0) return []
   const approvals = await options.approvals.read()
-  const report = applyApprovals(
-    loadExtensions({
-      candidates: [...builtInExtensions(options.appVersion, options.builtIn), ...found],
-      points: CONTRIBUTION_POINTS,
-      disabled: new Set(),
-      apiVersion: EXTENSION_API_VERSION,
-      appVersion: options.appVersion,
-    }),
-    approvals,
-  )
+  // No disabled list: ids are taken alike enabled or not, so the daemon and the window agree on each
+  // connector's extension; the window just does not configure a disabled one
+  const report = loadExtensions({
+    candidates: [...builtInExtensions(options.appVersion, options.builtIn), ...found],
+    points: CONTRIBUTION_POINTS,
+    disabled: new Set(),
+    pending: needsApproval(approvals),
+    apiVersion: EXTENSION_API_VERSION,
+    appVersion: options.appVersion,
+  })
   for (const rejected of report.rejected) {
     options.logger.warn('extension refused', {
       location: rejected.location,

@@ -166,4 +166,17 @@ describe('discoverCodeExtensions', () => {
     expect(found).toEqual([])
     expect(reads).toBe(0)
   })
+
+  it('should keep an approved connector when an unapproved extension declares the same id', async () => {
+    const other: ExtensionCandidate = {
+      source: 'installed',
+      location: '/home/ana/.config/dev-cockpit/extensions/acme.alpha',
+      manifest: manifest({ id: 'acme.alpha' }),
+      record: RECORD,
+    }
+
+    const found = await discover([other, installed()])
+
+    expect(found.map(({ extension }) => extension.id)).toEqual(['acme.tracker'])
+  })
 })

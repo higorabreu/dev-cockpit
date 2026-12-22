@@ -301,7 +301,7 @@ describe('connectors with clashing ids', () => {
     expect(report.rejected[0]?.error.message).toContain('connector id gitlab is already used')
   })
 
-  it('should load the later connector when the one it clashed with is disabled', () => {
+  it('should refuse the later connector when the one it clashed with is disabled', () => {
     const clashing = { ...tracker, views: [{ ...tracker.views[0], id: 'review' }] }
 
     const report = load(
@@ -312,8 +312,8 @@ describe('connectors with clashing ids', () => {
       ['dck.gitlab'],
     )
 
-    expect(report.rejected).toEqual([])
-    expect(report.active.map((extension) => extension.manifest.id)).toContain('dck.tracker')
+    expect(report.rejected[0]?.error.message).toContain('view id review is already used')
+    expect(report.disabled.map((extension) => extension.manifest.id)).toEqual(['dck.gitlab'])
   })
 
   it('should refuse one declaration that repeats a view id across its own connectors', () => {

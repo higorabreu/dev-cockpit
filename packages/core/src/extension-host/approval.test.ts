@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { LoadedExtension, LoadReport } from '../extensions/load.ts'
+import type { LoadedExtension } from '../extensions/load.ts'
 import type { Logger } from '../ports/logger.ts'
 import { MemoryStateFiles } from '../testing/fakes.ts'
 import {
   type ApprovalRequest,
-  applyApprovals,
   approvalGrowth,
   approve,
   isCovered,
+  needsApproval,
   parseApprovals,
   permissionLines,
   provenanceOf,
@@ -153,49 +153,38 @@ describe('approvalGrowth', () => {
   })
 })
 
-describe('applyApprovals', () => {
-  const report = (active: LoadedExtension[], disabled: LoadedExtension[] = []): LoadReport => ({
-    active,
-    disabled,
-    shadowed: [],
-    rejected: [],
-  })
-
-  it('should keep an approved code extension active when its approval covers it', () => {
+describe('needsApproval', () => {
+  it('should not hold back a code extension when its approval covers it', () => {
     const tracker = extension()
     const request = requestOf(tracker)
     const approvals = request ? approve({}, 'acme.tracker', request, APPROVED_AT) : {}
 
-    const applied = applyApprovals(report([tracker]), approvals)
-
-    expect(applied.active).toEqual([tracker])
-    expect(applied.pending).toEqual([])
+    expect(needsApproval(approvals)(tracker)).toBe(false)
   })
 
-  it('should move a code extension to pending when it has no approval', () => {
+  it('should hold back a code extension when it has no approval', () => {
+    expect(needsApproval({})(extension())).toBe(true)
+  })
+
+  it('should hold back a code extension when an update asks for a new host', () => {
     const tracker = extension()
+    const request = requestOf(tracker)
+    const approvals = request ? approve({}, 'acme.tracker', request, APPROVED_AT) : {}
+    const update = {
+      ...tracker,
+      manifest: {
+        ...tracker.manifest,
+        permissions: { network: ['connection', 'api.example.com'] },
+      },
+    }
 
-    const applied = applyApprovals(report([tracker]), {})
-
-    expect(applied.active).toEqual([])
-    expect(applied.pending).toEqual([tracker])
+    expect(needsApproval(approvals)(update)).toBe(true)
   })
 
-  it('should leave an extension without code active when nothing is approved', () => {
+  it('should not hold back an extension without code when nothing is approved', () => {
     const theme = { ...extension(), manifest: { ...extension().manifest, main: undefined } }
 
-    const applied = applyApprovals(report([theme]), {})
-
-    expect(applied.active).toEqual([theme])
-  })
-
-  it('should keep a disabled code extension disabled rather than pending', () => {
-    const tracker = extension()
-
-    const applied = applyApprovals(report([], [tracker]), {})
-
-    expect(applied.disabled).toEqual([tracker])
-    expect(applied.pending).toEqual([])
+    expect(needsApproval({})(theme)).toBe(false)
   })
 })
 

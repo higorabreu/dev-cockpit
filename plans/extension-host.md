@@ -576,6 +576,12 @@ per task.
   three issues in Work and removed it, token and section gone, with no restart. The budgets rerun is in
   `plans/performance.md`: everything within budget except the host's own PSS in the app, 42 MB against 40,
   whose lever is recorded there.
+  A review of the whole step found two id conflicts the window and the daemon resolved differently (the
+  daemon reads no disabled list) and fixed them in `loadExtensions`: a built-in or code extension keeps its
+  ids while disabled, and a code extension waiting for approval takes none. The views cache of an installed
+  connector is named by its extension too. Left for later: the address and e-mail kept in settings under
+  `connections.<connector id>` outlive `dck ext remove`, so a later extension reusing that id finds them
+  filled in (no token crosses over: the token key names the extension).
 
 ### Step 6: authors
 

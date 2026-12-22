@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { LoadedExtension, LoadReport } from '../extensions/load.ts'
+import type { LoadedExtension } from '../extensions/load.ts'
 import { type ExtensionPermissions, NETWORK_CONNECTION } from './protocol.ts'
 
 // Kept apart from settings.json, so editing or syncing the settings never grants code
@@ -164,21 +164,12 @@ export function permissionLines(request: ApprovalRequest): readonly PermissionLi
   ]
 }
 
-export interface ApprovedReport extends LoadReport {
-  // Enabled code extensions whose approval is missing or no longer covers what they ask
-  readonly pending: readonly LoadedExtension[]
-}
-
-// Takes the code extensions that are not approved out of the active ones, so nothing they contribute is
-// used; a disabled one stays disabled whatever its approval
-export function applyApprovals(report: LoadReport, approvals: Approvals): ApprovedReport {
-  const pending: LoadedExtension[] = []
-  const active = report.active.filter((extension) => {
+// For `loadExtensions`: a code extension whose approval is missing or no longer covers what it asks
+export const needsApproval =
+  (approvals: Approvals) =>
+  (extension: LoadedExtension): boolean => {
     const request = requestOf(extension)
-    if (request === undefined) return true
-    const covered = isCovered(approvalGrowth(approvals[extension.manifest.id], request))
-    if (!covered) pending.push(extension)
-    return covered
-  })
-  return { ...report, active, pending }
-}
+    return (
+      request !== undefined && !isCovered(approvalGrowth(approvals[extension.manifest.id], request))
+    )
+  }
