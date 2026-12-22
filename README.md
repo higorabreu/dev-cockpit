@@ -181,7 +181,7 @@ Mac, `pnpm package:mac` builds the `.app` and the `.dmg` in `release/`.
 | Key | What it does |
 | --- | --- |
 | `F12` (configurable) | Shows or hides the window, on the monitor where the mouse is |
-| `Shift+F12` (configurable) | Shows or hides the preview: the agent that waits, in a small card. `F12` grows it to the whole window |
+| `Shift+F12` (configurable) | Shows or hides the preview: the agent that waits, in a small card. `F12` grows it to the whole window; `Esc` closes it while the agent is at rest |
 | `F11` | Full height or anchored |
 | `Ctrl+Shift+T` / `W` | New tab / close tab (a middle click on a tab also closes it) |
 | `Ctrl+Shift+R` | Rename the tab in place (also a double-click on it); an empty name brings back the automatic one. The tabs, with their folders and names, open again on the next start |

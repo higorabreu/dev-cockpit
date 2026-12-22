@@ -623,6 +623,7 @@ export async function startApp(
     if (quietTimer || !attention.hasWorkingAgent()) return
     quietTimer = setInterval(() => {
       attention.settle((id) => sessions.get(id)?.lastOutputAt())
+      peek.settled()
       reviews.syncAgents()
       if (attention.hasWorkingAgent()) return
       clearInterval(quietTimer)
@@ -645,7 +646,7 @@ export async function startApp(
       const event = attention.signal(tabId, status, isSeen(tabId))
       if (event) void announce(event)
     }
-    peek.agentMoved(tabId, status === 'working')
+    peek.agentMoved(tabId, status)
     reviews.syncAgents()
     watchQuiet()
     showAttention()
@@ -688,6 +689,7 @@ export async function startApp(
     },
     terminal: (tabId) => sessions.get(tabId),
     attention: (tabId) => attention.attention(tabId),
+    agent: (tabId) => attention.agent(tabId),
     nextUnseen: (currentId) => attention.nextUnseen(currentId),
     noticed() {
       const tabId = recentNotice.tab()

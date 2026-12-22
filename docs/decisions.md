@@ -2614,6 +2614,12 @@ by one module (`shell/src/platform/global-keys.ts`), one change at a time, becau
 GNOME list and may trade places; the window asks it which key is held before naming it anywhere.
 **Reason:** most answers to an agent are one key, and the whole window covers what the user is doing. A
 second window would cost another renderer (premise 1) and a second copy of each terminal.
+**Keys and scrolling:** the card shows the end of the terminal, or goes up to the option a question has
+marked, found by the pointer lists draw beside it (`markedRow` in `ui/src/peek/slice.ts`). `PageUp`,
+`PageDown` and the wheel first go through the rows the card leaves out, then reach the program. Esc is the
+agent's while it asks or works, since there it cancels or interrupts, and once after something is typed;
+with the agent at rest it closes the card. A key that only moves no longer counts as an answer, so a
+question looked at and left keeps its mark.
 **Native Wayland:** a client cannot place its window, and mutter put an 800 wide one in the corner. There
 the card's window takes the whole width, clear around the card, and a click on the clear part closes it.
 **Accepted cost:** the agent draws again when the card opens and closes, because its width changes; opening
