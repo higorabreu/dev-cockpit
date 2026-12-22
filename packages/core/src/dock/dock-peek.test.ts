@@ -95,32 +95,4 @@ describe('the preview card', () => {
 
     expect(window.bounds().height).toBe(540)
   })
-
-  it('should open on the tab a notification named', () => {
-    const { dock, changes, press } = setup()
-
-    press(() => dock.peek('b'))
-
-    expect(changes).toMatchObject([{ kind: 'opened', tabId: 'b' }])
-  })
-
-  it('should change the tab instead of hiding when a notification is clicked with the card open', () => {
-    const { window, dock, changes, press } = setup()
-    press(() => dock.peek())
-
-    press(() => dock.peek('b'))
-
-    expect(window.isVisible()).toBe(true)
-    expect(changes.at(-1)).toEqual({ kind: 'tab', tabId: 'b' })
-  })
-
-  it('should keep the whole window and name the tab when a notification is clicked with it open', () => {
-    const { window, dock, changes, press } = setup()
-    press(dock.toggle)
-
-    press(() => dock.peek('b'))
-
-    expect(window.bounds().height).toBe(540)
-    expect(changes).toEqual([{ kind: 'whole', tabId: 'b' }])
-  })
 })

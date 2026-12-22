@@ -33,16 +33,12 @@ export type PeekChange =
       readonly card: { readonly left: number; readonly width: number }
       readonly window: { readonly width: number; readonly height: number }
       readonly docked: { readonly width: number; readonly height: number }
-      // The tab a notification named; without it, the one that waits
-      readonly tabId?: string
     }
-  // The card was already there and another tab was asked for
-  | { readonly kind: 'tab'; readonly tabId: string }
   // The whole window takes the card's place
   | { readonly kind: 'expanded' }
   | { readonly kind: 'closed' }
   // The window was already there, whole: nothing to open, only the tab that waits to bring forward
-  | { readonly kind: 'whole'; readonly tabId?: string }
+  | { readonly kind: 'whole' }
 
 // Wide enough for an agent's lines, tall enough for a question with its options. The height counts the
 // room over the card, where the mascots look out, and the gap that keeps it off the screen's edge
@@ -55,8 +51,8 @@ export interface DockController {
   // window again: mapped again without the focus, it opens behind the focused app (no always on top on Wayland)
   present(): void
   hide(): void
-  // Shows a small card in the window's place, or puts it away. With a tab, from its notification, it only shows
-  peek(tabId?: string): void
+  // Shows a small card in the window's place, or puts it away
+  peek(): void
   isPeeking(): boolean
   // Switches full height. Leaving it, or pressing it at an anchored height of 100% that looks the same, lands
   // on half the screen when the anchored height is 100%, and returns that fraction for the caller to save
@@ -232,17 +228,15 @@ export function createDockController(options: DockOptions): DockController {
       else show()
     },
     hide,
-    peek(tabId) {
-      if (tabId === undefined && repeated()) return
+    peek() {
+      if (repeated()) return
       const visible = window.isVisible()
-      const tab = tabId === undefined ? {} : { tabId }
       if (visible && !peeking) {
-        options.onPeek?.({ kind: 'whole', ...tab })
+        options.onPeek?.({ kind: 'whole' })
         window.focus()
         return
       }
-      if (visible && tabId !== undefined) options.onPeek?.({ kind: 'tab', tabId })
-      else if (visible && window.isFocused()) return hide()
+      if (visible && window.isFocused()) return hide()
       if (visible) return window.focus()
       const point = screen.cursorPoint()
       peeking = true
@@ -255,7 +249,6 @@ export function createDockController(options: DockOptions): DockController {
         card: { left: card.x - bounds.x, width: card.width },
         window: { width: bounds.width, height: bounds.height },
         docked: { width, height },
-        ...tab,
       })
       cancelReapply?.()
       cancelReapply = scheduler.after(PEEK_CLEAR_MS, () => place(point))

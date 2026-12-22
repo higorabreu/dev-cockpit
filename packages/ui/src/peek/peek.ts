@@ -260,11 +260,10 @@ export function createPeek(deps: PeekDependencies) {
   }
 
   function open(change: Extract<PeekChange, { kind: 'opened' }>) {
-    const { card: spot, docked: size, tabId } = change
+    const { card: spot, docked: size } = change
     if (shown) return
     previous = deps.activeTab()
-    const named = tabId && deps.terminal(tabId) ? tabId : deps.noticed()
-    const waits = named ?? deps.nextUnseen()
+    const waits = deps.noticed() ?? deps.nextUnseen()
     const target = waits ?? (latest && deps.terminal(latest) ? latest : previous)
     if (!target) return
     docked = size
@@ -334,10 +333,8 @@ export function createPeek(deps: PeekDependencies) {
     apply(change: PeekChange) {
       if (change.kind === 'opened') open(change)
       else if (change.kind === 'whole') {
-        const next = change.tabId ?? deps.nextUnseen(deps.activeTab())
+        const next = deps.nextUnseen(deps.activeTab())
         if (next && deps.terminal(next)) deps.activate(next)
-      } else if (change.kind === 'tab') {
-        if (change.tabId !== shown?.tabId && deps.terminal(change.tabId)) showTab(change.tabId)
       } else leave(change.kind === 'closed')
     },
     // A key typed in a tab's terminal

@@ -6,7 +6,7 @@ work uninvited, and configurable.
 
 ## Acceptance criteria
 
-- [x] P1. Nothing opens by itself: the card comes from a click on a notification or from its key.
+- [x] P1. Nothing opens by itself: the card comes from its key.
 - [x] P2. The card sits centered on the top edge, on X11 and native Wayland, and shows the end of one
   terminal; the mascots of the tabs that wait look out over it, and a click on one brings its terminal.
 - [x] P3. An answer moves the card on to the next tab that waits, or puts it away and gives the focus back.
@@ -15,7 +15,7 @@ work uninvited, and configurable.
 - [x] P5. The key follows the window's with Shift, can be changed or turned off in Settings, and is held by
   the system on packaged GNOME like the window's (D30).
 - [x] P6. The notification names the key only while the system holds it.
-- [x] P7. The notification's click opens the card or the whole window, by a setting.
+- [x] P7. The notification's click opens the whole window on its tab; the card is the key's alone.
 - [x] P8. The keyboard alone reaches every row: the card follows the marked option, and the page keys go
   through the rest, as the wheel does.
 - [x] P9. Esc closes the card with the agent at rest, and never takes from the agent the Esc that cancels a

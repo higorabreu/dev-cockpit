@@ -62,6 +62,9 @@ function kindOf(found: unknown, used: unknown, fallback: unknown): SettingsIssue
   return 'ignored'
 }
 
+// Keys a release wrote and a later one dropped: the user did not mistype them
+const RETIRED_KEYS: ReadonlySet<string> = new Set(['system.notificationOpens'])
+
 // What the file holds (`raw`) against what the model made of it, value by value
 export function settingsIssues(raw: unknown, settings: Settings): readonly SettingsIssue[] {
   const issues: SettingsIssue[] = []
@@ -79,7 +82,7 @@ export function settingsIssues(raw: unknown, settings: Settings): readonly Setti
         const child = [...path, name]
         if (name in used)
           walk(value, used[name], isRecord(fallback) ? fallback[name] : undefined, child)
-        else
+        else if (!RETIRED_KEYS.has(child.join('.')))
           issues.push({
             key: child.join('.'),
             kind: isMap ? 'dropped' : 'unknown',
