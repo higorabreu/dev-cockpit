@@ -3,6 +3,18 @@
 Newest first. Generated from Conventional Commits by release-please. The 0.1.0 entry at the end was
 written by hand for a private build, before the first public release.
 
+## [0.20.0](https://github.com/higorabreu/dev-cockpit/compare/v0.19.1...v0.20.0) (2026-12-22)
+
+
+### Features
+
+* **ui:** make the mascot and the logo a pilot's helmet ([#194](https://github.com/higorabreu/dev-cockpit/issues/194)) ([4aa2c29](https://github.com/higorabreu/dev-cockpit/commit/4aa2c2955d68d33cc6d1c487b12161c788ff2ba8))
+
+
+### Bug Fixes
+
+* **ui:** carry the path's divider over the rail to set the panel button apart ([#192](https://github.com/higorabreu/dev-cockpit/issues/192)) ([3084194](https://github.com/higorabreu/dev-cockpit/commit/308419465e714e9c40364b6929d3e1e4a62f3327))
+
 ## [0.19.1](https://github.com/higorabreu/dev-cockpit/compare/v0.19.0...v0.19.1) (2026-12-22)
 
 
