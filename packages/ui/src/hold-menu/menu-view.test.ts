@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { createHoldMenu, createTranslator, type MenuCategory, navigate, select } from '@dck/core'
 import { describe, expect, it } from 'vitest'
 import { wheelMarkup } from './menu-view.ts'
@@ -99,5 +101,21 @@ describe('wheelMarkup list', () => {
 
     expect(card.querySelector('.list .empty')).not.toBeNull()
     expect(card.querySelector('.cue')).toBeNull()
+  })
+})
+
+describe('wheelMarkup hub', () => {
+  it("should draw the tray icon's logo when no category is selected", () => {
+    // Arrange
+    const assets = join(import.meta.dirname, '..', '..', '..', 'shell', 'assets')
+    const icon = readFileSync(join(assets, 'tray-icon.svg'), 'utf8')
+    const shapes = [...icon.matchAll(/ d="([^"]+)"/g)].map((match) => match[1] ?? '')
+
+    // Act
+    const card = wheelMarkup(createHoldMenu(CATEGORIES), t).card
+
+    // Assert
+    expect(shapes).toHaveLength(4)
+    expect(shapes.filter((shape) => !card.includes(shape))).toEqual([])
   })
 })

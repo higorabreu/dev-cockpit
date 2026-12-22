@@ -86,7 +86,7 @@ Exec=/usr/bin/dck toggle
 `,
 )
 
-for (const size of [48, 128, 256, 512]) {
+for (const size of [16, 24, 32, 48, 128, 256, 512]) {
   const target = join(stage, 'usr', 'share', 'icons', 'hicolor', `${size}x${size}`, 'apps')
   mkdirSync(target, { recursive: true })
   cpSync(join(shell, 'assets', `app-${size}.png`), join(target, `${NAME}.png`))
