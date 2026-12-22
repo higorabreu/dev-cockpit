@@ -113,22 +113,34 @@ describe('extension host process', () => {
   it('should kill a busy host and keep the daemon responsive when a call never yields', async () => {
     // Arrange
     const host = start({ ...HOST_LIMITS, callMs: 300, pingMs: 300 })
-    let last = performance.now()
-    let worstLag = 0
-    const probe = setInterval(() => {
-      const now = performance.now()
-      worstLag = Math.max(worstLag, now - last - 10)
+    const busy = extension('busy.mjs')
+    // Starts the host first, so only the busy call is measured
+    await host.call(busy, HOST_METHODS.currentUser, { connector: 'acme-tracker', account: ACCOUNT })
+    let last = process.threadCpuUsage()
+    let longestWorkMs = 0
+    // CPU time and not the timer's lag, which also grows when the machine itself pauses
+    const sample = () => {
+      const now = process.threadCpuUsage()
+      const workMs = (now.user + now.system - last.user - last.system) / 1_000
+      longestWorkMs = Math.max(longestWorkMs, workMs)
       last = now
-    }, 10)
+    }
+    const probe = setInterval(sample, 10)
+    const before = performance.eventLoopUtilization()
 
     // Act
-    const result = await host.call(extension('busy.mjs'), HOST_METHODS.items, ITEMS)
+    const result = await host.call(busy, HOST_METHODS.items, ITEMS)
     await exited(children[0])
+    const { utilization } = performance.eventLoopUtilization(before)
     clearInterval(probe)
+    sample()
 
     // Assert
     expect(codeOf(result)).toBe('DCK-EXT-011')
-    expect(worstLag).toBeLessThan(50)
+    expect(longestWorkMs).toBeLessThan(50)
+    // Waiting synchronously for the host uses no CPU but keeps the loop active for a whole deadline
+    expect(utilization).toBeGreaterThan(0)
+    expect(utilization).toBeLessThan(0.25)
   })
 
   it('should give the host only the allowed environment when it starts', async () => {
