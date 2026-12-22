@@ -3,6 +3,24 @@
 Newest first. Generated from Conventional Commits by release-please. The 0.1.0 entry at the end was
 written by hand for a private build, before the first public release.
 
+## [0.19.0](https://github.com/higorabreu/dev-cockpit/compare/v0.18.0...v0.19.0) (2026-12-22)
+
+
+### Features
+
+* answer an agent from a small preview at the top of the screen ([#187](https://github.com/higorabreu/dev-cockpit/issues/187)) ([12ac5ff](https://github.com/higorabreu/dev-cockpit/commit/12ac5ff5ea4a75f8563cbea3b018dadf07f0618b))
+* check connector accounts in the daemon ([#181](https://github.com/higorabreu/dev-cockpit/issues/181)) ([68b3d8b](https://github.com/higorabreu/dev-cockpit/commit/68b3d8bb7d87e37d565b3cb9cc5b6e3848eccf99))
+* one connector source and the extension API types ([#183](https://github.com/higorabreu/dev-cockpit/issues/183)) ([4688b70](https://github.com/higorabreu/dev-cockpit/commit/4688b705831f18e49ce6357423679fe3387fb437))
+* run installed extensions' connectors with code, after approval ([#185](https://github.com/higorabreu/dev-cockpit/issues/185)) ([c1af110](https://github.com/higorabreu/dev-cockpit/commit/c1af110e3bc5bfa64bd66a94a545241091df4f37))
+* the extension host process and its supervisor ([#184](https://github.com/higorabreu/dev-cockpit/issues/184)) ([ef96bd5](https://github.com/higorabreu/dev-cockpit/commit/ef96bd5b4f579f82d1119a61b67e25b091b758fc))
+* **ui:** find in the terminal's scrollback ([#186](https://github.com/higorabreu/dev-cockpit/issues/186)) ([07da6a3](https://github.com/higorabreu/dev-cockpit/commit/07da6a3775e870772b197214b491c14720024c7e))
+
+
+### Bug Fixes
+
+* **ui:** give each part of a notification its own line ([#189](https://github.com/higorabreu/dev-cockpit/issues/189)) ([91ec8cb](https://github.com/higorabreu/dev-cockpit/commit/91ec8cbca77995fe96f90998e7cf0d4e442ad6c0))
+* **ui:** reach every row of the preview card with the keyboard ([#188](https://github.com/higorabreu/dev-cockpit/issues/188)) ([f3ac5e5](https://github.com/higorabreu/dev-cockpit/commit/f3ac5e577f9126e0c3238495867738ff2539535a))
+
 ## [0.18.0](https://github.com/higorabreu/dev-cockpit/compare/v0.17.0...v0.18.0) (2026-12-19)
 
 
