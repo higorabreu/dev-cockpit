@@ -577,12 +577,11 @@ export async function startApp(
       tab.helmet ?? helmetColors[0],
     )
     const hint = previewHeld
-      ? `\n${i18n.t('peek.hint', { key: keymap.accelerator(previewHeld) })}`
-      : ''
+      ? i18n.t('peek.hint', { key: keymap.accelerator(previewHeld) })
+      : undefined
     recentNotice.shown(tab.id)
     api.notifications.show({
-      title: i18n.t('notify.title'),
-      body: notificationText(event, tab.label, i18n.t) + hint,
+      ...notificationText(event, tab.label, i18n.t, hint),
       tabId: tab.id,
       ...(icon ? { icon } : {}),
       ...(sound.silent ? { silent: true } : {}),
