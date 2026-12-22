@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { NOTIFICATION_SOUNDS } from '../attention/notification-sound.ts'
+import { NOTIFICATION_OPENS, NOTIFICATION_SOUNDS } from '../attention/notification-sound.ts'
 import { parseServerUrl } from '../connections/url.ts'
 import { CONNECTOR_ID_PATTERN } from '../connectors/connector.ts'
 import { isBaseRef } from '../diff/base.ts'
@@ -163,6 +163,8 @@ export const settingsSchema = z.preprocess(
     }),
     shortcuts: section({
       toggleWindow: z.string().trim().min(1).max(64).catch('F12'),
+      // Null follows the window's key, with Shift; 'off' leaves the preview without one (D113)
+      preview: z.string().trim().min(1).max(64).nullable().catch(null),
       // Null until the user chooses one: the window holds its keyboard's own key (D51). A key that types
       // nothing or a side mouse button (D69)
       holdTrigger: z.string().refine(isHoldTrigger).nullable().catch(null),
@@ -186,6 +188,7 @@ export const settingsSchema = z.preprocess(
       notifyFinished: z.boolean().catch(true),
       // The cockpit's own tones: the system's sound is often none on Linux (D107)
       notificationSound: z.enum(NOTIFICATION_SOUNDS).catch('dck'),
+      notificationOpens: z.enum(NOTIFICATION_OPENS).catch('preview'),
       // Claude Code in a cockpit terminal loads the dck plugin, read from the app's own folder (D99)
       agentConnect: z.boolean().catch(true),
       // Off until the user opts in: the cockpit never contacts GitHub by itself (D71)

@@ -33,6 +33,7 @@ installTooltips({ shortcutLabel: (id) => (isShortcutId(id) ? keymap.label(id) : 
 
 await startApp(
   {
+    app: element('app'),
     bar: element('bar'),
     tabs: element('tabs'),
     tabsNew: element('tabs-new'),

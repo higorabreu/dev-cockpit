@@ -69,6 +69,26 @@ describe('createWindowRequests', () => {
     })
   }
 
+  it('should open the card on the tab when a notification is clicked and the preview is chosen', async () => {
+    const peeked: (string | undefined)[] = []
+    const sent: string[] = []
+    const actions = {
+      present: async () => {},
+      peek: async (tabId?: string) => void peeked.push(tabId),
+    }
+    const requests = createWindowRequests(
+      actions,
+      (channel) => sent.push(channel),
+      () => true,
+    )
+
+    requests.notificationClick('tab-3')
+    await flush()
+
+    expect(peeked).toEqual(['tab-3'])
+    expect(sent).toEqual([])
+  })
+
   it('should focus a visible window in place when the app is opened again', async () => {
     const { requests, windowCalls } = setup(true)
 

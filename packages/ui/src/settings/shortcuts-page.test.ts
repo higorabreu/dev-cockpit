@@ -5,6 +5,7 @@ import {
   type HostApi,
   mergeSettings,
   noUserThemes,
+  previewKey,
   type Settings,
   type SettingsFileState,
   type SettingsPatch,
@@ -54,6 +55,8 @@ function openShortcuts(
   initial: Settings = defaultSettings,
   keyboard: Keyboard = 'pc',
   file: SettingsFileState = settingsFileOk,
+  // The key the system holds for the preview: by default the one the settings ask for
+  heldPreview: 'wanted' | 'none' = 'wanted',
 ) {
   document.body.replaceChildren()
   const overlay = document.createElement('div')
@@ -97,6 +100,7 @@ function openShortcuts(
       previewOpacity: () => undefined,
       previewChime: () => undefined,
       keymap,
+      previewKey: () => (heldPreview === 'wanted' ? previewKey(current.shortcuts) : undefined),
     },
   )
   view.open('shortcuts')
@@ -295,6 +299,57 @@ describe('shortcuts page, a key another slot holds', () => {
     // Assert
     expect(row('fullHeight').querySelector('.snote')?.textContent).toBe(
       'Already assigned to Show and hide the window',
+    )
+  })
+})
+
+describe('shortcuts page, the preview key', () => {
+  const previewRow = (body: HTMLElement) => {
+    const found = body.querySelector<HTMLElement>('[data-setting="shortcuts.preview"]')
+    if (!found) throw new Error('invariant: the preview has a row')
+    return found
+  }
+  const buttonNamed = (row: HTMLElement, name: string) =>
+    [...row.querySelectorAll('button')].find((button) => button.textContent === name)
+
+  it('should show the window key with Shift when the user chose none', () => {
+    const { body } = openShortcuts()
+
+    expect(previewRow(body).querySelector('.keys')?.textContent).toBe('Shift+F12')
+    expect(previewRow(body).querySelector('.snote')).toBeNull()
+  })
+
+  it('should save the key recorded when it is free', async () => {
+    const { find, current } = openShortcuts()
+
+    find('[data-focus="set-preview"]').click()
+    press('F8', { code: 'F8' })
+    await settle()
+
+    expect(current().shortcuts.preview).toBe('F8')
+  })
+
+  it('should go without a key when it is turned off, and take it back with its reset', async () => {
+    const { body, find, current } = openShortcuts()
+
+    buttonNamed(previewRow(body), 'Turn off')?.click()
+    await settle()
+
+    expect(current().shortcuts.preview).toBe('off')
+    expect(previewRow(body).textContent).toContain('No key')
+    expect(buttonNamed(previewRow(body), 'Turn off')).toBeUndefined()
+
+    find('.sreset[data-key="shortcuts.preview"]').click()
+    await settle()
+
+    expect(current().shortcuts.preview).toBeNull()
+  })
+
+  it('should say so when the system refused the key', () => {
+    const { body } = openShortcuts(defaultSettings, 'pc', settingsFileOk, 'none')
+
+    expect(previewRow(body).querySelector('.snote')?.textContent).toBe(
+      'Another program already uses that key.',
     )
   })
 })

@@ -127,6 +127,34 @@ describe('createTabView', () => {
     expect(saved).toEqual([['stacked', 0.516]])
   })
 
+  it('should show only the terminal while it is alone and the panes as they were after it', () => {
+    const { view, terminal, review, divider, widths } = setup(1201)
+    view.open(review)
+    const before = widths()
+
+    view.showAlone(true)
+    terminal.focus()
+
+    expect(review.element.hidden).toBe(true)
+    expect(divider().hidden).toBe(true)
+    expect(terminal.element.style.flex).toBe('1 1 0px')
+
+    view.showAlone(false)
+
+    expect(widths()).toEqual(before)
+    expect(view.focused()).toBe('tab-1:review')
+  })
+
+  it('should bring the terminal forward in a narrow tab showing its review when it is alone', () => {
+    const { view, terminal, review } = setup(500)
+    view.open(review)
+
+    view.showAlone(true)
+
+    expect(terminal.element.hidden).toBe(false)
+    expect(review.element.hidden).toBe(true)
+  })
+
   it('should keep no share when the divider is held at a pane minimum', () => {
     const { view, review, divider, widths, saved } = setup(1400, 721, 'stacked')
     view.open(review)

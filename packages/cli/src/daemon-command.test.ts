@@ -49,7 +49,9 @@ async function connectWindow(endpoint: string) {
   if (!connected.ok) throw new Error(connected.error.message)
   const client = createClient(connected.value)
   cleanups.push(async () => client.close())
-  await client.subscribe('window', () => {})
+  const received: unknown[] = []
+  await client.subscribe('window', (data) => received.push(data))
+  return received
 }
 
 describe('runDaemonCommand', () => {
@@ -63,6 +65,16 @@ describe('runDaemonCommand', () => {
 
     // Assert
     expect(result).toEqual({ code: EXIT.ok, out: [], err: [], translations: 0 })
+  })
+
+  it('should ask the window for the preview when the command is preview', async () => {
+    const endpoint = await bootDaemon()
+    const received = await connectWindow(endpoint)
+
+    const result = await run('preview', endpoint)
+
+    expect(result).toEqual({ code: EXIT.ok, out: [], err: [], translations: 0 })
+    expect(received).toEqual([{ action: 'preview' }])
   })
 
   it('should not load the text when ping gets its answer', async () => {
@@ -97,13 +109,9 @@ describe('runDaemonCommand', () => {
 })
 
 describe('isDaemonCommand', () => {
-  it('should accept only toggle and ping when checking a command', () => {
-    expect(['toggle', 'ping', 'daemon', 'ext', undefined].map(isDaemonCommand)).toEqual([
-      true,
-      true,
-      false,
-      false,
-      false,
-    ])
+  it('should accept only toggle, preview and ping when checking a command', () => {
+    expect(
+      ['toggle', 'preview', 'ping', 'daemon', 'toString', undefined].map(isDaemonCommand),
+    ).toEqual([true, true, true, false, false, false])
   })
 })

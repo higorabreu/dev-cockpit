@@ -22,6 +22,7 @@ export interface DaemonLinkOptions {
   readonly scheduler: Scheduler
   readonly logger: Logger
   onToggle(): void
+  onPreview(): void
   // New state of a view, published by the daemon after a fetch
   onViews?(snapshot: unknown): void
   // Called on every ready daemon connection, for whoever needs to send the configuration
@@ -39,7 +40,7 @@ export interface DaemonLinkOptions {
   readonly retryMs?: number
 }
 
-const windowEvent = z.object({ action: z.literal('toggle') })
+const windowEvent = z.object({ action: z.enum(['toggle', 'preview']) })
 
 // Keeps the window attached to the daemon: subscribes to the "window" topic and reconnects when the connection drops
 const MAX_REPLACEMENTS = 2
@@ -51,7 +52,7 @@ export interface DaemonLink {
 }
 
 export function startDaemonLink(options: DaemonLinkOptions): DaemonLink {
-  const { connect, scheduler, logger, onToggle } = options
+  const { connect, scheduler, logger, onToggle, onPreview } = options
   const retryMs = options.retryMs ?? 2000
   let stopped = false
   let reportedUnavailable = false
@@ -106,7 +107,9 @@ export function startDaemonLink(options: DaemonLinkOptions): DaemonLink {
       }
     }
     const subscribed = await client.subscribe('window', (data) => {
-      if (windowEvent.safeParse(data).success) guard('window', onToggle)
+      const event = windowEvent.safeParse(data)
+      if (!event.success) return
+      guard('window', event.data.action === 'preview' ? onPreview : onToggle)
     })
     if (subscribed.ok) logger.info('daemon connected')
     await client.subscribe('agent', (data) => {

@@ -5,6 +5,7 @@ export interface DockActions {
   toggle(): Promise<void>
   show(): Promise<void>
   present(): Promise<void>
+  peek(tabId?: string): Promise<void>
   // Resolves to the anchored height to save when leaving full height changed it (DockController)
   toggleFullHeight(): Promise<number | undefined>
 }
@@ -18,6 +19,7 @@ export function createDockActions(dock: DockController, area?: WaylandArea): Doc
     toggle: () => beforeShow().then(() => dock.toggle()),
     show: () => beforeShow().then(() => dock.show()),
     present: () => beforeShow().then(() => dock.present()),
+    peek: (tabId) => beforeShow().then(() => dock.peek(tabId)),
     async toggleFullHeight() {
       if (area && !area.current()) await beforeShow()
       return dock.toggleFullHeight()

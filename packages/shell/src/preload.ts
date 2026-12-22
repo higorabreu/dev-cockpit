@@ -1,6 +1,7 @@
 import type {
   AgentSignal,
   FileChange,
+  PeekChange,
   PtyExit,
   Settings,
   SettingsFileState,
@@ -184,6 +185,9 @@ const api: HostApi = {
     onShown: (listener) => subscribe<[]>(hostChannels.windowShown, listener),
     onOpenSettings: (listener) => subscribe<[]>(hostChannels.windowOpenSettings, listener),
     onFullHeightChange: (listener) => subscribe<[boolean]>(hostChannels.windowFullHeight, listener),
+    onPeek: (listener) => subscribe<[PeekChange]>(hostChannels.windowPeek, listener),
+    previewKey: () => ipcRenderer.invoke(hostChannels.windowPreviewKey),
+    endPeek: (expand) => ipcRenderer.send(hostChannels.windowPeekEnd, expand),
   },
 }
 

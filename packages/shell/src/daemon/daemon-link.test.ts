@@ -26,6 +26,7 @@ function start(
 ) {
   const scheduler = new FakeScheduler()
   const toggles: number[] = []
+  const previews: number[] = []
   const signals: AgentSignal[] = []
   const subagents: SubagentSignal[] = []
   const queue = [...attempts]
@@ -40,12 +41,13 @@ function start(
     scheduler,
     logger: silentLogger,
     onToggle: () => toggles.push(1),
+    onPreview: () => previews.push(1),
     onAgentSignal: onAgentSignal ?? ((signal) => void signals.push(signal)),
     onSubagentSignal: (signal) => void subagents.push(signal),
     replaceDaemon,
     retryMs: 2000,
   })
-  return { scheduler, toggles, signals, subagents, link, calls: () => calls }
+  return { scheduler, toggles, previews, signals, subagents, link, calls: () => calls }
 }
 
 describe('startDaemonLink', () => {
@@ -131,6 +133,7 @@ describe('startDaemonLink', () => {
       scheduler,
       logger: silentLogger,
       onToggle: () => {},
+      onPreview: () => {},
       onUnavailable: () => {
         reports += 1
       },
@@ -164,6 +167,7 @@ describe('startDaemonLink', () => {
       scheduler,
       logger: silentLogger,
       onToggle: () => {},
+      onPreview: () => {},
       onUnavailable: () => {
         reports += 1
       },
@@ -208,6 +212,19 @@ describe('startDaemonLink', () => {
     await tick()
 
     expect(subagents).toEqual([{ ptyId: 2, id: 'a1', running: false }])
+    link.stop()
+  })
+
+  it('should open the preview and not the window when the daemon asks for it', async () => {
+    const hub = createHub({}, silentLogger)
+    const { toggles, previews, link } = start([() => ok(connectLoopback(hub))])
+    await tick()
+
+    hub.publish('window', { action: 'preview' })
+    await tick()
+
+    expect(previews).toHaveLength(1)
+    expect(toggles).toHaveLength(0)
     link.stop()
   })
 

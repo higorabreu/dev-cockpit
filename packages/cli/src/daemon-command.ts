@@ -8,11 +8,16 @@ import {
 } from '@dck/core'
 import { EXIT, exitCodeFor } from './exit-codes.ts'
 
-// The commands that only ask the daemon something; the window's global key runs `toggle` (D30)
-export type DaemonCommand = 'toggle' | 'ping'
+// The commands that only ask the daemon something; the global keys run `toggle` and `preview` (D30, D113)
+const METHODS = {
+  toggle: 'window.toggle',
+  preview: 'window.preview',
+  ping: 'ping',
+} as const
+export type DaemonCommand = keyof typeof METHODS
 
 export const isDaemonCommand = (command: string | undefined): command is DaemonCommand =>
-  command === 'toggle' || command === 'ping'
+  command !== undefined && Object.hasOwn(METHODS, command)
 
 export interface DaemonCommandDeps {
   readonly endpoint: string
@@ -36,7 +41,7 @@ export async function runDaemonCommand(
 
   const client = createClient(connected.value)
   try {
-    const reply = await client.request(command === 'ping' ? 'ping' : 'window.toggle')
+    const reply = await client.request(METHODS[command])
     if (!reply.ok) {
       const t = await deps.translate()
       deps.err(`${t(`error.${errorCodeOf(reply.error)}`)}\n`)

@@ -45,7 +45,7 @@ describe('parseSettings', () => {
         restoreTabs: true,
         resumeAgents: true,
       },
-      shortcuts: { toggleWindow: 'F12', holdTrigger: null, keys: {} },
+      shortcuts: { toggleWindow: 'F12', preview: null, holdTrigger: null, keys: {} },
       projects: { root: null, depth: 2 },
       connections: {},
       system: {
@@ -53,6 +53,7 @@ describe('parseSettings', () => {
         notifyNeedsYou: true,
         notifyFinished: true,
         notificationSound: 'dck',
+        notificationOpens: 'preview',
         agentConnect: true,
         updates: 'off',
       },
