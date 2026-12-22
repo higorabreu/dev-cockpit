@@ -131,9 +131,10 @@ body[data-peek] #host {
   overflow: hidden;
 }
 
+/* Down to under the eyes, and to under the mouth for the one shown */
 .peek-head {
   width: 52px;
-  height: 24px;
+  height: 28px;
   padding: 0;
   border: 0;
   background: none;
@@ -141,7 +142,7 @@ body[data-peek] #host {
 }
 
 .peek-head[aria-pressed="true"] {
-  height: 34px;
+  height: 35px;
 }
 
 .peek-head .mascot {

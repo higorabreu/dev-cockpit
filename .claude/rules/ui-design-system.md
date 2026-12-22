@@ -11,7 +11,7 @@ paths:
 - Direction: calm and dense, Linear style. A clean single-column list, state in shape and color together,
   only the semantic color draws attention, minimal motion. AI is not a character: no chat bubble, sparkle
   icon, purple gradient or robot avatar; it appears as a verifiable result (a diff, a suggestion with source).
-  The one exception is the session mascot (`ui/src/mascot/`, D98): the logo's helmet with a face that shows
+  The one exception is the session mascot (`ui/src/mascot/`, D98, D114): a pilot's helmet with a face that shows
   a tab's state, in the sessions list, the notification and over the preview card (D113) only. Its colors are the `mascot` tokens; no other
   figure, and the mascot never speaks or stands in for the agent's output.
 - **Tooltip:** only the design system's (`ui/src/kit/tooltip.ts`), never the native `title`. Text cut by an
@@ -51,9 +51,10 @@ paths:
   a tab switch, on the terminal <-> file toggle, on the window's show and hide (the hotkey's budget) or on
   the terminal's text. A pane that resizes a terminal keeps its grid and fits once at the end. All of it
   inside `@media (prefers-reduced-motion: no-preference)` (D92, `styles/motion.test.ts`). The session mascot
-  is one exception (D98): a short gesture when its state changes and, only while an agent works, a slow
-  bob and a glance, on the svg's transform with the `--motion-mascot-*` tokens, stopped while the panel is
-  closed or the window hidden. The arc of something in progress (the `busy` and `starting` glyph) is the
+  is one exception (D98, D114): its head turns once when its state changes and then rests still; only an agent at
+  work makes a small gesture from time to time, by chance and never a cycle, one mascot at a time. It redraws its paths, so no style moves it: one clock for all of them
+  (`ui/src/mascot/mascot-stage.ts`) draws at most about 30 times a second while one turns and asks for nothing
+  otherwise, nor with the panel closed, the window hidden or reduced motion. The arc of something in progress (the `busy` and `starting` glyph) is the
   other (D106): it turns while it grows and shrinks, on its transform and stroke with `--motion-busy`, only
   while it is on screen, stopped while the panel is closed or the window hidden. The preview card slides in
   from the top edge and out again (D113): it is opened by a notification or its own key, not the window's.

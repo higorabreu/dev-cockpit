@@ -87,6 +87,8 @@ export interface MascotPalette {
   readonly visor: string
   readonly glass: string
   readonly shine: string
+  readonly rim: string
+  readonly microphone: string
   readonly face: {
     readonly working: string
     readonly needsYou: string
@@ -141,12 +143,6 @@ export interface Tokens {
     readonly fast: string
     readonly normal: string
     readonly easing: string
-    // The session mascot: its glass sliding, a gesture on a new state, and its slow motion while it works
-    // (a bob, a glance with a blink)
-    readonly mascotVisor: string
-    readonly mascotGesture: string
-    readonly mascotBob: string
-    readonly mascotLook: string
     // One turn of the arc of something in progress, while it grows and shrinks (D106)
     readonly busy: string
   }

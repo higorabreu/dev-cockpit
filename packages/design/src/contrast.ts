@@ -179,8 +179,8 @@ function measure([name, foreground, background, minimum]: Pair): ContrastCheck {
 }
 
 // Shares of the glass and of the state's tint over the face while the visor is down (the art's opacities)
-export const MASCOT_GLASS = 0.45
-export const MASCOT_TINT = 0.16
+export const MASCOT_GLASS = 0.34
+export const MASCOT_TINT = 0.1
 
 // The mascot's art is the same in every theme: its face carries the state on the visor, and its helmet edge
 // meets the panel of the built-in dark and light themes (the light one draws the control border around it)
@@ -216,6 +216,15 @@ export function mascotContrastChecks(tokens: Tokens): readonly ContrastCheck[] {
         `${helmet.ref} on the dark panel`,
         helmet,
         shade('dark colors.surface', dark.surface),
+        GRAPHIC,
+      ],
+    ),
+    // The microphone's arm is drawn alone on the panel, in every row's own color
+    ...(['dark', 'light'] as const).map(
+      (theme): Pair => [
+        `mascot.microphone on the ${theme} panel`,
+        shade('mascot.microphone', mascot.microphone),
+        shade(`${theme} colors.surface`, tokens.themes[theme].color.surface),
         GRAPHIC,
       ],
     ),

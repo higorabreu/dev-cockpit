@@ -91,23 +91,18 @@ describe('motion', () => {
     expect(ungated).toEqual([])
   })
 
-  it('should move the session mascot only when the system allows motion', () => {
-    // Arrange: stopping an animation (the closed panel) is no motion
-    const mascot = rules.filter(
-      (rule) =>
-        rule.file === 'mascot.css' &&
-        moving(rule).some((line) => line.value !== 'none') &&
-        !rule.context.startsWith('@keyframes'),
-    )
+  // Its clock stops with the panel, the window and reduced motion (mascot/mascot-stage.test.ts); a rule here
+  // would move it past them
+  it('should leave the motion of the session mascot to its own clock when reading the styles', () => {
+    // Arrange
+    const mascot = rules.filter((rule) => rule.selector.includes('.mascot'))
 
     // Act
-    const ungated = mascot
-      .filter((rule) => rule.context !== NO_PREFERENCE)
-      .map((rule) => rule.selector)
+    const moved = mascot.filter((rule) => moving(rule).length > 0).map((rule) => rule.selector)
 
     // Assert
     expect(mascot.length).toBeGreaterThan(0)
-    expect(ungated).toEqual([])
+    expect(moved).toEqual([])
   })
 
   it('should turn the arc of something in progress only when the system allows motion', () => {

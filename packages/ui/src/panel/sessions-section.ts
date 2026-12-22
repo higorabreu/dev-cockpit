@@ -101,7 +101,7 @@ export function createSessionsSection(
   source: SessionsSource,
   i18n: Translator,
 ): PanelSection & { tick(): void } {
-  // One figure per tab, kept across redraws so a new state plays its gesture on the same element
+  // One figure per tab, kept across redraws so a new state turns the same head from where it is
   const mascots = new Map<string, SVGSVGElement>()
   // Tabs whose subagents the user unfolded, and the one that just did, which fades in once
   const unfolded = new Set<string>()

@@ -2253,6 +2253,9 @@ and searching its own picker; the agents' files already hold what a row needs, s
 
 ## D98. A mascot shows each session's state
 
+**Changed by D114:** the figure is now a pilot's helmet that turns its head. The states, the helmet colors, the
+places it shows and the notification's rules below still hold; its drawing and its motion do not.
+
 **Decision:** the sessions list and the system notification show a mascot: the logo's helmet with a face
 behind a glass visor. The face carries the tab's state in shape and color together (working, needs you, your
 turn, done, an agent without signals, a command running, a plain shell); the helmet takes one of eight muted
@@ -2637,3 +2640,50 @@ strip beside the card takes one click. With mutter's `center-new-windows` on (of
 included) the card is misplaced, as the whole window already is.
 **How to revert:** remove `peek` from the dock controller and `ui/src/peek`; a notification's click
 already opens the window.
+
+## D114. The mascot is a pilot's helmet that turns its head
+
+**Decision:** the mascot (D98) is a jet pilot's helmet with ear cups, a visor housing and a boom microphone.
+It is drawn as a volume: each feature sits on the shell at an angle and a height, and a turn moves it around
+and hides it behind (`ui/src/mascot/mascot-turn.ts`, `mascot-shapes.ts`). The states, the eight helmet colors
+and the face colors are D98's; the visor's rim and the microphone are two new fixed `mascot` tokens. The glass
+comes down out of the housing while an agent works.
+**Motion:** a new state plays one act (`mascot-acting.ts`): working turns to the terminal and reads a line,
+needs you turns to the user and shakes its head, your turn looks to a side, back, and nods, done turns all the
+way around in a small hop, an agent without signals looks around once. Then it rests, still. An act starts at
+once and from the pose the head is in, whatever it was doing, and the eyes go before the head.
+**At work it is mostly still** (`mascot-gestures.ts`), turned to the terminal with the glass down. After 6 to
+14 seconds, by chance, it makes one gesture of 0.6 to 2 seconds: reads a line, moves only its eyes, blinks
+once or twice, nods, tilts its head to think, or looks at the user (after at least five others). Never the
+same twice in a row, and each with its own angle, speed and hold. After a minute the rests grow, to 20 to 30
+seconds from the third. A gesture waits while another mascot moves, so the tabs never move together. Needs you
+has one small reminder after about a minute, once; the other states have none. A first version glanced every 7
+to 12 seconds in a fixed order and the maintainer found that it read as an endless loop (2026-12-22).
+**One clock** draws every mascot (`mascot-stage.ts`), at most about 30 times a second. It runs only while one
+moves, waits on one timer between gestures, and asks for nothing when no gesture is due. With the panel
+closed, the row out of view, the window hidden or reduced motion, the still pose of each state shows at once.
+The chances come in as a parameter, as the time does, so the tests decide both.
+**Where the terminal is:** at the mascot's left in the side panel, and at its right over the preview card,
+whose heads turn from it to the user as they come up (D113) and never hop, as the window ends above them. The notification's image is the front, still.
+**Reason:** the maintainer found that the logo's visor, with a face in it, read as if it were at the back of
+the helmet, and chose this figure on 2026-12-22 from an animated study.
+**Cost:** a turn rewrites the figure's paths, which costs more than moving a finished drawing, but it lasts a
+few seconds where the old bob and glance never stopped while an agent worked. Measured with five sessions, the
+numbers are in [plans/pilot-mascot.md](../plans/pilot-mascot.md). The outlines of each whole degree are worked
+out once and kept, at most about 1.5 MB.
+**How to revert:** restore `ui/src/mascot/`, `styles/mascot.css` and the four `mascot*` motion tokens from
+before this decision, and drop `mascot.rim` and `mascot.microphone` with their checks.
+
+## D115. The logo is the pilot's helmet from the front, with its own drawing for each small size
+
+**Decision:** the app icon and the tray icon are the mascot's pilot helmet seen from the front, flat and in one
+color: shell, visor rail, ear cups, boom microphone and `>_` where the face goes. The logo stays still and in
+one color; states and colors belong to the mascot. Its chin is closed, unlike the mascot's: with the visor in
+the color of the ground, an open one loses its outline. Under 40 px the microphone and the rail are left out,
+and the 16, 24 and 32 px icons and the tray icon are separate SVGs, the 16, 24 and tray ones on whole pixels
+so `>_` stays sharp. `scripts/make-icons.sh` draws each PNG at its final size with `rsvg-convert`; the `.deb`
+installs all seven sizes and the `.app` takes 16 and 32 px from their own drawings.
+The hold menu's wheel shows the tray drawing in its hub, in the menu's color; a test compares the two.
+**Reason:** chosen by the maintainer on 2026-12-22 among three finishes (flat, flat with a colored prompt, with
+shading). The old helmet read as if its visor were at the back, and the mascot and the logo are one helmet.
+**How to revert:** restore the SVGs in `packages/shell/assets/` and run `make-icons.sh`.

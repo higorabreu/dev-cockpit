@@ -27,12 +27,12 @@ describe('createMascotIcons', () => {
     expect(drawn).toHaveLength(2)
   })
 
-  it('should rim the helmet when drawing for a notification', async () => {
+  it('should draw an edge around the figure when drawing for a notification', async () => {
     const { icons, drawn } = setup(['data:image/png;base64,AAA='])
 
     await icons.icon('done', 'white')
 
-    expect(drawn[0]).toContain('class="mhelmet" stroke="')
+    expect(drawn[0]).toMatch(/class="medge"[^>]* stroke="#/)
   })
 
   it('should try again when a drawing failed', async () => {

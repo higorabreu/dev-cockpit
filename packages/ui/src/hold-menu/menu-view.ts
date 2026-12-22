@@ -26,8 +26,14 @@ const PATHS: Record<string, string> = {
 const ICON_ATTRS =
   'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'
 
-const IDENTITY_PATH =
-  'M20 64C20 38 36 22 56 22C73 22 84 33 84 48L84 64C84 71 79 76 72 76L32 76C25 76 20 71 20 64ZM39 45.5C39 42.5 41.5 40 44.5 40H75.5C78.5 40 81 42.5 81 45.5V63C81 67.5 77.5 71 73 71H47C42.6 71 39 67.4 39 63Z'
+// The logo's small drawing, the same as the tray icon (tested), in the menu's own color
+const LOGO = {
+  cups: 'M0 11 Q0 10 1 10 H2 V17 H1 Q0 17 0 16 Z M24 11 Q24 10 23 10 H22 V17 H23 Q24 17 24 16 Z',
+  helmet:
+    'M12 4 C6.24 4 3 7.78 3 13 V16.6 Q3 21 7.4 21 H16.6 Q21 21 21 16.6 V13 C21 7.78 17.76 4 12 4 Z M7.2 8 H16.8 Q19 8 19 10.2 V15.8 Q19 18 16.8 18 H7.2 Q5 18 5 15.8 V10.2 Q5 8 7.2 8 Z',
+  chevron: 'M8 10.5 L10.5 13 L8 15.5',
+  cursor: 'M12 15 H17 V17 H12 Z',
+}
 
 // Radii of the hub, the sectors and the labels' centers; the compact wheel keeps the text at full size
 interface Geometry {
@@ -150,7 +156,7 @@ export function wheelMarkup(
     .join('')
   const hub = category
     ? `<svg x="-9" y="-16" width="18" height="18" ${ICON_ATTRS} style="color:var(--fg)"><path d="${PATHS[category.icon] ?? ''}"/></svg><text class="hubt" y="14">${escapeHtml(t('menu.hub.count', { index: selectedIndex(state) + 1, total: category.items.length }))}</text>`
-    : `<svg x="-20" y="-20" width="40" height="40" viewBox="0 0 100 100" aria-hidden="true" style="color:var(--muted)"><path fill="currentColor" fill-rule="evenodd" d="${IDENTITY_PATH}"/><path d="M50 49.5 55.5 55.5 50 61.5M60 61.5H70" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+    : `<svg x="-15" y="-15.6" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--muted)"><path fill="currentColor" fill-rule="evenodd" d="${LOGO.helmet} ${LOGO.cups} ${LOGO.cursor}"/><path d="${LOGO.chevron}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
   const list =
     state.category === CENTER
       ? ''
