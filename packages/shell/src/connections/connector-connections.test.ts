@@ -1,11 +1,13 @@
 import { BUILT_IN_DECLARATIONS } from '@dck/connectors/declarations'
 import { type AccountCheck, type ConnectionFields, silentLogger } from '@dck/core'
-import { MemorySecretStore, TRACKER_CONNECTOR, TRACKER_EXTENSION } from '@dck/core/testing'
+import { MemorySecretStore, TRACKER_CONNECTOR } from '@dck/core/testing'
 import { describe, expect, it } from 'vitest'
 import type { ConnectorsGateway } from '../daemon/connectors-gateway.ts'
-import { createConnectorConnections } from './connector-connections.ts'
+import { type ConnectorEntry, createConnectorConnections } from './connector-connections.ts'
 
-function setup(connectors = BUILT_IN_DECLARATIONS) {
+const BUILT_IN: readonly ConnectorEntry[] = BUILT_IN_DECLARATIONS.map(({ connector }) => connector)
+
+function setup(connectors = BUILT_IN) {
   const secrets = new MemorySecretStore()
   const accounts = new Map<string, ConnectionFields | null>()
   const verified: string[] = []
@@ -45,8 +47,7 @@ describe('createConnectorConnections', () => {
 
   it('should connect a connector added only to the list with its own id, token key and account', async () => {
     // Arrange
-    const tracker = { extension: TRACKER_EXTENSION, connector: TRACKER_CONNECTOR }
-    const { connections, secrets, accounts, verified } = setup([...BUILT_IN_DECLARATIONS, tracker])
+    const { connections, secrets, accounts, verified } = setup([...BUILT_IN, TRACKER_CONNECTOR])
 
     // Act
     const status = await connections
@@ -58,5 +59,20 @@ describe('createConnectorConnections', () => {
     expect(verified).toEqual([TRACKER_CONNECTOR.id])
     expect(await secrets.get('dev:tracker.token')).toEqual({ ok: true, value: 'secret' })
     expect(accounts.get(TRACKER_CONNECTOR.id)).toEqual({ url: 'https://tracker.example.com' })
+  })
+
+  it('should keep the token of an installed connector under its extension id when it connects', async () => {
+    // Arrange
+    const installed = { id: 'acme-tracker', installedBy: 'acme.tracker' }
+    const { connections, secrets } = setup([...BUILT_IN, installed])
+
+    // Act
+    await connections.get('acme-tracker')?.connect({ url: 'https://tracker.example.com' }, 'secret')
+
+    // Assert
+    expect(await secrets.get('dev:ext.acme.tracker.acme-tracker.token')).toEqual({
+      ok: true,
+      value: 'secret',
+    })
   })
 })

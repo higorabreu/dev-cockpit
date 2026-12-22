@@ -26,10 +26,12 @@ import { createNodePtyHost } from '@dck/adapter-node-pty'
 import { createFolderWalk, createNodeProjectScanner } from '@dck/adapter-node-walk'
 import { BUILT_IN_DECLARATIONS } from '@dck/connectors/declarations'
 import {
+  APPROVALS_FILE,
   type ConnectionFields,
   checkProfile,
   connectorCatalog,
   createAgentHistory,
+  createApprovalStore,
   createConnections,
   createDockController,
   createFileFinder,
@@ -68,7 +70,12 @@ import { registerSubagentFeed } from './agent-history/subagent-feed.ts'
 import { transcriptSources } from './agent-history/transcript-sources.ts'
 import { agentEnvironment, cockpitCli } from './agents/agent-environment.ts'
 import { createProgramResume, dropInheritedTokens } from './agents/program-resume.ts'
-import { createConnectorConnections } from './connections/connector-connections.ts'
+import {
+  type ConnectionService,
+  type ConnectorEntry,
+  createConnectorConnections,
+} from './connections/connector-connections.ts'
+import { createInstalledExtensions } from './connections/installed-extensions.ts'
 import { createConnectorsGateway } from './daemon/connectors-gateway.ts'
 import { launchDaemon } from './daemon/daemon-launcher.ts'
 import { type DaemonLink, startDaemonLink } from './daemon/daemon-link.ts'
@@ -239,14 +246,15 @@ app.whenReady().then(async () => {
   const settingsLoaded = settingsStore.load()
   // Installed extensions' themes (D110), found meanwhile too; the disabled list waits for the settings
   const extensionsFolder = join(app.getPath('userData'), 'extensions')
+  const extensionFinder = createFileExtensionFinder({
+    installedDir: extensionsFolder,
+    globalDir: app.getPath('userData'),
+    // The global and repository folders bring no themes and no connectors: those need an installed one
+    implicit: { apiVersion: EXTENSION_API_VERSION, appVersion: app.getVersion(), points: {} },
+    logger,
+  })
   const extensionThemes = createExtensionThemes({
-    finder: createFileExtensionFinder({
-      installedDir: extensionsFolder,
-      globalDir: app.getPath('userData'),
-      // The global and repository folders bring no themes: the user's own are the themes folder
-      implicit: { apiVersion: EXTENSION_API_VERSION, appVersion: app.getVersion(), points: {} },
-      logger,
-    }),
+    finder: extensionFinder,
     // A reader of its own: each one forgets the files its source no longer lists
     reader: createThemeReader({ text: createJsoncSettingsText(), files: stateFiles, logger }),
     appVersion: app.getVersion(),
@@ -345,33 +353,54 @@ app.whenReady().then(async () => {
   let daemonLink: DaemonLink | undefined
   const daemonRequest = async (method: string, params?: unknown) =>
     daemonLink ? daemonLink.request(method, params) : fail(errorBody('DCK-DMN-002'))
-  const implementations = createConnectorConnections({
-    secrets: platform.secrets,
-    checks: createConnectorsGateway({ request: daemonRequest, logger }),
-    profile: profile.profile,
-    account: (id) => ({
-      get: () => storedAccount(settingsStore.get().settings, id),
-      // The settings model drops an empty e-mail, so erasing the account leaves no e-mail behind
-      set: (fields) =>
-        settingsStore.update({
-          connections: { [id]: { url: fields?.url ?? null, email: fields?.email ?? '' } },
-        }),
+  const connectionsOf = (connectors: readonly ConnectorEntry[]) =>
+    createConnectorConnections({
+      secrets: platform.secrets,
+      checks: createConnectorsGateway({ request: daemonRequest, logger }),
+      profile: profile.profile,
+      account: (id) => ({
+        get: () => storedAccount(settingsStore.get().settings, id),
+        // The settings model drops an empty e-mail, so erasing the account leaves no e-mail behind
+        set: (fields) =>
+          settingsStore.update({
+            connections: { [id]: { url: fields?.url ?? null, email: fields?.email ?? '' } },
+          }),
+      }),
+      logger,
+      connectors,
+    })
+  const builtInConnections = connectionsOf(BUILT_IN_DECLARATIONS.map(({ connector }) => connector))
+  // Built again from the catalog whenever an installed extension comes, goes or is approved
+  let installedConnections: ReadonlyMap<string, ConnectionService> = new Map()
+  const allConnections = () => [...builtInConnections, ...installedConnections]
+  const installedExtensions = createInstalledExtensions({
+    finder: extensionFinder,
+    approvals: createApprovalStore({
+      files: stateFiles,
+      path: join(app.getPath('userData'), APPROVALS_FILE),
+      logger,
     }),
-    logger,
-    connectors: BUILT_IN_DECLARATIONS,
+    reloadDaemon: () => daemonRequest('extensions.reload'),
   })
-  // Which connectors are enabled follows `extensions.disabled`; it is read again when that list changes
-  const readCatalog = () =>
-    connectorCatalog({
+  // Which connectors are enabled follows `extensions.disabled` and the installed extensions the user
+  // approved; it is read again when either changes
+  const readCatalog = () => {
+    const next = connectorCatalog({
       appVersion: app.getVersion(),
       connectors: BUILT_IN_DECLARATIONS,
       disabled: new Set(settingsStore.get().settings.extensions.disabled),
+      ...installedExtensions.current(),
     })
+    installedConnections = connectionsOf(
+      [...next.installed].map(([id, installedBy]) => ({ id, installedBy })),
+    )
+    return next
+  }
   let catalog = readCatalog()
   const connections = createConnections({
     connectors: () => catalog.ready,
     disabled: () => catalog.disabled,
-    implementation: (id) => implementations.get(id),
+    implementation: (id) => builtInConnections.get(id) ?? installedConnections.get(id),
     logger,
   })
   const accountOf = (settings: Settings, id: string): ConnectionFields | null =>
@@ -381,7 +410,16 @@ app.whenReady().then(async () => {
   // A disabled connector is configured with no account: its views empty out, its token and address stay
   const configureViews = () => {
     const { settings } = settingsStore.get()
-    for (const id of implementations.keys()) void views.configure(id, accountOf(settings, id))
+    for (const [id] of allConnections()) void views.configure(id, accountOf(settings, id))
+  }
+  // After the daemon read them too, so it already answers for the connectors that came
+  const readInstalledExtensions = async () => {
+    await installedExtensions.read()
+    const listed = (value: typeof catalog) => JSON.stringify([value.ready, value.disabled])
+    const before = listed(catalog)
+    catalog = readCatalog()
+    configureViews()
+    if (listed(catalog) !== before) send(hostChannels.connectionsChanged)
   }
 
   const ipc = createElectronIpc(ipcMain)
@@ -673,7 +711,7 @@ app.whenReady().then(async () => {
       void extensionThemes.reload()
     }
     if (changed.includes('system.updates')) updater.modeChanged()
-    for (const [id, connection] of implementations) {
+    for (const [id, connection] of allConnections()) {
       const prefix = `connections.${id}`
       if (!changed.some((key) => key === prefix || key.startsWith(`${prefix}.`))) continue
       configureViews()
@@ -716,7 +754,10 @@ app.whenReady().then(async () => {
     // A hidden name is the installer's staging, never an extension
     relevant: (name) => !name.startsWith('.'),
     watch: (folder, listener) => watch(folder, listener),
-    onChange: () => void extensionThemes.reload(),
+    onChange: () => {
+      void extensionThemes.reload()
+      void readInstalledExtensions()
+    },
     scheduler: {
       after(milliseconds, task) {
         const timer = setTimeout(task, milliseconds)
@@ -725,6 +766,22 @@ app.whenReady().then(async () => {
     },
     logger,
   })
+
+  // `dck ext approve` writes the approvals beside the settings; only that file matters here
+  const stopWatchingApprovals = watchFolder({
+    folder: app.getPath('userData'),
+    relevant: (name) => name === APPROVALS_FILE,
+    watch: (folder, listener) => watch(folder, listener),
+    onChange: () => void readInstalledExtensions(),
+    scheduler: {
+      after(milliseconds, task) {
+        const timer = setTimeout(task, milliseconds)
+        return () => clearTimeout(timer)
+      },
+    },
+    logger,
+  })
+  void readInstalledExtensions()
 
   const daemonScript = join(__dirname, 'daemon.cjs')
 
@@ -876,6 +933,7 @@ app.whenReady().then(async () => {
     stopWatchingSettings()
     stopWatchingThemes()
     stopWatchingExtensions()
+    stopWatchingApprovals()
     link.stop()
     bridge.killAll()
     files.closeAll()

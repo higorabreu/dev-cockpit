@@ -18,7 +18,12 @@ import type { SettingsClient } from './settings-client.ts'
 import { createSettingsView } from './settings-view.ts'
 
 const api = {
-  connections: { list: async () => [], disabled: async () => [], status: async () => undefined },
+  connections: {
+    list: async () => [],
+    disabled: async () => [],
+    status: async () => undefined,
+    onChange: () => () => undefined,
+  },
   autostart: { isEnabled: async () => false },
   about: { version: async () => '0.9.0', open: () => undefined },
   updates: {

@@ -1298,6 +1298,10 @@ export function createSettingsView(
     if (changed.includes('extensions.disabled')) void loadConnections()
     else if (local === 0) render()
   })
+  // `dck ext install|approve|remove` adds or removes an installed connector while the screen is open
+  api.connections.onChange(() => {
+    if (isOpen()) void loadConnections()
+  })
 
   return {
     open,

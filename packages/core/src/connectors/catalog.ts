@@ -1,10 +1,11 @@
+import { type Approvals, applyApprovals } from '../extension-host/approval.ts'
 import {
   type BuiltInConnector,
   builtInExtensions,
   CONTRIBUTION_POINTS,
   EXTENSION_API_VERSION,
 } from '../extensions/built-in.ts'
-import { contributionsFor, loadExtensions } from '../extensions/load.ts'
+import { contributionsFor, type ExtensionCandidate, loadExtensions } from '../extensions/load.ts'
 import type { DisabledConnector } from '../ports/connections.ts'
 import { type Connector, connectorsPoint } from './connector.ts'
 
@@ -13,6 +14,9 @@ export interface ConnectorCatalog {
   readonly ready: readonly Connector[]
   // Their extension is disabled
   readonly disabled: readonly DisabledConnector[]
+  // The ready and disabled ones an approved installed extension declares, by connector id: its id names
+  // their keyring key
+  readonly installed: ReadonlyMap<string, string>
 }
 
 export interface ConnectorCatalogOptions {
@@ -21,26 +25,44 @@ export interface ConnectorCatalogOptions {
   readonly connectors: readonly BuiltInConnector[]
   // The `extensions.disabled` setting
   readonly disabled: ReadonlySet<string>
+  // The installed extensions found and the user's approvals: only an approved one's connectors are listed
+  readonly installed?: readonly ExtensionCandidate[]
+  readonly approvals?: Approvals
 }
 
-// Only built-in extensions may declare a connector, so the other sources are not read here
+// A connector needs code, so only built-in and installed extensions bring one; the other sources are not read
 export function connectorCatalog(options: ConnectorCatalogOptions): ConnectorCatalog {
-  const report = loadExtensions({
-    candidates: builtInExtensions(options.appVersion, options.connectors),
-    points: CONTRIBUTION_POINTS,
-    disabled: options.disabled,
-    apiVersion: EXTENSION_API_VERSION,
-    appVersion: options.appVersion,
-  })
-  const ready = contributionsFor(report, connectorsPoint).flatMap(
-    (contribution) => contribution.declaration,
+  const found = (options.installed ?? []).filter(({ source }) => source === 'installed')
+  const report = applyApprovals(
+    loadExtensions({
+      candidates: [...builtInExtensions(options.appVersion, options.connectors), ...found],
+      points: CONTRIBUTION_POINTS,
+      disabled: options.disabled,
+      apiVersion: EXTENSION_API_VERSION,
+      appVersion: options.appVersion,
+    }),
+    options.approvals ?? {},
   )
-  const disabled = report.disabled.flatMap((extension) => {
+  const contributions = contributionsFor(report, connectorsPoint)
+  const ready = contributions.flatMap((contribution) => contribution.declaration)
+  // A disabled extension that is not approved stays out: enabling it would bring nothing yet
+  const unapproved = new Set(
+    applyApprovals({ ...report, active: report.disabled }, options.approvals ?? {}).pending,
+  )
+  const declared = report.disabled.flatMap((extension) => {
+    if (unapproved.has(extension)) return []
     const parsed = connectorsPoint.schema.safeParse(extension.declarations.get(connectorsPoint.id))
-    if (!parsed.success) return []
-    return parsed.data.map(({ id, name }) => ({ extension: extension.manifest.id, id, name }))
+    return parsed.success ? [{ extension, declaration: parsed.data }] : []
   })
-  return { ready, disabled }
+  const disabled = declared.flatMap(({ extension, declaration }) =>
+    declaration.map(({ id, name }) => ({ extension: extension.manifest.id, id, name })),
+  )
+  const installed = [...contributions, ...declared].flatMap(({ extension, declaration }) =>
+    extension.source === 'installed'
+      ? declaration.map(({ id }) => [id, extension.manifest.id] as const)
+      : [],
+  )
+  return { ready, disabled, installed: new Map(installed) }
 }
 
 // The connector a view belongs to, among the given ones

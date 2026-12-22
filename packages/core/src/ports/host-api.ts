@@ -123,6 +123,8 @@ export interface HostApi {
     status(id: string): Promise<ConnectionStatus>
     connect(id: string, fields: ConnectionFields, token: string): Promise<ConnectionStatus>
     disconnect(id: string): Promise<ConnectionStatus>
+    // An installed extension came, went, was approved or replaced: the list and the views are read again
+    onChange(listener: () => void): Unsubscribe
   }
   // By view id, as the connectors declared them
   readonly views: {
@@ -294,6 +296,7 @@ export const hostChannels = {
   connectionsStatus: 'connections:status',
   connectionsConnect: 'connections:connect',
   connectionsDisconnect: 'connections:disconnect',
+  connectionsChanged: 'connections:changed',
   externalOpen: 'external:open',
   externalOpenLink: 'external:open-link',
   pathsResolve: 'paths:resolve',

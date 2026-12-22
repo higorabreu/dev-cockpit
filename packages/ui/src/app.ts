@@ -1639,6 +1639,8 @@ export async function startApp(
   showWorkWaiting(0)
   void viewsView.warm()
   api.window.onShown(() => void viewsView.warm())
+  // An installed connector came or went: its tabs and the Work dot follow
+  api.connections.onChange(() => void viewsView.warm())
   api.window.onOpenSettings(() => settingsView.open())
   api.updates.onChange((update) => updateNotice.show(update))
   api.quit.onAsk((running) => quitCard.ask(running))

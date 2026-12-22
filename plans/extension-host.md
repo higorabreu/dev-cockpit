@@ -552,8 +552,14 @@ per task.
   will also send `extensions.reload` before it configures, so it never races the CLI's. Bundled, the host
   script is `extension-host.cjs` beside `daemon.cjs`, and `../app/extension-host.cjs` from the packaged
   CLI's `cli/daemon-process.mjs`.
-- [ ] XH-T15. The window lists installed connectors in Connections and Work (a non-recursive watch of
+- [x] XH-T15. The window lists installed connectors in Connections and Work (a non-recursive watch of
   `extensions/` and of the approvals file, shared with the themes watch if it has landed). (H18)
+  Refined while building: `connectorCatalog` takes the installed candidates and the approvals and also
+  names, for each approved installed connector (enabled or disabled), the extension whose id goes in its
+  keyring key. A disabled extension that is not approved is not offered to enable, since enabling it would
+  bring nothing. The window reads the extensions, waits for the daemon's `extensions.reload`, then reads
+  the catalog and configures the views, and tells the interface through `connections:changed` only when
+  the list changed. The approvals file is watched in the data folder by its name.
 - [ ] XH-T16. The `EXT` and `CON` codes above, both catalogs; those of the host and the proxy arrived in
   step 4. (H24)
 - [ ] XH-T17. `examples/extensions/acme-tracker` (one bundled file, an `issue` view against a fake

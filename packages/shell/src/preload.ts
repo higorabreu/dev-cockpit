@@ -94,6 +94,7 @@ const api: HostApi = {
     connect: (id, fields, token) =>
       ipcRenderer.invoke(hostChannels.connectionsConnect, { id, fields, token }),
     disconnect: (id) => ipcRenderer.invoke(hostChannels.connectionsDisconnect, id),
+    onChange: (listener) => subscribe<[]>(hostChannels.connectionsChanged, listener),
   },
   external: {
     open: (url) => ipcRenderer.send(hostChannels.externalOpen, url),

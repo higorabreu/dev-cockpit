@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { type Approvals, approve, provenanceOf } from '../extension-host/approval.ts'
+import type { ExtensionCandidate } from '../extensions/load.ts'
 import {
   BUILT_IN_CONNECTOR_DECLARATIONS,
   TRACKER_CONNECTOR,
@@ -117,5 +119,85 @@ describe('connectedFirst', () => {
 
   it('should keep the given order when none has an account', () => {
     expect(ids(connectedFirst(all, () => false))).toEqual(['github', 'gitlab', 'jira'])
+  })
+})
+
+describe('connectorCatalog with an installed code extension', () => {
+  const LOCATION = '/home/ana/.config/dev-cockpit/extensions/acme.tracker'
+  const RECORD = { kind: 'folder', path: '/home/ana/src/acme-tracker' }
+  const tracker = { ...TRACKER_CONNECTOR, id: 'acme-tracker' }
+  const candidate = (permissions: readonly string[] = ['connection']): ExtensionCandidate => ({
+    source: 'installed',
+    location: LOCATION,
+    record: RECORD,
+    manifest: {
+      id: 'acme.tracker',
+      name: 'Acme Tracker',
+      version: '1.0.0',
+      apiVersion: 1,
+      engines: { dck: '>=0.3.0' },
+      main: 'extension.mjs',
+      permissions: { network: permissions },
+      contributes: { connectors: [tracker] },
+    },
+  })
+  const approved = approve(
+    {},
+    'acme.tracker',
+    {
+      version: '1.0.0',
+      main: true,
+      permissions: { network: ['connection'] },
+      provenance: provenanceOf(RECORD, LOCATION),
+    },
+    '2026-12-01T10:00:00.000Z',
+  )
+  const installedCatalog = (
+    options: { approvals?: Approvals; disabled?: string[]; candidate?: ExtensionCandidate } = {},
+  ) =>
+    connectorCatalog({
+      appVersion: '0.3.0',
+      connectors: BUILT_IN_CONNECTOR_DECLARATIONS,
+      disabled: new Set(options.disabled ?? []),
+      installed: [options.candidate ?? candidate()],
+      approvals: options.approvals ?? approved,
+    })
+
+  it('should offer its connector after the built-in ones and name its extension when it is approved', () => {
+    const result = installedCatalog()
+
+    expect(result.ready.map(({ id }) => id)).toEqual(['github', 'gitlab', 'jira', 'acme-tracker'])
+    expect([...result.installed]).toEqual([['acme-tracker', 'acme.tracker']])
+  })
+
+  it('should leave its connector out when the extension is not approved', () => {
+    const result = installedCatalog({ approvals: {} })
+
+    expect(result.ready.map(({ id }) => id)).toEqual(['github', 'gitlab', 'jira'])
+    expect(result.installed.size).toBe(0)
+  })
+
+  it('should leave its connector out when an update asks for more than was approved', () => {
+    const result = installedCatalog({ candidate: candidate(['connection', 'api.example.com']) })
+
+    expect(result.installed.size).toBe(0)
+  })
+
+  it('should list its connector as disabled only when it is approved', () => {
+    const approvedResult = installedCatalog({ disabled: ['acme.tracker'] })
+    const unapproved = installedCatalog({ disabled: ['acme.tracker'], approvals: {} })
+
+    expect(approvedResult.disabled).toEqual([
+      { extension: 'acme.tracker', id: 'acme-tracker', name: 'Acme Tracker' },
+    ])
+    expect([...approvedResult.installed]).toEqual([['acme-tracker', 'acme.tracker']])
+    expect(unapproved.disabled).toEqual([])
+    expect(unapproved.installed.size).toBe(0)
+  })
+
+  it('should not read a connector from a repository folder when one declares it', () => {
+    const repository = { ...candidate(), source: 'repository' as const }
+
+    expect(installedCatalog({ candidate: repository }).installed.size).toBe(0)
   })
 })
