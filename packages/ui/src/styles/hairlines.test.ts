@@ -30,6 +30,7 @@ const bodyOf = (file: string, selector: string) =>
 const bars = [
   { file: 'layout.css', selector: '#bar', size: 'var(--size-bar)' },
   { file: 'panel.css', selector: '.phead', size: 'var(--size-header)' },
+  { file: 'panel.css', selector: '#rail-head', size: 'var(--size-header)' },
   { file: 'file-view.css', selector: '.fv-head', size: 'var(--size-header)' },
   { file: 'review.css', selector: '.rv-head', size: 'var(--size-header)' },
 ]
@@ -89,5 +90,14 @@ describe('hairlines', () => {
     expect(bodyOf('panel.css', '.pscroll > :first-child > .psec:first-child')).toMatch(
       /border-top:\s*0/,
     )
+  })
+
+  it('should carry the panel header divider over the rail and only hide its color when the panel closes', () => {
+    expect(bodyOf('panel.css', '#rail-head')).toContain(
+      'border-bottom: var(--size-hairline) solid var(--line)',
+    )
+    expect(declarations(bodyOf('panel.css', '#dock[data-open="false"] #rail-head'))).toEqual([
+      'border-bottom-color: transparent',
+    ])
   })
 })

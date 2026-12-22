@@ -32,7 +32,7 @@
 #rail {
   flex: none;
   width: 40px;
-  padding: 8px 0;
+  padding: 0 0 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -41,14 +41,17 @@
 }
 
 #rail-top {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
+  align-self: stretch;
 }
 
-#rail-panel {
-  margin-bottom: 6px;
+/* The path's header goes on over the rail: the button that opens the panel sits beside the path, and the
+   path's own divider sets it apart from the sections */
+#rail-head {
+  box-sizing: border-box;
+  height: var(--size-header);
+  display: grid;
+  place-items: center;
+  border-bottom: var(--size-hairline) solid var(--line);
 }
 
 #rail-panel .pfill {
@@ -60,6 +63,7 @@
 }
 
 #rail-sections {
+  padding-top: 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -77,10 +81,16 @@
   border-left: 0;
 }
 
+/* Only the color goes, so the buttons stay where they are */
+#dock[data-open="false"] #rail-head {
+  border-bottom-color: transparent;
+}
+
 #rail button {
   position: relative;
   width: 30px;
   height: 30px;
+  padding: 0;
   display: grid;
   place-items: center;
   border: 0;
@@ -96,8 +106,17 @@
 }
 
 #rail button[aria-expanded="true"] {
-  background: var(--tab-active);
   color: var(--fg);
+}
+
+/* The panel button is not a section: its icon alone says the panel is open */
+#rail button[aria-expanded="true"]:not(#rail-panel) {
+  background: var(--tab-active);
+}
+
+/* Odd, as the header is without its divider: the icon lands on whole pixels */
+#rail-head button {
+  height: 27px;
 }
 
 #rail button:focus-visible {
@@ -105,25 +124,25 @@
   outline-offset: -2px;
 }
 
-/* A window under 270 pixels leaves the rail less than its 218: the buttons shrink to the tab bar's 26 so
-   every one still fits, and nothing it holds ever paints over the tab bar */
-@media (max-height: 270px) {
+/* A window under 292 pixels leaves the rail less than its 248: the buttons under the header shrink to the
+   tab bar's 26 so every one still fits, and nothing it holds ever paints over the tab bar */
+@media (max-height: 291px) {
   #rail {
-    padding: 4px 0;
+    padding-bottom: 2px;
     overflow: hidden;
   }
 
-  #rail-top,
+  #rail-sections {
+    padding-top: 2px;
+  }
+
   #rail-sections,
   #rail-actions {
     gap: 2px;
   }
 
-  #rail-panel {
-    margin-bottom: 2px;
-  }
-
-  #rail button {
+  #rail-sections button,
+  #rail-actions button {
     width: 26px;
     height: 26px;
   }

@@ -233,6 +233,9 @@ notice (a stopped container is a state, not a problem, and open ports were remov
 Code's Source Control: collapsible groups with counts (Staged, Changes, to push, Submodules), a file
 row with name, dimmed folder beside it and a state letter on the right (M, A, D, U, with D struck
 through), and commits to push as a short list.
+**The rail's top:** the button that opens the panel is not a section, so the path's divider goes on over
+the rail and sets it apart, on the one line the file view and the review also share. It has no open
+background, which marks an open section.
 **Out of this round:** run time per tab, exit code, merge or rebase in progress, commit conformance,
 project commands, notes per project and contextual shortcuts. MRs, pipeline and ticket title depend on
 the milestone 2 connectors.
