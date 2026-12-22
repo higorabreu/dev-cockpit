@@ -138,6 +138,18 @@ describe('createFileExtensionFinder, installed', () => {
     expect(candidate?.l10n).toEqual({ en: { tasks: 'Tasks' }, 'pt-BR': { tasks: 'Tarefas' } })
   })
 
+  it('should keep the install record when the extension was installed by dck', async () => {
+    const location = await install('acme.tracker', manifestFor('acme.tracker'))
+    await writeFile(
+      join(location, '.dck-source.json'),
+      '{"kind":"folder","path":"/home/ana/src/t"}',
+    )
+
+    const [candidate] = await finder().find()
+
+    expect(candidate?.record).toEqual({ kind: 'folder', path: '/home/ana/src/t' })
+  })
+
   it('should skip a subfolder silently when it has no manifest file', async () => {
     await folder('extensions', 'notes')
     await writeFile(join(root, 'extensions', 'readme.txt'), 'not an extension')

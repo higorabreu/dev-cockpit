@@ -3,6 +3,7 @@ import { findRepositoryRoot } from '@dck/adapter-extension-files'
 import { createJsoncSettingsText } from '@dck/adapter-jsonc'
 import { createNodeStateFiles } from '@dck/adapter-node-fs'
 import {
+  checkProfile,
   createTranslator,
   environmentLanguages,
   localeFor,
@@ -10,6 +11,7 @@ import {
   silentLogger,
   type Translate,
 } from '@dck/core'
+import { systemSecretStore } from '@dck/daemon/secret-store'
 import packageJson from '../package.json' with { type: 'json' }
 import { type CliDeps, runCli } from './cli.ts'
 import { createExtDeps } from './ext/deps.ts'
@@ -44,6 +46,7 @@ export async function runFullCli(
 ): Promise<number> {
   const { configDir, ...io } = options
   const settingsText = createJsoncSettingsText()
+  const profile = checkProfile(process.env.DCK_PROFILE, silentLogger)
   return runCli(args, {
     ...io,
     t: await translatorForUser(configDir, settingsText),
@@ -58,6 +61,12 @@ export async function runFullCli(
       writeFile: async (path, text) => (await stateFiles.write(path, text)).ok,
       cwd: process.cwd(),
       fetch: globalThis.fetch,
+      stateFiles,
+      // Created on first use: only `remove` touches the keyring, and only for a connector's token
+      secrets: { delete: (key) => systemSecretStore().delete(key) },
+      // An invalid profile keeps its raw name, so its keys never match the default profile's tokens
+      profile: profile.kind === 'invalid' ? process.env.DCK_PROFILE : profile.profile,
+      now: () => new Date(),
       ...createPrompt({ input: process.stdin, output: process.stderr }),
     }),
   })

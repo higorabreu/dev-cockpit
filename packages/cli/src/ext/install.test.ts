@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { createJsoncSettingsText } from '@dck/adapter-jsonc'
+import { createNodeStateFiles } from '@dck/adapter-node-fs'
 import type { GitAnswer, GitRun } from '@dck/adapter-node-git'
 import { createTranslator, type Locale, silentLogger } from '@dck/core'
-import { type TarEntry, tarOf } from '@dck/core/testing'
+import { MemorySecretStore, type TarEntry, tarOf } from '@dck/core/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { EXIT } from '../exit-codes.ts'
 import { runExtCommand } from './commands.ts'
@@ -73,6 +74,10 @@ async function run(args: string[], options: Options = {}) {
     },
     fetch: options.fetch ?? (() => Promise.reject(new Error('invariant: no network here'))),
     runGit: options.runGit ?? (() => Promise.reject(new Error('invariant: no git here'))),
+    stateFiles: createNodeStateFiles(),
+    secrets: new MemorySecretStore(),
+    profile: undefined,
+    now: () => new Date('2026-12-01T10:00:00.000Z'),
   })
   const io = {
     out: (text: string) => void out.push(text),
@@ -140,6 +145,10 @@ describe('dck ext install from a folder', () => {
         interactive: false,
         ask: async () => '',
         fetch: () => Promise.reject(new Error('invariant: no network here')),
+        stateFiles: createNodeStateFiles(),
+        secrets: new MemorySecretStore(),
+        profile: undefined,
+        now: () => new Date('2026-12-01T10:00:00.000Z'),
       }),
     )
 

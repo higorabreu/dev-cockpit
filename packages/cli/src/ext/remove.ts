@@ -1,7 +1,13 @@
 import { basename } from 'node:path'
-import type { LoadReport, Translate } from '@dck/core'
+import {
+  connectorsPoint,
+  connectorTokenKey,
+  type LoadReport,
+  type Translate,
+  withoutApproval,
+} from '@dck/core'
 import { EXIT } from '../exit-codes.ts'
-import type { InstallDeps } from './install.ts'
+import type { ExtDeps } from './commands.ts'
 import { describeFailure } from './text.ts'
 
 interface Io {
@@ -37,12 +43,26 @@ export function findRemoval(report: LoadReport, id: string): Removal {
   return builtIn ? { kind: 'built-in' } : { kind: 'unknown' }
 }
 
-// No question, like `npm uninstall`: it only touches the app's own folder, and the disabled list stays
+// The keyring keys of the connectors the extension declared; a refused copy declared none the loader trusts
+function tokenKeysOf(report: LoadReport, id: string, profile: string | undefined): string[] {
+  return [...report.active, ...report.disabled, ...report.shadowed.map((entry) => entry.extension)]
+    .filter((extension) => extension.source === 'installed' && extension.manifest.id === id)
+    .flatMap((extension) => {
+      const parsed = connectorsPoint.schema.safeParse(
+        extension.declarations.get(connectorsPoint.id),
+      )
+      return parsed.success ? parsed.data : []
+    })
+    .map((connector) => connectorTokenKey(connector.id, profile, id))
+}
+
+// No question, like `npm uninstall`: it only touches the app's own folder, and the disabled list stays.
+// The approval and the tokens go with it, so installing the same id again starts from nothing (D41)
 export async function runRemove(
   id: string,
   report: LoadReport,
   io: Io,
-  deps: Pick<InstallDeps, 'folders'>,
+  deps: Pick<ExtDeps, 'folders' | 'approvals' | 'secrets' | 'profile'>,
 ): Promise<number> {
   const { t } = io
   const removal = findRemoval(report, id)
@@ -54,10 +74,26 @@ export async function runRemove(
     io.err(`${t('cli.ext.remove.notInstalled', { id })}\n`)
     return EXIT.usage
   }
+  const keys = tokenKeysOf(report, id, deps.profile)
   for (const location of removal.locations) {
     const removed = await deps.folders.remove(location)
     if (!removed.ok) {
       io.err(`${describeFailure(removed.error, t)}\n`)
+      return EXIT.failed
+    }
+  }
+  const approvals = await deps.approvals.read()
+  if (approvals[id] !== undefined) {
+    const written = await deps.approvals.write(withoutApproval(approvals, id))
+    if (!written.ok) {
+      io.err(`${describeFailure(written.error, t)}\n`)
+      return EXIT.failed
+    }
+  }
+  for (const key of keys) {
+    const deleted = await deps.secrets.delete(key)
+    if (!deleted.ok) {
+      io.err(`${describeFailure(deleted.error, t)}\n`)
       return EXIT.failed
     }
   }

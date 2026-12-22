@@ -10,6 +10,7 @@ import {
   type Logger,
   MANIFEST_FILE,
   parseExtensionL10n,
+  SOURCE_FILE,
   silentLogger,
 } from '@dck/core'
 
@@ -108,6 +109,18 @@ export function createFileExtensionFinder(options: FileExtensionFinderOptions): 
     }
   }
 
+  // The install's record; an unreadable one binds the approval to the folder, as a hand-made copy does
+  async function readRecord(file: string): Promise<unknown> {
+    const text = await files.readFile(file)
+    if (text === undefined) return undefined
+    try {
+      return JSON.parse(text)
+    } catch {
+      logger.warn('extension install record is not valid json', { file })
+      return undefined
+    }
+  }
+
   // Read in full before parsing, so the parser stays synchronous and shared with the install
   async function l10nIn(location: string): Promise<ExtensionL10n | undefined> {
     const texts = new Map<string, string>()
@@ -132,7 +145,16 @@ export function createFileExtensionFinder(options: FileExtensionFinderOptions): 
       if (!content.some((entry) => entry.name === MANIFEST_FILE)) continue
       const manifest = await readManifest(join(location, MANIFEST_FILE))
       const l10n = await l10nIn(location)
-      candidates.push({ source: 'installed', location, manifest, ...(l10n && { l10n }) })
+      const record = content.some((entry) => entry.name === SOURCE_FILE)
+        ? await readRecord(join(location, SOURCE_FILE))
+        : undefined
+      candidates.push({
+        source: 'installed',
+        location,
+        manifest,
+        ...(l10n && { l10n }),
+        ...(record !== undefined && { record }),
+      })
     }
     return candidates
   }

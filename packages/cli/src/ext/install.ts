@@ -1,4 +1,7 @@
 import {
+  type ApprovalRequest,
+  approvalGrowth,
+  approve,
   builtInExtensions,
   CONTRIBUTION_POINTS,
   checkPackage,
@@ -13,6 +16,7 @@ import {
   type InstallChange,
   type InstallPlan,
   type InstallSource,
+  isCovered,
   type NpmRelease,
   ok,
   PACKUMENT_ACCEPT,
@@ -21,6 +25,7 @@ import {
   parseInstallSource,
   pickRelease,
   planInstall,
+  provenanceOf,
   type Result,
   readTar,
   type SourceRecord,
@@ -29,6 +34,7 @@ import {
   withoutPackagePrefix,
 } from '@dck/core'
 import { EXIT } from '../exit-codes.ts'
+import { AFFIRMATIVE, permissionRows } from './approve.ts'
 import type { ExtDeps } from './commands.ts'
 import { describeFailure, formatContributions, printable } from './text.ts'
 
@@ -61,8 +67,8 @@ interface Fetched {
 }
 
 const YES_FLAGS = new Set(['--yes', '-y'])
-// Both languages' words are accepted in both, so a habit from one never reads as a refusal
-const AFFIRMATIVE = new Set(['y', 'yes', 's', 'sim'])
+// Also allows the extension to run code; implies --yes, so a script says it out loud (Q8)
+const APPROVE_FLAG = '--approve'
 
 async function fromFolder(
   path: string,
@@ -141,17 +147,29 @@ function changeLine(change: InstallChange, t: Translate): string | undefined {
   return t(`cli.ext.install.change.${change.kind}`, { version: change.from })
 }
 
-function question(plan: InstallPlan, t: Translate): string {
+// One question covers both writing the extension and letting it run, when it runs code not yet approved
+function question(plan: InstallPlan, runsCode: boolean, t: Translate): string {
   const { id, version } = plan.manifest
   const { change } = plan
-  if (change.kind === 'new') return t('cli.ext.install.ask.new', { id, version })
-  if (change.kind === 'reinstall') return t('cli.ext.install.ask.reinstall', { id, version })
-  return t('cli.ext.install.ask.replace', { id, version, from: change.from })
+  if (change.kind === 'new') {
+    return t(runsCode ? 'cli.ext.install.ask.newCode' : 'cli.ext.install.ask.new', { id, version })
+  }
+  if (change.kind === 'reinstall') {
+    const key = runsCode ? 'cli.ext.install.ask.reinstallCode' : 'cli.ext.install.ask.reinstall'
+    return t(key, { id, version })
+  }
+  const key = runsCode ? 'cli.ext.install.ask.replaceCode' : 'cli.ext.install.ask.replace'
+  return t(key, { id, version, from: change.from })
 }
 
 export function formatInstallSummary(
   plan: InstallPlan,
-  fetched: { readonly from: string; readonly location: string },
+  fetched: {
+    readonly from: string
+    readonly location: string
+    // What running it asks for, when it has code
+    readonly request?: ApprovalRequest
+  },
   t: Translate,
 ): string[] {
   const { manifest } = plan
@@ -159,9 +177,14 @@ export function formatInstallSummary(
     from: t('cli.ext.install.label.from'),
     adds: t('cli.ext.install.label.adds'),
     into: t('cli.ext.install.label.into'),
+    ...(fetched.request && { permissions: t('cli.ext.install.label.permissions') }),
   }
   const width = Math.max(...Object.values(labels).map((label) => label.length))
   const field = (label: string, value: string) => `  ${label.padEnd(width)}  ${value}`
+  const permissions =
+    fetched.request && labels.permissions !== undefined
+      ? permissionRows(fetched.request, field(labels.permissions, ''), t)
+      : []
   const adds =
     plan.contributions.length === 0
       ? t('cli.ext.install.addsNothing')
@@ -173,6 +196,7 @@ export function formatInstallSummary(
     field(labels.from, fetched.from),
     field(labels.adds, adds),
     field(labels.into, fetched.location),
+    ...permissions,
     ...(change === undefined ? [] : [`  ${change}`]),
   ].map(printable)
 }
@@ -184,8 +208,9 @@ const exitFor = (error: ErrorBody) =>
 
 export async function runInstall(args: readonly string[], io: Io, deps: ExtDeps): Promise<number> {
   const { t } = io
-  const yes = args.some((arg) => YES_FLAGS.has(arg))
-  const positional = args.filter((arg) => !YES_FLAGS.has(arg))
+  const approveFlag = args.includes(APPROVE_FLAG)
+  const yes = approveFlag || args.some((arg) => YES_FLAGS.has(arg))
+  const positional = args.filter((arg) => !YES_FLAGS.has(arg) && arg !== APPROVE_FLAG)
   const [text, ...extra] = positional
   if (text === undefined || extra.length > 0) {
     io.err(`${t('cli.ext.usage')}\n`)
@@ -228,13 +253,23 @@ export async function runInstall(args: readonly string[], io: Io, deps: ExtDeps)
       : checkReleaseVersion(plan.value.manifest.version, release)
   if (!agreed.ok) return failed(agreed.error)
 
-  const { id, version } = plan.value.manifest
+  const { id, version, main, permissions } = plan.value.manifest
   const location = deps.folders.locationOf(id)
-  io.out(
-    `${formatInstallSummary(plan.value, { from: fetched.value.from, location }, t).join('\n')}\n`,
-  )
+  const request: ApprovalRequest | undefined =
+    main === undefined
+      ? undefined
+      : {
+          version,
+          main: true,
+          permissions: permissions ?? { network: [] },
+          provenance: provenanceOf(fetched.value.record, location),
+        }
+  const approvals = await deps.approvals.read()
+  const unapproved = request !== undefined && !isCovered(approvalGrowth(approvals[id], request))
+  const summary = { from: fetched.value.from, location, ...(request && { request }) }
+  io.out(`${formatInstallSummary(plan.value, summary, t).join('\n')}\n`)
   if (!yes) {
-    const answer = await deps.ask(printable(question(plan.value, t)))
+    const answer = await deps.ask(printable(question(plan.value, unapproved, t)))
     if (!AFFIRMATIVE.has(answer.trim().toLowerCase())) {
       io.out(`${t('cli.ext.install.declined')}\n`)
       return EXIT.failed
@@ -244,6 +279,13 @@ export async function runInstall(args: readonly string[], io: Io, deps: ExtDeps)
   const written = await deps.folders.install(id, plan.value.files, plan.value.replacing)
   if (!written.ok) return failed(written.error)
   io.out(`${printable(t('cli.ext.install.done', { id, version }))}\n`)
+  // Answering the question on a terminal, or --approve, allows the code; --yes alone never does
+  if (unapproved && request !== undefined && (!yes || approveFlag)) {
+    const recorded = await deps.approvals.write(approve(approvals, id, request, deps.now()))
+    if (!recorded.ok) return failed(recorded.error)
+  } else if (unapproved) {
+    io.out(`${printable(t('cli.ext.install.needsApproval', { id }))}\n`)
+  }
   if (plan.value.disabled) io.out(`${printable(t('cli.ext.install.stillDisabled', { id }))}\n`)
   return EXIT.ok
 }

@@ -235,7 +235,7 @@ export const ptBR = {
   'cli.startDaemon': 'Inicie o daemon com: dck daemon',
   'cli.noWindow': 'Nenhuma janela está conectada ao daemon.',
   'cli.ext.usage':
-    'Uso: dck ext list | install <pasta|endereço git|pacote npm> [--yes] | remove <id> | enable <id> | disable <id>',
+    'Uso: dck ext list | install <pasta|endereço git|pacote npm> [--yes] [--approve] | approve <id> [--yes] | remove <id> | enable <id> | disable <id>',
   'cli.ext.enabled': '{id} ativada',
   'cli.ext.disabled': '{id} desativada',
   'cli.ext.unknown': 'Nenhuma extensão tem o id {id}. Veja dck ext list.',
@@ -274,6 +274,27 @@ export const ptBR = {
   'cli.ext.remove.builtIn':
     '{id} acompanha o aplicativo e não pode ser removida. Desative-a com dck ext disable {id}.',
   'cli.ext.remove.notInstalled': 'Nenhuma extensão instalada tem o id {id}. Veja dck ext list.',
+  'cli.ext.state.needsApproval': 'aguarda aprovação',
+  'cli.ext.install.label.permissions': 'Permissões',
+  'cli.ext.permission.code': 'Executa código neste computador com os direitos do seu usuário',
+  'cli.ext.permission.connection': 'Conecta-se ao endereço informado na conta',
+  'cli.ext.permission.host': 'Conecta-se a {host}',
+  'cli.ext.install.ask.newCode': 'Instalar {id} {version} e permitir que execute código? [s/N] ',
+  'cli.ext.install.ask.reinstallCode':
+    'Reinstalar {id} {version} e permitir que execute código? [s/N] ',
+  'cli.ext.install.ask.replaceCode':
+    'Substituir {id} {from} por {version} e permitir que execute código? [s/N] ',
+  'cli.ext.install.needsApproval':
+    '{id} não é executada até ser aprovada. Aprove-a com dck ext approve {id}.',
+  'cli.ext.approve.ask': 'Permitir que {id} execute código? [s/N] ',
+  'cli.ext.approve.growth': 'Novo desde a última aprovação:',
+  'cli.ext.approve.growth.source': 'Vem de uma origem diferente da aprovada',
+  'cli.ext.approve.done': '{id} aprovada',
+  'cli.ext.approve.already': '{id} já está aprovada.',
+  'cli.ext.approve.noCode': '{id} não executa código e não precisa de aprovação.',
+  'cli.ext.approve.declined': 'Nada foi aprovado.',
+  'cli.ext.approve.needsYes':
+    'Não há terminal para confirmar a aprovação. Adicione --yes para aprovar sem perguntar.',
   'cli.ext.install.stillDisabled': '{id} continua desativada. Ative-a com dck ext enable {id}.',
 
   'menu.system.settings': 'Configurações',

@@ -23,6 +23,7 @@ import type {
   Scheduler,
   Screen,
   SecretStore,
+  StateFiles,
   TranscriptFiles,
   UpdateInstaller,
 } from '../ports/index.ts'
@@ -372,4 +373,31 @@ export class MemoryTranscriptFiles implements TranscriptFiles {
   }
 
   private readonly watchers = new Map<string, Set<() => void>>()
+}
+
+// State files in memory by path; a path in `unreadable` fails as a disk error would
+export class MemoryStateFiles implements StateFiles {
+  readonly files = new Map<string, string>()
+  readonly unreadable = new Set<string>()
+
+  async read(path: string) {
+    if (this.unreadable.has(path)) return fail(errorBody('DCK-FIL-001', path))
+    return ok(this.files.get(path))
+  }
+  async write(path: string, text: string) {
+    this.files.set(path, text)
+    return ok(undefined)
+  }
+  async list(folder: string) {
+    const prefix = `${folder}/`
+    return ok(
+      [...this.files.keys()]
+        .filter((path) => path.startsWith(prefix) && !path.slice(prefix.length).includes('/'))
+        .map((path) => path.slice(prefix.length)),
+    )
+  }
+  async size(path: string) {
+    const text = this.files.get(path)
+    return ok(text === undefined ? undefined : new TextEncoder().encode(text).length)
+  }
 }

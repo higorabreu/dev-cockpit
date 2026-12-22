@@ -532,9 +532,15 @@ per task.
   extension is disabled; `permissions` without `main` and a `main` the package does not hold are
   DCK-EXT-001 at install; the `main` path is a `.js`, `.mjs` or `.cjs` file inside the folder (no `..`,
   absolute path, drive or backslash); an installed connector may still use a key of the app's catalogs.
-- [ ] XH-T13. Approvals: `approval.ts` (when a record holds, what grew), the store in
+- [x] XH-T13. Approvals: `approval.ts` (when a record holds, what grew), the store in
   `extension-approvals.json`, `dck ext approve`, `needs approval` in `dck ext list`, the install summary
   lines, `--approve`, `remove` deleting the record and the tokens. (H6, H21, H23)
+  Refined while building: the finder carries `.dck-source.json` as the candidate's record and the loader
+  turns it into the extension's provenance, so every reader (CLI, daemon, window) decides alike with
+  `applyApprovals`; an unreadable or invalid approvals file approves nothing and is logged; an upgrade
+  whose approval still covers it asks the plain install question; the install and approve tests live in
+  `cli/src/ext/approve.test.ts`. The "needs approval" state is a line of `dck ext list` and of the install,
+  not an error code: no request fails for it, since an unapproved connector is never configured.
 - [ ] XH-T14. Daemon discovery of approved code extensions (the extensions folder through the finder,
   the approvals file), `extensions.reload` sent by `dck ext install|remove|approve` (a disabled one is
   simply no longer configured by the window, as today), `DAEMON_PROTOCOL` 8; host-backed connectors in the

@@ -2,7 +2,9 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createJsoncSettingsText } from '@dck/adapter-jsonc'
+import { createNodeStateFiles } from '@dck/adapter-node-fs'
 import { createTranslator, silentLogger } from '@dck/core'
+import { MemorySecretStore } from '@dck/core/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { runCli } from '../cli.ts'
 import { createExtDeps } from './deps.ts'
@@ -45,6 +47,10 @@ const deps = () =>
     interactive: false,
     ask: async () => '',
     fetch: () => Promise.reject(new Error('invariant: these tests reach no network')),
+    stateFiles: createNodeStateFiles(),
+    secrets: new MemorySecretStore(),
+    profile: undefined,
+    now: () => new Date('2026-12-01T10:00:00.000Z'),
   })
 
 async function list() {

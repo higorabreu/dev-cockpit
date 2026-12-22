@@ -1,15 +1,23 @@
 import {
+  type Approvals,
   BUILT_IN_EXTENSION_ID,
   builtInExtension,
   CONTRIBUTION_POINTS,
+  createApprovalStore,
   createTranslator,
   EXTENSION_API_VERSION,
   type ExtensionCandidate,
   type ExtensionSource,
   type Locale,
   loadExtensions,
+  serializeApprovals,
+  silentLogger,
 } from '@dck/core'
-import { BUILT_IN_CONNECTOR_DECLARATIONS } from '@dck/core/testing'
+import {
+  BUILT_IN_CONNECTOR_DECLARATIONS,
+  MemorySecretStore,
+  MemoryStateFiles,
+} from '@dck/core/testing'
 import { describe, expect, it } from 'vitest'
 import { EXIT, runCli } from '../cli.ts'
 import { formatExtensionList, runExtCommand, type SaveDisabled } from './commands.ts'
@@ -50,8 +58,16 @@ const report = (candidates: readonly ExtensionCandidate[], disabled: string[] = 
 
 function setup(
   candidates: readonly ExtensionCandidate[],
-  options: { disabled?: string[]; locale?: Locale; save?: SaveDisabled } = {},
+  options: {
+    disabled?: string[]
+    locale?: Locale
+    save?: SaveDisabled
+    approvals?: Approvals
+  } = {},
 ) {
+  const files = new MemoryStateFiles()
+  const approvalsFile = '/home/ana/.config/dck/extension-approvals.json'
+  if (options.approvals) files.files.set(approvalsFile, serializeApprovals(options.approvals))
   const out: string[] = []
   const err: string[] = []
   const saved: string[][] = []
@@ -85,6 +101,10 @@ function setup(
     git: {
       snapshot: () => Promise.reject(new Error('invariant: these tests reach no network')),
     },
+    approvals: createApprovalStore({ files, path: approvalsFile, logger: silentLogger }),
+    secrets: new MemorySecretStore(),
+    profile: undefined,
+    now: () => '2026-12-01T10:00:00.000Z',
   }
   return { run: (args: string[]) => runExtCommand(args, io, deps), deps, out, err, saved }
 }
@@ -230,7 +250,7 @@ describe('runExtCommand', () => {
 
     expect(code).toBe(EXIT.ok)
     expect(err.join('')).toBe(
-      'Usage: dck ext list | install <folder|git address|npm package> [--yes] | remove <id> | enable <id> | disable <id>\n',
+      'Usage: dck ext list | install <folder|git address|npm package> [--yes] [--approve] | approve <id> [--yes] | remove <id> | enable <id> | disable <id>\n',
     )
   })
 
@@ -294,7 +314,7 @@ describe('runExtCommand', () => {
 
     expect(code).toBe(EXIT.usage)
     expect(cli.err.join('')).toBe(
-      'Usage: dck ext list | install <folder|git address|npm package> [--yes] | remove <id> | enable <id> | disable <id>\n',
+      'Usage: dck ext list | install <folder|git address|npm package> [--yes] [--approve] | approve <id> [--yes] | remove <id> | enable <id> | disable <id>\n',
     )
     expect(cli.out).toEqual([])
   })
@@ -306,7 +326,7 @@ describe('runExtCommand', () => {
 
     expect(code).toBe(EXIT.usage)
     expect(cli.err.join('')).toBe(
-      'Uso: dck ext list | install <pasta|endereço git|pacote npm> [--yes] | remove <id> | enable <id> | disable <id>\n',
+      'Uso: dck ext list | install <pasta|endereço git|pacote npm> [--yes] [--approve] | approve <id> [--yes] | remove <id> | enable <id> | disable <id>\n',
     )
   })
 })

@@ -2,7 +2,9 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createJsoncSettingsText } from '@dck/adapter-jsonc'
+import { createNodeStateFiles } from '@dck/adapter-node-fs'
 import { createTranslator, type Locale, silentLogger } from '@dck/core'
+import { MemorySecretStore } from '@dck/core/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { EXIT } from '../exit-codes.ts'
 import { runExtCommand } from './commands.ts'
@@ -50,6 +52,10 @@ async function run(args: string[], locale: Locale = 'en') {
     interactive: false,
     ask: () => Promise.reject(new Error('invariant: remove never asks')),
     fetch: () => Promise.reject(new Error('invariant: no network here')),
+    stateFiles: createNodeStateFiles(),
+    secrets: new MemorySecretStore(),
+    profile: undefined,
+    now: () => new Date('2026-12-01T10:00:00.000Z'),
   })
   const io = {
     out: (text: string) => void out.push(text),

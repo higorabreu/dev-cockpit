@@ -1,4 +1,6 @@
 import {
+  type ApprovalStore,
+  applyApprovals,
   type BuiltInConnector,
   builtInExtensions,
   CONTRIBUTION_POINTS,
@@ -9,8 +11,10 @@ import {
   type LoadedExtension,
   type LoadReport,
   loadExtensions,
+  type SecretStore,
   type Translate,
 } from '@dck/core'
+import { runApprove } from './approve.ts'
 import { type InstallDeps, runInstall } from './install.ts'
 import { runRemove } from './remove.ts'
 import { align, describeFailure, formatContributions } from './text.ts'
@@ -31,6 +35,14 @@ export interface ExtDeps extends InstallDeps {
   readonly appVersion: string
   // The connectors of the registry, each in its own built-in extension
   readonly connectors: readonly BuiltInConnector[]
+  // Which code extensions the user allowed to run (`extension-approvals.json`)
+  readonly approvals: ApprovalStore
+  // Where the window keeps the tokens, so removing an extension takes its connectors' tokens too
+  readonly secrets: Pick<SecretStore, 'delete'>
+  // DCK_PROFILE, which prefixes the keyring keys
+  readonly profile: string | undefined
+  // The time an approval is recorded with, as an ISO string
+  now(): string
 }
 
 interface Io {
@@ -47,7 +59,11 @@ const byPrecedence = (a: LoadedExtension, b: LoadedExtension) =>
   EXTENSION_SOURCES.indexOf(a.source) - EXTENSION_SOURCES.indexOf(b.source) ||
   a.manifest.id.localeCompare(b.manifest.id)
 
-export function formatExtensionList(report: LoadReport, t: Translate): string[] {
+// A code extension the user has not approved is loaded but held back; the list says so in its state
+export function formatExtensionList(
+  report: LoadReport & { readonly pending?: readonly LoadedExtension[] },
+  t: Translate,
+): string[] {
   const source = (extension: { source: LoadedExtension['source'] }) =>
     t(`cli.ext.source.${extension.source}`)
   const row = (extension: LoadedExtension, state: string, last: string[] = []) => [
@@ -58,14 +74,19 @@ export function formatExtensionList(report: LoadReport, t: Translate): string[] 
     ...last,
   ]
   const disabled = new Set(report.disabled)
-  const winners = [...report.active, ...report.disabled]
+  const pending = new Set(report.pending)
+  const stateOf = (extension: LoadedExtension) =>
+    disabled.has(extension)
+      ? t('cli.ext.state.disabled')
+      : pending.has(extension)
+        ? t('cli.ext.state.needsApproval')
+        : t('cli.ext.state.active')
+  const winners = [...report.active, ...pending, ...report.disabled]
     .sort(byPrecedence)
     .map((extension) =>
-      row(
-        extension,
-        t(disabled.has(extension) ? 'cli.ext.state.disabled' : 'cli.ext.state.active'),
-        [formatContributions(contributionCounts(extension.declarations))],
-      ),
+      row(extension, stateOf(extension), [
+        formatContributions(contributionCounts(extension.declarations)),
+      ]),
     )
   // A shadowed row also says where it is, because that is the copy the user may want to remove
   const shadowed = [...report.shadowed]
@@ -99,9 +120,9 @@ async function loadReport(deps: ExtDeps) {
 }
 
 async function list(io: Io, deps: ExtDeps): Promise<number> {
-  const { report } = await loadReport(deps)
+  const [{ report }, approvals] = await Promise.all([loadReport(deps), deps.approvals.read()])
   // A refused extension is part of the report, not a failure of the command
-  io.out(`${formatExtensionList(report, io.t).join('\n')}\n`)
+  io.out(`${formatExtensionList(applyApprovals(report, approvals), io.t).join('\n')}\n`)
   return EXIT_OK
 }
 
@@ -139,6 +160,7 @@ export async function runExtCommand(
   const [subcommand, ...rest] = args
   if (subcommand === 'list' && rest.length === 0) return list(io, deps)
   if (subcommand === 'install') return runInstall(rest, io, deps)
+  if (subcommand === 'approve') return runApprove(rest, (await loadReport(deps)).report, io, deps)
   const [id, ...extra] = rest
   if (subcommand === 'remove' && id && extra.length === 0) {
     const { report } = await loadReport(deps)

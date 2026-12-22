@@ -1,3 +1,4 @@
+import { type Provenance, provenanceOf } from '../extension-host/approval.ts'
 import {
   type ExtensionL10n,
   type ResolvedTexts,
@@ -20,6 +21,8 @@ export interface ExtensionCandidate {
   readonly manifest: unknown
   // The extension's l10n files, for the `%key%` texts of what it contributes
   readonly l10n?: ExtensionL10n
+  // The install record beside an installed extension (`.dck-source.json`), unchecked
+  readonly record?: unknown
 }
 
 export interface LoadedExtension {
@@ -28,6 +31,8 @@ export interface LoadedExtension {
   readonly location: string
   // What the extension declared for each contribution point it uses, already validated
   readonly declarations: ReadonlyMap<string, unknown>
+  // Where an installed extension came from, which its approval to run code is bound to
+  readonly provenance?: Provenance
 }
 
 export interface ShadowedExtension {
@@ -117,7 +122,10 @@ function validate(
     }
     declarations.set(pointId, checked.data)
   }
-  return ok({ manifest, source: candidate.source, location: candidate.location, declarations })
+  const { source, location } = candidate
+  const provenance =
+    source === 'installed' ? { provenance: provenanceOf(candidate.record, location) } : {}
+  return ok({ manifest, source, location, declarations, ...provenance })
 }
 
 const byPrecedence = (a: LoadedExtension, b: LoadedExtension) =>
