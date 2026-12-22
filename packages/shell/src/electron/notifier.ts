@@ -21,7 +21,7 @@ export function createElectronNotifier(
   onClick: (tabId: string) => void,
 ): Notifier & { clear(): void } {
   // Electron discards a notification with no reference before the click; keeps it until it closes
-  const alive = new Set<NotificationHandle>()
+  const alive = new Map<string, NotificationHandle>()
 
   return {
     notify({ title, body, tabId, icon, silent }) {
@@ -32,17 +32,22 @@ export function createElectronNotifier(
         ...(icon ? { icon } : {}),
         ...(silent ? { silent } : {}),
       })
-      alive.add(handle)
+      const forget = () => {
+        if (alive.get(tabId) === handle) alive.delete(tabId)
+      }
+      // One per tab: what the tab says now takes the place of what it said before
+      alive.get(tabId)?.close()
+      alive.set(tabId, handle)
       handle.on('click', () => {
-        alive.delete(handle)
+        forget()
         onClick(tabId)
       })
-      handle.on('close', () => alive.delete(handle))
+      handle.on('close', forget)
       handle.show()
     },
     // What they announced is on screen now, under them
     clear() {
-      for (const handle of [...alive]) handle.close()
+      for (const handle of [...alive.values()]) handle.close()
       alive.clear()
     },
   }
