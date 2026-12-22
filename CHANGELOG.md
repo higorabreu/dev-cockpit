@@ -3,6 +3,13 @@
 Newest first. Generated from Conventional Commits by release-please. The 0.1.0 entry at the end was
 written by hand for a private build, before the first public release.
 
+## [0.19.1](https://github.com/higorabreu/dev-cockpit/compare/v0.19.0...v0.19.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **ui:** open the whole window when a notification is clicked ([#190](https://github.com/higorabreu/dev-cockpit/issues/190)) ([d0250f0](https://github.com/higorabreu/dev-cockpit/commit/d0250f0846d5249b1daa7dd8b833f80e7173864d))
+
 ## [0.19.0](https://github.com/higorabreu/dev-cockpit/compare/v0.18.0...v0.19.0) (2026-12-22)
 
 
