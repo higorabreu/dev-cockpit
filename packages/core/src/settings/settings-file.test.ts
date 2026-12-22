@@ -49,6 +49,10 @@ describe('settingsIssues', () => {
     ])
   })
 
+  it('should list nothing for a setting an older version wrote when it no longer exists', () => {
+    expect(issuesOf({ system: { notificationOpens: 'preview' } })).toEqual([])
+  })
+
   it('should report an entry left out of a map when its key is not valid', () => {
     const raw = { connections: { 'Not An Id': { url: 'https://gitlab.example.com' } } }
 

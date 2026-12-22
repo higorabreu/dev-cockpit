@@ -41,10 +41,10 @@ changed, and your pull requests, merge requests and tasks. The clips show exampl
   publish, which open in the browser. A changed file's row opens the review on it.
 - **Coding agents.** A tab running an agent is marked when the agent needs you, the panel's Sessions
   button shows a dot, and a notification comes when the tab is out of sight, so you can keep working in
-  another tab; a click on the notification, or `Shift+F12`, opens a small preview of that agent at the top
-  of the screen, to answer it without the whole window (or the window itself, in Settings). Claude Code connects
-  with its plugin in two commands, Codex (0.163 or newer) needs nothing because it reports its state to
-  the terminal, and any agent that runs a command on its own events can send the same signals
+  another tab; a click on it opens the window on that tab, and `Shift+F12` opens a small preview of that
+  agent at the top of the screen, to answer it without the whole window. Claude Code connects with its
+  plugin in two commands, Codex (0.163 or newer) needs nothing because it reports its state to the
+  terminal, and any agent that runs a command on its own events can send the same signals
   ([docs/agents.md](docs/agents.md)). When the cockpit reopens, a tab that had Claude Code or Codex (0.176
   or newer) goes back to the same conversation.
 - **Review.** What changed in the tab's repository, beside or below its terminal, with comments that go
@@ -250,7 +250,7 @@ system's) and its color theme, opacity, the interface and code fonts, the termin
 panel opens at full height, reopening the tabs on start, the review layout, the global keys, hold menu key or
 button, every interface key, projects folder and how deep to search it, whether files save and merge a
 change on disk by themselves and where a path clicked in the terminal opens, start with the system, the
-threshold to notify a long command, what a notification's click opens, whether agents connect by themselves, and the GitHub, GitLab and
+threshold to notify a long command, whether agents connect by themselves, and the GitHub, GitLab and
 Jira connections; an About page shows the version, the updates and the project's links. Everything applies at
 once. Settings live in a `settings.json` that can also be edited by hand, like VS Code's: the button
 beside the screen's close (or Open the settings file in the hold menu's System list) opens it in a tab of

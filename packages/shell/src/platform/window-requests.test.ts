@@ -9,7 +9,8 @@ const monitor = { x: 0, y: 0, width: 1600, height: 900 }
 function setup(visible: boolean) {
   const window = new FakeDockWindow()
   const screen = new FakeScreen([{ id: '1', bounds: monitor, workArea: monitor }], { x: 0, y: 0 })
-  const dock = createDockController({ screen, window, scheduler: new FakeScheduler() })
+  const scheduler = new FakeScheduler()
+  const dock = createDockController({ screen, window, scheduler })
   if (visible) {
     dock.show()
     window.blur()
@@ -19,7 +20,14 @@ function setup(visible: boolean) {
   const requests = createWindowRequests(createDockActions(dock), (channel, ...args) =>
     sent.push({ channel, args, visible: window.isVisible() }),
   )
-  return { window, sent, requests, windowCalls: () => window.calls.slice(callsBefore) }
+  return {
+    window,
+    dock,
+    scheduler,
+    sent,
+    requests,
+    windowCalls: () => window.calls.slice(callsBefore),
+  }
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -69,24 +77,18 @@ describe('createWindowRequests', () => {
     })
   }
 
-  it('should open the card on the tab when a notification is clicked and the preview is chosen', async () => {
-    const peeked: (string | undefined)[] = []
-    const sent: string[] = []
-    const actions = {
-      present: async () => {},
-      peek: async (tabId?: string) => void peeked.push(tabId),
-    }
-    const requests = createWindowRequests(
-      actions,
-      (channel) => sent.push(channel),
-      () => true,
-    )
+  it('should grow the card to the whole window when a notification is clicked with the card open', async () => {
+    const { window, dock, scheduler, sent, requests } = setup(false)
+    dock.peek()
+    scheduler.advance(40)
 
     requests.notificationClick('tab-3')
     await flush()
+    scheduler.advance(40)
 
-    expect(peeked).toEqual(['tab-3'])
-    expect(sent).toEqual([])
+    expect(dock.isPeeking()).toBe(false)
+    expect(window.bounds()).toEqual({ x: 0, y: 0, width: 1600, height: 450 })
+    expect(sent).toMatchObject([{ channel: hostChannels.notificationsClick, args: ['tab-3'] }])
   })
 
   it('should focus a visible window in place when the app is opened again', async () => {

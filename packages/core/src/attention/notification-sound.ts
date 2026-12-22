@@ -8,9 +8,6 @@ export type NotificationSound = (typeof NOTIFICATION_SOUNDS)[number]
 // Rising when an agent waits for the user, like a question; falling when something ended
 export type Chime = 'ask' | 'done'
 
-// What a click on a notification opens: the small card on that tab, or the whole window
-export const NOTIFICATION_OPENS = ['preview', 'window'] as const
-
 export interface NotificationChoice {
   readonly needsYou: boolean
   readonly finished: boolean

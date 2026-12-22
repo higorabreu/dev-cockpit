@@ -2602,16 +2602,19 @@ no service; connecting an account needs the daemon.
 
 ## D113. A preview card answers one agent without the whole window
 
-**Decision:** a notification's click, or a second global key, opens a small card (800 by 352) centered on
-the top edge with the end of one agent's terminal ([plans/preview.md](../plans/preview.md)). It never opens
-by itself. The mascots of the tabs that wait look out over its edge, so the mascot now also shows there
-(D98). An answer moves it on to the next tab that waits or puts it away. It is the cockpit's own window made
-small, not a second one: the page keeps the docked height and shows a slice of itself, so the terminal keeps
-its rows and only its width changes. The key is the window's with Shift (`shortcuts.preview`: null follows,
-`off` turns it off, else a key), and `system.notificationOpens` chooses between the card and the window.
+**Decision:** a second global key opens a small card (800 by 352) centered on the top edge with the end of one
+agent's terminal ([plans/preview.md](../plans/preview.md)). It never opens by itself. The mascots of the tabs
+that wait look out over its edge, so the mascot now also shows there (D98). An answer moves it on to the next
+tab that waits or puts it away. It is the cockpit's own window made small, not a second one: the page keeps
+the docked height and shows a slice of itself, so the terminal keeps its rows and only its width changes. The
+key is the window's with Shift (`shortcuts.preview`: null follows, `off` turns it off, else a key).
 On packaged GNOME the key is a second custom shortcut that runs `dck preview` (D30). The two keys are held
 by one module (`shell/src/platform/global-keys.ts`), one change at a time, because both rewrite the same
 GNOME list and may trade places; the window asks it which key is held before naming it anywhere.
+**The notification's click:** it opens the whole window on its tab; the card is the key's alone. 0.19.0 opened
+the card on a click too, with a setting to choose (`system.notificationOpens`); the maintainer dropped both on
+2026-12-22, since a click asks for the cockpit and the key for a quick answer. A file that still has the
+setting is read without a warning.
 **Reason:** most answers to an agent are one key, and the whole window covers what the user is doing. A
 second window would cost another renderer (premise 1) and a second copy of each terminal.
 **Keys and scrolling:** the card shows the end of the terminal, or goes up to the option a question has
@@ -2629,5 +2632,5 @@ the card's window takes the whole width, clear around the card, and a click on t
 and growing wait 40 ms for the page to empty itself, or the window's old frame flashes; under Wayland the
 strip beside the card takes one click. With mutter's `center-new-windows` on (off by default, Ubuntu
 included) the card is misplaced, as the whole window already is.
-**How to revert:** remove `peek` from the dock controller and `ui/src/peek`; a notification then opens the
-window as before.
+**How to revert:** remove `peek` from the dock controller and `ui/src/peek`; a notification's click
+already opens the window.

@@ -338,11 +338,7 @@ app.whenReady().then(async () => {
     },
   })
   const dockActions = createDockActions(dock, waylandArea)
-  const windowRequests = createWindowRequests(
-    dockActions,
-    send,
-    () => settingsStore.get().settings.system.notificationOpens === 'preview',
-  )
+  const windowRequests = createWindowRequests(dockActions, send)
   const notifier = createElectronNotifier(
     {
       isSupported: () => Notification.isSupported(),

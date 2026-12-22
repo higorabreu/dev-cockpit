@@ -53,7 +53,6 @@ describe('parseSettings', () => {
         notifyNeedsYou: true,
         notifyFinished: true,
         notificationSound: 'dck',
-        notificationOpens: 'preview',
         agentConnect: true,
         updates: 'off',
       },

@@ -12,7 +12,6 @@ import {
   type HostApi,
   LIMITS,
   type MessageKey,
-  NOTIFICATION_OPENS,
   NOTIFICATION_SOUNDS,
   noSystemFonts,
   type Settings,
@@ -1167,14 +1166,6 @@ export function createSettingsView(
               LIMITS.notifyAfterSeconds.min,
               LIMITS.notifyAfterSeconds.max,
               t('settings.notifyAfter.unit'),
-            ),
-          ),
-          row(
-            'system.notificationOpens',
-            t('settings.notificationOpens'),
-            select(
-              'system.notificationOpens',
-              NOTIFICATION_OPENS.map((opens) => [opens, t(`settings.notificationOpens.${opens}`)]),
             ),
           ),
           row(
