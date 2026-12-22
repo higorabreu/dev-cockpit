@@ -2417,7 +2417,10 @@ counts up to 1000 matches ("1000+" past them). Matches are outlined, not filled:
 border for each, the warning color plus the terminal's selection for the current one, so the program's own
 colors stay on the window background they are checked against (a fill under the sixteen ANSI colors failed
 4.5:1 in most built-in themes). The outlines are xterm decorations, a proposed API, so every terminal now
-sets `allowProposedApi`. While the bar shows, the matches it selects are not copied to the clipboard. The
+sets `allowProposedApi`. The addon reads each line cut at the terminal's width
+(`visible-text.ts`): a full-screen program keeps the cells past a width that shrank (the review opened
+beside it), and the addon would count that unseen text and throw while outlining it. xterm
+hides decorations in a full-screen program, so there only the current match shows, as the selection. While the bar shows, the matches it selects are not copied to the clipboard. The
 mouse path is "Buscar" in the tab's right-click menu (every system), in the terminal's right-click menu on
 a Mac and in the hold menu's Tabs. The regular expression and whole word toggles were left out: an invalid
 expression throws inside the addon and needs its own state.

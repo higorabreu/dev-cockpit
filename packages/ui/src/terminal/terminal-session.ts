@@ -12,6 +12,7 @@ import { Terminal } from '@xterm/xterm'
 import type { Keymap } from '../platform/keymap.ts'
 import type { TerminalColors } from '../platform/theme.ts'
 import { createFindBar, type FindTexts, HIGHLIGHT_LIMIT } from '../terminal-search/find-bar.ts'
+import { visibleText } from '../terminal-search/visible-text.ts'
 import { attachClipboard } from './clipboard-behavior.ts'
 import { attachCursorBlink } from './cursor-blink.ts'
 import { attachLineEditing } from './line-editing.ts'
@@ -168,7 +169,10 @@ export async function createTerminalSession(options: SessionOptions): Promise<Te
     async load() {
       const { SearchAddon } = await import('@xterm/addon-search')
       const addon = new SearchAddon({ highlightLimit: HIGHLIGHT_LIMIT })
-      terminal.loadAddon(addon)
+      terminal.loadAddon({
+        activate: () => addon.activate(visibleText(terminal)),
+        dispose: () => addon.dispose(),
+      })
       return addon
     },
     onShownChange: (shown) => clipboard.holdCopy(shown),
