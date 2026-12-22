@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { extensionTextSchema } from '../extension-host/texts.ts'
 import { defineContributionPoint } from '../extensions/contribution-points.ts'
 import { type MessageKey, ptBR } from '../i18n/pt-BR.ts'
 import { VIEW_ID_MAX } from '../views/schema.ts'
@@ -7,11 +8,13 @@ import { VIEW_ID_MAX } from '../views/schema.ts'
 export const CONNECTOR_ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/
 const VIEW_ID_PATTERN = new RegExp(`^[a-z][a-zA-Z0-9-]{0,${VIEW_ID_MAX - 1}}$`)
 
-// Texts a connector shows are catalog keys, so they are translated like the rest of the interface
+// A text a connector shows is a key of the app's catalogs, translated like the rest of the interface, or
+// an installed extension's own text, resolved from its `%key%` and its l10n files
 const messageKey = z.custom<MessageKey>(
   (value) => typeof value === 'string' && Object.hasOwn(ptBR, value),
-  'must be a key of the text catalogs',
+  'must be a key of the text catalogs or a %key% of the extension',
 )
+const text = z.union([messageKey, extensionTextSchema])
 
 const field = z.strictObject({ placeholder: z.string().max(200) })
 
@@ -20,10 +23,10 @@ export const BADGE_ROLES = ['review', 'attention'] as const
 export const connectorViewSchema = z.strictObject({
   id: z.string().regex(VIEW_ID_PATTERN, 'must be a short lowercase id'),
   kind: z.enum(['mergeRequest', 'issue']),
-  title: messageKey,
+  title: text,
   // What the tab's list holds, shown in its tooltip
-  description: messageKey,
-  empty: messageKey,
+  description: text,
+  empty: text,
   // What this view counts toward the dot on the Work button: `review` every item, `attention` the user's
   // own merge requests that need them (`needsAttention`)
   badge: z.enum(BADGE_ROLES).optional(),
@@ -51,9 +54,9 @@ export const connectorSchema = z
       email: field.optional(),
       // `permissions` lists what the token needs, shown on demand under the hint
       token: z.strictObject({
-        label: messageKey,
-        hint: messageKey,
-        permissions: z.array(messageKey).min(1).max(6).optional(),
+        label: text,
+        hint: text,
+        permissions: z.array(text).min(1).max(6).optional(),
       }),
     }),
     views: z.array(connectorViewSchema).min(1).max(8),
@@ -62,7 +65,7 @@ export const connectorSchema = z
     issueLink: z
       .strictObject({
         path: z.string().max(100).regex(ISSUE_LINK_PATH, 'must be /path/{key}'),
-        tip: messageKey,
+        tip: text,
       })
       .optional(),
   })
@@ -98,8 +101,8 @@ function clash(
   return undefined
 }
 
-// Until extensions can run code, a connector's implementation ships with the app, so only built-in extensions
-// may declare one
+// A connector needs code: the registry's beside a built-in extension, or an installed extension's own,
+// which runs in the extension host (D112)
 export const connectorsPoint = defineContributionPoint(
   'connectors',
   z
@@ -111,7 +114,9 @@ export const connectorsPoint = defineContributionPoint(
       if (reason !== undefined) context.addIssue({ code: 'custom', message: reason })
     }),
   {
-    sources: ['built-in'],
+    sources: ['built-in', 'installed'],
+    needsCode: true,
+    texts: true,
     conflict: (connectors, earlier) => clash(connectors, earlier.flat()),
   },
 )

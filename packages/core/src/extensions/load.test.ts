@@ -55,11 +55,23 @@ describe('loadExtensions', () => {
     expect(report.rejected[0]?.location).toBe('/ext/bad')
   })
 
-  it('should reject the extension with DCK-EXT-002 when the manifest needs code', () => {
-    const report = load([candidate('installed', '/ext/code', { main: 'index.js' })])
+  it('should load an installed extension when the manifest runs code', () => {
+    const report = load([candidate('installed', '/ext/code', { main: 'dist/index.js' })])
 
-    expect(codeOf(report.rejected[0]?.error ?? {})).toBe('DCK-EXT-002')
+    expect(report.active.map((extension) => extension.manifest.main)).toEqual(['dist/index.js'])
   })
+
+  it.each(['global', 'repository'] as const)(
+    'should reject the extension with DCK-EXT-002 when a %s extension runs code',
+    (source) => {
+      const report = load([candidate(source, '/ext/code', { main: 'index.js' })])
+
+      expect(codeOf(report.rejected[0]?.error ?? {})).toBe('DCK-EXT-002')
+      expect(report.rejected[0]?.error.message).toContain(
+        'only an installed extension can run code',
+      )
+    },
+  )
 
   it('should reject the extension with DCK-EXT-002 when it uses an unknown contribution point', () => {
     const report = load([candidate('installed', '/ext/x', { contributes: { connectors: 'c/' } })])

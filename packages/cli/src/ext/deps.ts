@@ -4,11 +4,15 @@ import { createFetchHttpClient, createTarballDownload } from '@dck/adapter-node-
 import { createGitSnapshot, type GitRun } from '@dck/adapter-node-git'
 import { BUILT_IN_DECLARATIONS } from '@dck/connectors/declarations'
 import {
+  APPROVALS_FILE,
+  createApprovalStore,
   EXTENSION_API_VERSION,
   type Logger,
   mergeSettings,
   parseSettings,
+  type SecretStore,
   type SettingsText,
+  type StateFiles,
   settingsEdits,
 } from '@dck/core'
 import { settingsFromText } from '../settings-file.ts'
@@ -34,6 +38,14 @@ export interface ExtDepsOptions {
   readonly fetch: typeof fetch
   // The git command, for git addresses; a test passes a fake
   readonly runGit?: GitRun
+  // Writes the approvals file atomically, as the window's state files are
+  readonly stateFiles: StateFiles
+  readonly secrets: Pick<SecretStore, 'delete'>
+  // DCK_PROFILE, already checked
+  readonly profile: string | undefined
+  now(): Date
+  // The running daemon, if any; it is told when an extension's code changes
+  readonly daemon?: { reload(): Promise<void> }
 }
 
 export function createExtDeps(options: ExtDepsOptions): ExtDeps {
@@ -43,6 +55,15 @@ export function createExtDeps(options: ExtDepsOptions): ExtDeps {
   return {
     appVersion,
     connectors: BUILT_IN_DECLARATIONS,
+    approvals: createApprovalStore({
+      files: options.stateFiles,
+      path: join(configDir, APPROVALS_FILE),
+      logger,
+    }),
+    secrets: options.secrets,
+    profile: options.profile,
+    now: () => options.now().toISOString(),
+    reloadDaemon: async () => options.daemon?.reload(),
     interactive: options.interactive,
     ask: options.ask,
     folders: createExtensionFolders({ installedDir, cwd: options.cwd, logger }),

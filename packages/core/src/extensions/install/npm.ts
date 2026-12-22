@@ -88,7 +88,7 @@ export function pickRelease(
     hasBundled(release.bundleDependencies) ||
     hasBundled(release.bundledDependencies)
   if (withDependencies) {
-    const detail = `${name}@${version} declares dependencies, which this version cannot install`
+    const detail = `${name}@${version} declares dependencies, which an extension cannot install: bundle them into its main file`
     return fail(errorBody('DCK-EXT-002', detail))
   }
   const integrity = (release.dist.integrity ?? '').split(/\s+/).find((hash) => SHA512.test(hash))

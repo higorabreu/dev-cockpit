@@ -381,13 +381,15 @@ New codes are named here by meaning and numbered when built, after the last code
 
 | Meaning | Domain | Where it shows |
 | --- | --- | --- |
-| Extension needs approval | `EXT` | `dck ext list`, `dck ext install` |
 | Extension could not start (activation failed or threw, or the host script is missing) | `EXT` | The connector's Connections section and its Work tabs |
 | Extension host stopped after repeated failures | `EXT` | Same |
 | Extension call timed out | `EXT` | Same |
 | Invalid data from an extension | `EXT` | Same |
 | Request outside the extension's declared permissions | `EXT` | Same, and the log |
 | The service rejected the token; denied access; address not found; rate limit reached; not responding; unexpected response; invalid address | `CON`, one code each | An installed connector's section and tabs, mapped from its `Failure` kind |
+
+An extension waiting for approval is a state, not a code: `dck ext list` and `dck ext install` show it
+as a line, and no request can fail for it, since its connectors are never listed or configured (XH-T13).
 
 The `CON` texts name no service ("The service rejected the token") because catalog error messages take no
 parameter; they show under the connector's own name. Built-in connectors keep their `GLB`, `GHB` and `JRA`
@@ -524,22 +526,62 @@ Done on 2026-12-21, with these refinements:
 The user-visible feature. One PR, since half of it would show a connector that cannot run; one commit
 per task.
 
-- [ ] XH-T12. Manifest: `main` and `permissions` for the `installed` source; `connectors` for installed
+- [x] XH-T12. Manifest: `main` and `permissions` for the `installed` source; `connectors` for installed
   extensions with `main`; built-in connector ids reserved; `%key%` texts and `l10n` files; the install's
   dependency refusal says to bundle. (H5, H16, H20, H21)
-- [ ] XH-T13. Approvals: `approval.ts` (when a record holds, what grew), the store in
+  Refined while building: a text with a control character refuses the extension rather than being
+  filtered, so what is installed is what is shown; a built-in connector keeps its id even while its
+  extension is disabled; `permissions` without `main` and a `main` the package does not hold are
+  DCK-EXT-001 at install; the `main` path is a `.js`, `.mjs` or `.cjs` file inside the folder (no `..`,
+  absolute path, drive or backslash); an installed connector may still use a key of the app's catalogs.
+- [x] XH-T13. Approvals: `approval.ts` (when a record holds, what grew), the store in
   `extension-approvals.json`, `dck ext approve`, `needs approval` in `dck ext list`, the install summary
   lines, `--approve`, `remove` deleting the record and the tokens. (H6, H21, H23)
-- [ ] XH-T14. Daemon discovery of approved code extensions (the extensions folder through the finder,
+  Refined while building: the finder carries `.dck-source.json` as the candidate's record and the loader
+  turns it into the extension's provenance, so every reader (CLI, daemon, window) decides alike with
+  `applyApprovals`; an unreadable or invalid approvals file approves nothing and is logged; an upgrade
+  whose approval still covers it asks the plain install question; the install and approve tests live in
+  `cli/src/ext/approve.test.ts`. The "needs approval" state is a line of `dck ext list` and of the install,
+  not an error code: no request fails for it, since an unapproved connector is never configured.
+- [x] XH-T14. Daemon discovery of approved code extensions (the extensions folder through the finder,
   the approvals file), `extensions.reload` sent by `dck ext install|remove|approve` (a disabled one is
   simply no longer configured by the window, as today), `DAEMON_PROTOCOL` 8; host-backed connectors in the
   views and the account checks. (H2, H8)
-- [ ] XH-T15. The window lists installed connectors in Connections and Work (a non-recursive watch of
+  Refined while building: `createExtensionConnectors` keeps a connector's service, and so its account,
+  across a reload when its extension and declaration did not change, and builds it again otherwise; every
+  reload resets the supervisor, which clears "stopped" and lets changed code load. The daemon reads the
+  extensions once at start (a folder listing; the host still starts only on a call). The window's watch
+  will also send `extensions.reload` before it configures, so it never races the CLI's. Bundled, the host
+  script is `extension-host.cjs` beside `daemon.cjs`, and `../app/extension-host.cjs` from the packaged
+  CLI's `cli/daemon-process.mjs`.
+- [x] XH-T15. The window lists installed connectors in Connections and Work (a non-recursive watch of
   `extensions/` and of the approvals file, shared with the themes watch if it has landed). (H18)
-- [ ] XH-T16. The `EXT` and `CON` codes above, both catalogs; those of the host and the proxy arrived in
+  Refined while building: `connectorCatalog` takes the installed candidates and the approvals and also
+  names, for each approved installed connector (enabled or disabled), the extension whose id goes in its
+  keyring key. A disabled extension that is not approved is not offered to enable, since enabling it would
+  bring nothing. The window reads the extensions, waits for the daemon's `extensions.reload`, then reads
+  the catalog and configures the views, and tells the interface through `connections:changed` only when
+  the list changed. The approvals file is watched in the data folder by its name.
+- [x] XH-T16. The `EXT` and `CON` codes above, both catalogs; those of the host and the proxy arrived in
   step 4. (H24)
-- [ ] XH-T17. `examples/extensions/acme-tracker` (one bundled file, an `issue` view against a fake
+  Refined while building: every code of the table arrived in step 4 (`DCK-EXT-009` to `013`, `DCK-CON-001`
+  to `008`), each in both catalogs as the conventions test requires; "needs approval" became a state of
+  `dck ext list`, so this task adds no code.
+- [x] XH-T17. `examples/extensions/acme-tracker` (one bundled file, an `issue` view against a fake
   service); e2e under Xvfb with screenshots; budgets rerun. (H13, H18)
+  Refined while building: the example has its texts in `l10n/` and a fake service beside it
+  (`examples/extensions/fake-tracker-service.mjs`, on 127.0.0.1 only); `daemon/src/extension-host/
+  example.test.ts` runs the example through the real host against that service. The e2e under Xvfb (both
+  themes, both languages) installed it with `--approve` while the window was open, connected it, read its
+  three issues in Work and removed it, token and section gone, with no restart. The budgets rerun is in
+  `plans/performance.md`: everything within budget except the host's own PSS in the app, 42 MB against 40,
+  whose lever is recorded there.
+  A review of the whole step found two id conflicts the window and the daemon resolved differently (the
+  daemon reads no disabled list) and fixed them in `loadExtensions`: a built-in or code extension keeps its
+  ids while disabled, and a code extension waiting for approval takes none. The views cache of an installed
+  connector is named by its extension too. Left for later: the address and e-mail kept in settings under
+  `connections.<connector id>` outlive `dck ext remove`, so a later extension reusing that id finds them
+  filled in (no token crosses over: the token key names the extension).
 
 ### Step 6: authors
 

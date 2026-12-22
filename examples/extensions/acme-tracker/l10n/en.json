@@ -1,0 +1,8 @@
+{
+  "token.label": "API token",
+  "token.hint": "Created in Acme Tracker under Profile, API tokens, with read access.",
+  "issues.title": "Issues",
+  "issues.description": "The open Acme Tracker issues assigned to you",
+  "issues.empty": "No open issues assigned to you.",
+  "issue.tip": "Open the issue in Acme Tracker"
+}

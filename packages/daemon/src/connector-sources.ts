@@ -25,6 +25,8 @@ export interface DaemonConnector {
   // A stored account missing a field this connector needs is not connected
   complete(account: ConnectionFields): boolean
   readonly source: ConnectorSource
+  // The installed extension that declares the connector, whose id is part of its keyring key
+  readonly extension?: string
 }
 
 const unknownView = (view: string) => fail(errorBody('DCK-IPC-003', `unknown view ${view}`))

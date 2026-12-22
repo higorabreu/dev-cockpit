@@ -350,15 +350,19 @@ once here) is 88 MB and installs 271 MB: the Electron runtime is 265 MB of that,
 
 ## Watch next
 
-- **The extension host's memory (D112).** The `host` phase on a build of the host's first step, 3 runs on a
-  machine without a GPU (2026-12-21), Electron as Node with one connector and its 1000-item list: spawn to
-  `host.initialize` answered in 73 ms (budget 150), activation in 2 ms (100), and 100 lists through the
-  host at 2.8 ms p95 against 0.3 in process, so the boundary costs 2.5 ms (10). At rest after those lists
-  its PSS is 108.7 MB alone, 36.5 MB of it anonymous: the rest is the Electron binary, which in the app
-  the other Electron processes share. Its share there would be about 11 MB, so the in-app row may land
-  near 47 MB against 40. Measure the idle phase's `host` row once the daemon starts the host (step 5)
-  before deciding anything; V8 heap flags and a smaller bundle (the host loads the core's whole index)
-  are the levers.
+- **Broken now, by a little: the extension host's own memory in the app (D112).** Measured with code
+  extensions end to end (2026-12-22, this machine without a GPU, Xvfb), the example `acme-tracker`
+  installed, approved and its Work tab opened once, then 30 s at rest, two runs: the host process holds
+  42 MB of PSS (budget 40), and the cockpit's total grows by 31 to 32 MB, since the host shares the
+  Electron binary with the other processes. The host stops after 10 minutes without a call, so the idle
+  cockpit gets that back. Its bundle is 878 KB, 738 of them the full `zod`, which the core's schemas pull
+  in (and 101 KB the two text catalogs, through `messageKey`): moving the schemas the host loads to
+  `zod/mini`, as the protocol already is, is the lever to try first. With nothing installed the daemon
+  reads only the extensions folder, and idle memory matches `main` (343 against 342 MB, daemon 44 against
+  44, three runs each); the first cut of step 5 cost the daemon 4 MB there, until it stopped loading the
+  built-in extensions when nothing is installed. The rest of step 5's rerun is within budget: key to echo
+  4.5 ms median and 7.1 p95, hotkey 8.4 ms by the socket and 54 by the CLI, cold start 411 ms, host start
+  73 ms, activation 3 ms, the process boundary 2.0 ms at p95.
 - **Broken now: key to echo in the editor at p95** (18.8 ms against 16; median 7.0), on this machine
   without a GPU. The tail is one frame late on about one key in ten, only with a language (above).
   Rerun `viewers.cjs` on the maintainer's machine before changing anything, then a Perfetto trace of

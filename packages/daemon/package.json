@@ -12,6 +12,7 @@
     "start": "node src/main.ts"
   },
   "dependencies": {
+    "@dck/adapter-extension-files": "workspace:^",
     "@dck/adapter-macos-keychain": "workspace:^",
     "@dck/adapter-node-fetch": "workspace:^",
     "@dck/adapter-node-fs": "workspace:^",

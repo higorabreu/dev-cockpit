@@ -1,11 +1,12 @@
-import type {
-  GitCommit,
-  GitFile,
-  GitStatus,
-  GitSubmodule,
-  SessionSnapshot,
-  TicketLink,
-  Translator,
+import {
+  connectorText,
+  type GitCommit,
+  type GitFile,
+  type GitStatus,
+  type GitSubmodule,
+  type SessionSnapshot,
+  type TicketLink,
+  type Translator,
 } from '@dck/core'
 import { collapseThen } from './collapse.ts'
 import { h, icon } from './dom.ts'
@@ -180,7 +181,7 @@ export function createGitSection(source: GitSource, i18n: Translator): PanelSect
 
   // The key inside the branch name is the link to its issue, so the branch line needs no second chip
   function ticketKey(ticket: TicketLink) {
-    const label = i18n.t(ticket.tip, { key: ticket.key })
+    const label = connectorText(i18n, ticket.tip, { key: ticket.key })
     const key = h(
       'button',
       {

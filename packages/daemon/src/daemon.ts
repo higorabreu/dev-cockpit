@@ -19,6 +19,7 @@ import {
 } from '@dck/core'
 import { z } from 'zod'
 import type { AccountChecker } from './account-checks.ts'
+import type { ExtensionConnectors } from './extension-host/extension-connectors.ts'
 
 const viewParams = z.object({
   view: z.string().min(1).max(VIEW_ID_MAX),
@@ -57,6 +58,8 @@ export interface DaemonOptions {
   readonly views: ReadonlyMap<string, ViewsService>
   // The account checks of the same connectors, by connector id
   readonly checks: ReadonlyMap<string, AccountChecker>
+  // The connectors of approved code extensions, read again on `extensions.reload`
+  readonly extensions?: ExtensionConnectors
   // Called when a client asks the daemon to shut down, for example to replace it with a newer one
   onShutdown?(): void
 }
@@ -69,14 +72,20 @@ export interface RunningDaemon {
 export async function startDaemon(
   options: DaemonOptions,
 ): Promise<Result<RunningDaemon, ErrorBody>> {
-  const { endpoint, logger, views, checks } = options
-  const known = <T>(services: ReadonlyMap<string, T>, id: string) => {
-    const found = services.get(id)
-    if (!found) throw new DckError('DCK-IPC-003', `unknown connector ${id}`)
-    return found
+  const { endpoint, logger, extensions } = options
+  // The built-in services first: an installed connector can never take a built-in id
+  const views = () => [...options.views.values(), ...(extensions?.views().values() ?? [])]
+  const known = <T>(builtIn: ReadonlyMap<string, T>, installed: () => ReadonlyMap<string, T>) => {
+    return (id: string) => {
+      const found = builtIn.get(id) ?? installed().get(id)
+      if (!found) throw new DckError('DCK-IPC-003', `unknown connector ${id}`)
+      return found
+    }
   }
+  const viewsOf = known(options.views, () => extensions?.views() ?? new Map())
+  const checksOf = known(options.checks, () => extensions?.checks() ?? new Map())
   const serviceOf = (view: string) => {
-    const found = [...views.values()].find((service) => service.views.includes(view))
+    const found = views().find((service) => service.views.includes(view))
     if (!found) throw new DckError('DCK-IPC-003', `unknown view ${view}`)
     return found
   }
@@ -99,18 +108,20 @@ export async function startDaemon(
       }),
       'views.configure': async (params) => {
         const { connector, account } = configureParams.parse(params)
-        await known(views, connector).configure(account ?? undefined)
+        await viewsOf(connector).configure(account ?? undefined)
         return {}
       },
       // The window checks an account here, so the connectors' code runs only in the daemon (D112)
       'connectors.verify': (params) => {
         const { connector, fields, token } = verifyParams.parse(params)
-        return known(checks, connector).verify(fields, token)
+        return checksOf(connector).verify(fields, token)
       },
       'connectors.status': (params) => {
         const { connector, account } = statusParams.parse(params)
-        return known(checks, connector).status(account)
+        return checksOf(connector).status(account)
       },
+      // `dck ext install|remove|approve` and the window's watch of the extensions folder ask for it
+      'extensions.reload': async () => ({ connectors: (await extensions?.reload()) ?? [] }),
       'views.snapshot': (params) => {
         const { view } = viewParams.parse(params)
         return serviceOf(view).snapshot(view)
@@ -126,9 +137,11 @@ export async function startDaemon(
     logger,
   )
 
-  const forwarding = [...views.values()].map((service) =>
-    service.onChange((snapshot) => hub.publish('views', snapshot)),
-  )
+  const publish = (snapshot: unknown) => hub.publish('views', snapshot)
+  const forwarding = [
+    ...[...options.views.values()].map((service) => service.onChange(publish)),
+    ...(extensions ? [extensions.onChange(publish)] : []),
+  ]
   const stopForwarding = () => {
     for (const stop of forwarding) stop()
   }
@@ -149,8 +162,9 @@ export async function startDaemon(
 
   return ok({
     hub,
-    stop: () => {
+    stop: async () => {
       stopForwarding()
+      await extensions?.shutdown()
       return listening.value.close()
     },
   })

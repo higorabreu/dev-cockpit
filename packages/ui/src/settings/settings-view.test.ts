@@ -109,6 +109,7 @@ const api = {
     list: async () => [GITLAB_CONNECTOR],
     disabled: async () => [],
     status: async () => ({ kind: 'none' }),
+    onChange: () => () => undefined,
   },
   autostart: { isEnabled: async () => false },
   about: { version: async () => '0.9.0', open: () => undefined },
@@ -781,10 +782,15 @@ function connectionsHost(
   let disabled = options.disabled ?? []
   const connects: { id: string; fields: ConnectionFields; token: string }[] = []
   let answer: (() => void) | undefined
+  const changeListeners = new Set<() => void>()
   const host = {
     connections: {
       list: async () => connectors,
       disabled: async () => disabled.map(({ id, name }) => ({ extension: `dck.${id}`, id, name })),
+      onChange: (listener: () => void) => {
+        changeListeners.add(listener)
+        return () => void changeListeners.delete(listener)
+      },
       status: async (): Promise<ConnectionStatus> => ({ kind: 'none' }),
       connect: async (id: string, fields: ConnectionFields, token: string) => {
         connects.push({ id, fields, token })
@@ -814,6 +820,10 @@ function connectionsHost(
     set: (next: readonly Connector[], nextDisabled: readonly Connector[] = []) => {
       connectors = next
       disabled = nextDisabled
+    },
+    // An installed extension came or went, as after `dck ext install` and its approval
+    change: () => {
+      for (const listener of changeListeners) listener()
     },
   }
 }
@@ -1005,6 +1015,18 @@ describe('settings view, connections', () => {
     expect(sections()).toEqual([['GitLab · Disabled']])
     expect(body.textContent).not.toContain('dck ext')
     expect(body.querySelector('[data-focus="conn-gitlab-enable"]')?.textContent).toBe('Enable')
+    view.close()
+  })
+
+  it('should add the section of an installed connector when it arrives while the screen is open', async () => {
+    const fake = connectionsHost([GITLAB_CONNECTOR])
+    const { sections, view } = await connectionsPage(fake.host)
+    fake.set([GITLAB_CONNECTOR, tracker])
+
+    fake.change()
+    await settle()
+
+    expect(sections().map(([title]) => title)).toEqual(['GitLab', 'Acme Tracker'])
     view.close()
   })
 

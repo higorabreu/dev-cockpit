@@ -6,18 +6,22 @@ planned.
 
 ## What an extension is today
 
-An extension is a folder with a manifest, `dck-extension.json`, that declares what it contributes. It is
-data: **no code from an extension is loaded or run**, and a manifest that asks for code is refused. The
-app reads the manifests, validates them, decides which ones win and reports the rest.
+An extension is a folder with a manifest, `dck-extension.json`, that declares what it contributes. Most
+extensions are data. An **installed** extension may also bring code (`main`), which runs only after the
+user approves it, in one extension host process the daemon starts when one of its connectors is first
+used (D112, [Code extensions](#code-extensions)). The app reads the manifests, validates them, decides
+which ones win and reports the rest.
 
 | Shipped | Planned, not in the code |
 | --- | --- |
-| The manifest (version 1) and its validation | Extensions with code in a dedicated host process (phase 3) |
-| Contribution points as a mechanism, with two registered: `connectors` and `themes` | Connectors from installed extensions (phase 3) |
-| Four sources with precedence and shadowing | Interface contributions and a shared index (phases 4 and 5) |
+| The manifest (version 1) and its validation | Interface contributions and a shared index (phases 4 and 5) |
+| Contribution points as a mechanism, with two registered: `connectors` and `themes` | An MCP server (roadmap) |
+| Four sources with precedence and shadowing | |
 | The built-in extensions: `dck.built-in` (empty), `dck.github`, `dck.gitlab` and `dck.jira` | |
+| Installed extensions with code, in one extension host after the user's approval (D112) | |
+| Connectors from installed extensions with code, with texts from their `l10n` files | |
 | The `extensions.disabled` and `extensions.registry` settings | `dck ext update` and `dck ext dev <folder>` |
-| `dck ext list`, `dck ext enable`, `dck ext disable` | More contribution points an installed extension can use (`sections` is a candidate) |
+| `dck ext list`, `dck ext enable`, `dck ext disable`, `dck ext approve` | More contribution points an installed extension can use (`sections` is a candidate) |
 | `dck ext install` from a folder, a git address or an npm package, without running npm or git hooks, and `dck ext remove` (D77, D111) | |
 
 ## The manifest
@@ -43,13 +47,16 @@ app reads the manifests, validates them, decides which ones win and reports the 
 | `apiVersion` | yes | A positive integer, equal to the manifest API version of the running app (today `1`) |
 | `engines.dck` | yes | A version range the running app must satisfy (syntax below); `engines` takes no other key |
 | `contributes` | no | An object keyed by contribution point id (a lowercase letter, then lowercase letters, digits or hyphens); defaults to `{}` |
+| `main` | no | Only for an installed extension: the file its code starts from, a `.js`, `.mjs` or `.cjs` path inside the folder (`/` between folders; no `..`, root, drive or backslash), which the package must hold. See [Code extensions](#code-extensions) |
+| `permissions` | no | Only with `main`: `{ "network": [...] }`, the hosts its code may reach. `connection` stands for the address the user enters for its account; any other entry is a host name |
 
 The owner `dck` is reserved for what ships with the app: an installed extension whose `id` starts with
 `dck.` is refused (`DCK-EXT-001`), so it cannot replace the built-in extension.
 
-The manifest is strict: a field that is not in this table is an error, not ignored. The fields `run`,
-`main`, `permissions` and `activationEvents` are refused with their own error (`DCK-EXT-002`), because they
-would need code.
+The manifest is strict: a field that is not in this table is an error, not ignored. The fields `run` and
+`activationEvents` are refused with their own error (`DCK-EXT-002`): the host activates an extension when
+one of its connectors is first used, so no trigger needs declaring. `main` from any source but
+`installed` is `DCK-EXT-002` too, and `permissions` without `main` is `DCK-EXT-001`.
 
 ### `apiVersion` and `engines.dck`
 
@@ -81,12 +88,11 @@ Two points are registered: `connectors` and `themes`. Any other key in `contribu
 
 ### `connectors`
 
-A connector brings the developer's work from a service (GitHub, GitLab and Jira Cloud today) into the Work
-screen.
-Its code still ships with the app, because extensions cannot run code yet: **only built-in extensions may
-declare a connector**, and a connector from an installed, global or repository extension is refused with
-`DCK-EXT-002` until the extension host exists (phase 3). The contract below is internal until then; the
-second and third connectors, Jira and GitHub, fitted it without a change.
+A connector brings the developer's work from a service (GitHub, GitLab and Jira Cloud ship with the app)
+into the Work screen. A connector needs code: **a built-in extension or an installed extension with
+`main` may declare one**. A connector from a global or repository extension, or from an installed one
+without `main`, is refused with `DCK-EXT-002`. An installed connector may not take the id of a built-in
+one, even while that one is disabled.
 
 `contributes.connectors` is a list of 1 to 4 connectors:
 
@@ -121,7 +127,7 @@ second and third connectors, Jira and GitHub, fitted it without a change.
 
 | Field | Rule |
 | --- | --- |
-| `id` | A lowercase letter, then up to 31 lowercase letters, digits or hyphens. It names the settings entry `connections.<id>` and the keyring key `<id>.token` |
+| `id` | A lowercase letter, then up to 31 lowercase letters, digits or hyphens. It names the settings entry `connections.<id>` and the keyring key `<id>.token` (`ext.<extension id>.<id>.token` for an installed connector) |
 | `name` | The product name, 1 to 60 characters, the same in every language |
 | `ciTerm` | Optional: the service's word for the CI state of a merge request, `pipeline` (the default) or `checks`; the Work rows say "Pipeline failed" or "Checks failed" |
 | `connection.address` | Always asked; `placeholder` is shown in the empty field |
@@ -199,12 +205,18 @@ across the product. Its address may be left empty, which means github.com:
 The Work button shows a dot while the connected views that declare a `badge` count anything, whatever
 service they come from; the screen reader hears the total ("Work, 4 items waiting").
 
-Every text is a key of the text catalogs (`core/src/i18n`), checked when the declaration is read, so a
-connector is translated like the rest of the interface. The declaration is strict: an unknown field is an
-error.
+Every text of a built-in connector is a key of the text catalogs (`core/src/i18n`), checked when the
+declaration is read, so a connector is translated like the rest of the interface. An installed connector
+may use those keys or its own texts: a `%key%` is read from the extension's `l10n/en.json` and, when the
+language is Portuguese, from `l10n/pt-BR.json`, falling back to English (`package.nls.json` style). A
+missing `l10n/en.json`, a key it does not hold or a text with a control character refuses the extension
+(`DCK-EXT-001`). The declaration is strict: an unknown field is an error.
 
 A connector or view id that an extension loaded before already uses refuses the later extension
-(`DCK-EXT-001`, with the id and its owner in the detail), so a view id always names one view.
+(`DCK-EXT-001`, with the id and its owner in the detail), so a view id always names one view. A built-in
+extension and one with `main` keep their ids while disabled, so the window and the daemon always name the
+same extension for a connector and a token typed for one never reaches another's code. A code extension
+that waits for approval takes no id, so installing one never takes a connector away from an approved one.
 
 A built-in connector is one entry of the connector registry (`packages/connectors`, D109): its declaration
 and extension, the rules and error codes of its address (and e-mail), its client, which list each view
@@ -215,8 +227,8 @@ declaration never comes without its code. What a connector has in the product:
 | --- | --- |
 | Settings, Connections | One section per enabled connector, with the fields it declares; the ones with an account come first |
 | `settings.json` | `connections.<id>` with `url` and, when declared, `email` (the token never) |
-| System keyring | `<id>.token`, prefixed with the profile in development (`dev:gitlab.token`) |
-| Daemon | One views service and one cache file per connector |
+| System keyring | `<id>.token`, prefixed with the profile in development (`dev:gitlab.token`); `ext.<extension id>.<id>.token` for an installed connector |
+| Daemon | One views service and one cache file per connector; an installed connector's calls go to the extension host |
 | Work screen | One tab per view, only while the connector's account is connected, grouped under the connector's `name` in the declared order |
 
 ### `themes`
@@ -319,8 +331,8 @@ same loader as an installed extension: it can be disabled or refused by the same
 The global folder and a repository's `.dck/` have no manifest. Each is treated as one implicit extension,
 `dck.global` and `dck.repository`, whose `contributes` lists the contribution points it has a folder for
 (for example `.dck/standards/` for `standards`). A folder that holds nothing this version knows is not
-listed. `connectors` has no folder, because a connector only comes built in, and neither has `themes`,
-which only installed extensions bring, so **neither shows up today**.
+listed. `connectors` has no folder, because a connector needs code, and neither has `themes`, which only
+installed extensions bring, so **neither shows up today**.
 
 ## Disabling an extension
 
@@ -405,7 +417,9 @@ package with `DCK-EXT-006`:
 
 Then the manifest goes through the same loader as `dck ext list`, with the extensions already found, so an
 install is refused exactly as the listing would refuse it: the `dck` owner, an unknown contribution point, a
-connector, code fields, an incompatible version or a view id already used.
+connector without `main`, a `main` the package does not hold, an incompatible version or a view id already
+used. An npm package with dependencies is refused with a detail that says to bundle them into the main
+file.
 
 ### The summary and the question
 
@@ -428,7 +442,9 @@ answer yes in both languages; anything else, an empty line or Ctrl+C writes noth
 `--yes` (or `-y`) installs without asking; without a terminal on stdin and without `--yes`, nothing is
 written and the command exits with 64. A disabled extension stays disabled after a reinstall, and the last
 line says so. A git source shows `git <address> <ref> at <commit>` and an npm source
-`npm <name>@<version> (<registry host>)`.
+`npm <name>@<version> (<registry host>)`. An extension with code is covered in
+[Approving code](#approving-code): its summary adds the permissions, and its question asks to allow it to
+run code.
 
 ### On disk
 
@@ -447,7 +463,8 @@ Beside the manifest, the install writes `.dck-source.json`: where the extension 
 ### Removing
 
 `dck ext remove <id>` renames the extension's folder into `.staging` and deletes it there, without a
-question, like `npm uninstall`. It also takes the folder name of an installed extension the loader refused,
+question, like `npm uninstall`. It also deletes the extension's approval and the keyring token of each of
+its connectors. It also takes the folder name of an installed extension the loader refused,
 so a broken one can be removed. A built-in id is a usage error that points to `dck ext disable`, and so is
 an id no installed extension has. `extensions.disabled` is left as it is, so an id there can still be
 enabled later.
@@ -461,8 +478,8 @@ acme.nord removed
 
 0 installed or removed; 1 declined, refused (`DCK-EXT-001` to `004`, `006`, `007`) or not written
 (`DCK-EXT-008`); 64 a usage error; 69 the source could not be reached (`DCK-EXT-005`, `DCK-GIT-005`).
-A running window picks up an installed, upgraded or removed extension's themes at once (D110); it is the
-only point an installed extension can use today.
+A running window picks up an installed, upgraded or removed extension's themes and connectors at once
+(D110, D112); `install`, `approve` and `remove` also tell a running daemon to read the extensions again.
 
 ## What is refused
 
@@ -472,7 +489,7 @@ reported with its location, an error code and a detail.
 | Code | Message | When |
 | --- | --- | --- |
 | `DCK-EXT-001` | Invalid extension manifest | The manifest is not a JSON object; an installed extension uses the reserved `dck` owner; a field is missing, has the wrong shape or is not known (up to three problems are named, each with its field); a declaration does not fit the schema of its contribution point; the same `id` twice in one source |
-| `DCK-EXT-002` | Extension feature not supported by this version | The manifest has `run`, `main`, `permissions` or `activationEvents`; `contributes` names a contribution point this version does not know; it contributes to a point its source may not contribute to (a connector outside a built-in extension, themes outside an installed one) |
+| `DCK-EXT-002` | Extension feature not supported by this version | The manifest has `run` or `activationEvents`; `main` outside an installed extension; `contributes` names a contribution point this version does not know; it contributes to a point its source may not contribute to (a connector outside a built-in extension or an installed one with `main`, themes outside an installed one); an npm package declares dependencies |
 | `DCK-EXT-003` | Extension not compatible with this version | `apiVersion` differs from the supported one; the app version is outside `engines.dck` |
 | `DCK-EXT-004` | Extension source not found | The folder does not exist or is not a folder; the package, version or tag is not in the registry; the package has no `dck-extension.json` |
 | `DCK-EXT-005` | Could not fetch the extension | The registry did not answer or answered with an error other than 404; git could not clone (network, authentication, unknown branch or tag), with git's last line in the detail |
@@ -480,10 +497,23 @@ reported with its location, an error code and a detail.
 | `DCK-EXT-007` | Extension package failed its integrity check | No `sha512-` integrity or an insecure tarball address in the registry; the downloaded tarball does not match its integrity |
 | `DCK-EXT-008` | Could not write the extensions folder | Staging, renaming or removing failed (the detail has the operating system's code); the old copy stays in place |
 
+An installed connector's account and views can also show these, under the connector's name:
+
+| Code | Message | When |
+| --- | --- | --- |
+| `DCK-EXT-009` | Extension could not start | Its code is missing or threw while activating, or the host could not start |
+| `DCK-EXT-010` | Extension host stopped after repeated failures | The host crashed for the fourth time in 5 minutes; the next `dck ext install`, `approve` or `remove`, or a restart, tries again |
+| `DCK-EXT-011` | Extension call timed out | A call passed its deadline; the host cancels it |
+| `DCK-EXT-012` | Invalid data from an extension | Its code threw, or answered something that is not what the API says |
+| `DCK-EXT-013` | Request outside the extension's declared permissions | Its code asked for a host its `permissions` do not name; the request is not sent and the call fails |
+| `DCK-CON-001` to `007` | The service rejected the token; denied access; address not found; rate limit reached; is not responding; unexpected response; invalid address | The failure kind its code returned (`unauthorized`, `forbidden`, `notFound`, `rateLimited`, `unavailable`, `invalidResponse`, `invalidAddress`) |
+| `DCK-CON-008` | Invalid account e-mail | The e-mail of a connector that asks one is not an e-mail |
+
 ## `dck ext list`
 
-Prints what was found, one row per extension: id, version, source, state and, for an active or disabled
-extension, what it contributes (each point with its number of entries). The rows go from the lowest to
+Prints what was found, one row per extension: id, version, source, state (`active`, `disabled`, or
+`needs approval` for an extension with code the user has not approved as it is) and, for an active,
+waiting or disabled extension, what it contributes (each point with its number of entries). The rows go from the lowest to
 the highest source, then the shadowed copies with the source that replaced them and their location, then
 the refused ones with their location, source and reason. The labels and the error message follow the
 system language; the detail after the message is always in English.
@@ -499,8 +529,8 @@ acme.reviews  0.4.1  installed  disabled
 
 Rejected:
   /home/ana/.config/dev-cockpit/extensions/acme.old      installed  Extension not compatible with this version: acme.old needs dck <0.2.0, this is 0.3.0
-  /home/ana/.config/dev-cockpit/extensions/acme.runner   installed  Extension feature not supported by this version: this version cannot run code: main
-  /home/ana/.config/dev-cockpit/extensions/acme.tracker  installed  Extension feature not supported by this version: acme.tracker contributes connectors, which only built-in extensions can do in this version
+  /home/ana/.config/dev-cockpit/extensions/acme.runner   installed  Extension feature not supported by this version: this version does not support: run
+  /home/ana/.config/dev-cockpit/extensions/acme.tracker  installed  Extension feature not supported by this version: acme.tracker contributes connectors, which needs code of its own (main)
   /home/ana/.config/dev-cockpit/extensions/broken        installed  Invalid extension manifest: the manifest must be a JSON object
 ```
 
@@ -525,6 +555,77 @@ dck.jira      0.3.0  built-in  active  connectors (1)
 
 The command reads files and never talks to the daemon. It exits with 0 even when an extension is refused,
 because the listing is a report; an unknown subcommand prints
-`Usage: dck ext list | install <folder|git address|npm package> [--yes] | remove <id> | enable <id> | disable <id>`
+`Usage: dck ext list | install <folder|git address|npm package> [--yes] [--approve] | approve <id> [--yes] | remove <id> | enable <id> | disable <id>`
 and exits with 64, and so does `enable` or `disable`
 with an id no extension has.
+
+## Code extensions
+
+An installed extension with `main` runs code (D112). Its code is a JavaScript module whose `activate`
+receives the `Dck` object (the types are in `@dck/extension-api`) and registers the connectors the manifest
+declares. It imports nothing from the app at run time, so an extension with dependencies bundles them into
+its main file. The repository's example is [examples/extensions/acme-tracker](../examples/extensions/acme-tracker).
+
+```json
+{
+  "id": "acme.tracker",
+  "name": "Acme Tracker",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "engines": { "dck": ">=0.18.0" },
+  "main": "extension.mjs",
+  "permissions": { "network": ["connection"] },
+  "contributes": { "connectors": [{ "id": "acme-tracker", "name": "Acme Tracker" }] }
+}
+```
+
+(The connector is cut short here; the example holds the whole declaration.)
+
+- **Where it runs.** All code extensions share one extension host, a separate process the daemon starts
+  the first time one of their connectors is used, with the environment cut to what it needs (no tokens of
+  the daemon's own), and stops after 10 minutes without a call. With no approved code extension, or none
+  used yet, no host runs. A host that crashes starts again on the next call, and stays stopped after the
+  fourth crash in 5 minutes (`DCK-EXT-010`).
+- **What it can reach.** Only through `dck.http`, and only the hosts its `permissions.network` names:
+  `connection` is the address of the account the call runs for. A request elsewhere is not sent and fails
+  the call (`DCK-EXT-013`). The token reaches its code only as the call's `account.token`, read from the
+  keyring for each call.
+- **What it shows.** Its connectors join Settings, Connections and the Work screen like the built-in ones,
+  under their own names; their accounts live in `settings.json` and the keyring as any connector's.
+
+### Approving code
+
+Code from an extension never runs until the user approves it. The approval is kept in
+`extension-approvals.json` beside `settings.json`, per extension, with the version, the permissions and
+where it came from. An update keeps its approval while it asks for nothing more: a new host, code where
+there was none or another source asks again, and until then the extension `needs approval` and its
+connectors are not listed.
+
+```
+$ dck ext install ./acme-tracker --yes
+acme.tracker 1.0.0  Acme Tracker
+  An example connector with code: the open Acme Tracker issues assigned to you
+  From         folder /home/ana/src/acme-tracker
+  Adds         connectors (1)
+  Into         /home/ana/.config/dev-cockpit/extensions/acme.tracker
+  Permissions  Runs code on this computer with your user's rights
+               Connects to the address you enter for its account
+acme.tracker 1.0.0 installed
+acme.tracker does not run until it is approved. Approve it with dck ext approve acme.tracker.
+$ dck ext approve acme.tracker
+acme.tracker 1.0.0  Acme Tracker
+  Permissions  Runs code on this computer with your user's rights
+               Connects to the address you enter for its account
+Allow acme.tracker to run code? [y/N] y
+acme.tracker approved
+```
+
+On a terminal, the install question itself asks to allow the code ("Install acme.tracker 1.0.0 and allow
+it to run code?") and a yes approves it. `--yes` alone installs without approving; `--approve` installs
+and approves without asking. `dck ext approve <id>` asks on a terminal and takes `--yes` elsewhere; when
+an update asks for more, it lists what is new under "New since the last approval:". An extension without
+code needs no approval.
+
+The window and the daemon read the extensions folder and the approvals file again when either changes, so
+an install, an approval or a removal shows in a running cockpit at once.
+

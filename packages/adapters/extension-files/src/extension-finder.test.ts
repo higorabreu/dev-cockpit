@@ -127,6 +127,29 @@ describe('createFileExtensionFinder, installed', () => {
     ])
   })
 
+  it('should read the texts of an installed extension when it has an l10n folder', async () => {
+    const location = await install('acme.tracker', manifestFor('acme.tracker'))
+    await mkdir(join(location, 'l10n'))
+    await writeFile(join(location, 'l10n', 'en.json'), '{"tasks":"Tasks"}')
+    await writeFile(join(location, 'l10n', 'pt-BR.json'), '{"tasks":"Tarefas"}')
+
+    const [candidate] = await finder().find()
+
+    expect(candidate?.l10n).toEqual({ en: { tasks: 'Tasks' }, 'pt-BR': { tasks: 'Tarefas' } })
+  })
+
+  it('should keep the install record when the extension was installed by dck', async () => {
+    const location = await install('acme.tracker', manifestFor('acme.tracker'))
+    await writeFile(
+      join(location, '.dck-source.json'),
+      '{"kind":"folder","path":"/home/ana/src/t"}',
+    )
+
+    const [candidate] = await finder().find()
+
+    expect(candidate?.record).toEqual({ kind: 'folder', path: '/home/ana/src/t' })
+  })
+
   it('should skip a subfolder silently when it has no manifest file', async () => {
     await folder('extensions', 'notes')
     await writeFile(join(root, 'extensions', 'readme.txt'), 'not an extension')
@@ -290,7 +313,7 @@ describe('createFileExtensionFinder with loadExtensions (F2)', () => {
     )
     await install('acme.reviews', manifestFor('acme.reviews', { standards: 'reviews/' }))
     const broken = await install('acme.broken', '{ nope')
-    const needsCode = await install('acme.runner', { ...manifestFor('acme.runner'), main: 'x.js' })
+    const needsCode = await install('acme.runner', { ...manifestFor('acme.runner'), run: 'make' })
     await folder('global', 'standards')
     await folder('backend', '.dck', 'standards')
     const builtIn: ExtensionCandidate[] = [

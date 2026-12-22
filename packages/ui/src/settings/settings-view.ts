@@ -3,8 +3,10 @@ import {
   type Chime,
   type ConnectionStatus,
   type Connector,
+  type ConnectorText,
   connectedFirst,
   connectionErrorKey,
+  connectorText,
   type DisabledConnector,
   defaultSettings,
   type HostApi,
@@ -561,13 +563,13 @@ export function createSettingsView(
   }
 
   // What a token needs, folded under its hint until asked for; it opens in place, so the focus stays on it
-  function permissionsDisclosure(id: string, permissions: readonly MessageKey[]): HTMLElement {
+  function permissionsDisclosure(id: string, permissions: readonly ConnectorText[]): HTMLElement {
     const listId = `conn-${id}-permissions-list`
     const open = openPermissions.has(id)
     const list = h(
       'ul',
       { class: 'sperms', id: listId, hidden: !open },
-      ...permissions.map((key) => h('li', {}, t(key))),
+      ...permissions.map((text) => h('li', {}, connectorText(i18n, text))),
     )
     const button = h(
       'button',
@@ -678,9 +680,9 @@ export function createSettingsView(
       emailInput && row(`${key}.email`, t('connections.email'), emailInput, undefined, false),
       row(
         `${key}.token`,
-        t(connection.token.label),
+        connectorText(i18n, connection.token.label),
         tokenInput,
-        t(connection.token.hint),
+        connectorText(i18n, connection.token.hint),
         false,
         connection.token.permissions && permissionsDisclosure(id, connection.token.permissions),
       ),
@@ -1295,6 +1297,10 @@ export function createSettingsView(
     // `dck ext enable|disable` adds or removes a connector while the screen is open
     if (changed.includes('extensions.disabled')) void loadConnections()
     else if (local === 0) render()
+  })
+  // `dck ext install|approve|remove` adds or removes an installed connector while the screen is open
+  api.connections.onChange(() => {
+    if (isOpen()) void loadConnections()
   })
 
   return {

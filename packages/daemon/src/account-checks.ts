@@ -34,9 +34,10 @@ export function createAccountChecks(
 ): ReadonlyMap<string, AccountChecker> {
   const { secrets, logger } = options
 
-  const checkerOf = ({ connector, parse, complete, source }: DaemonConnector): AccountChecker => {
+  const checkerOf = (found: DaemonConnector): AccountChecker => {
+    const { connector, parse, complete, source } = found
     const { id } = connector
-    const tokenKey = connectorTokenKey(id, options.profile)
+    const tokenKey = connectorTokenKey(id, options.profile, found.extension)
 
     const failed = (url: string | undefined, body: ErrorBody): AccountCheck => {
       const code = errorCodeOf(body)

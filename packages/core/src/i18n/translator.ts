@@ -19,7 +19,8 @@ export interface Translator {
   plural(key: PluralKey, count: number, params?: Params): string
 }
 
-const interpolate = (template: string, params: Params | undefined) =>
+// Fills `{name}` with its parameter, leaving an unknown one as written
+export const interpolate = (template: string, params: Params | undefined) =>
   template.replace(/\{(\w+)\}/g, (match, name: string) =>
     params && name in params ? String(params[name]) : match,
   )

@@ -1,3 +1,9 @@
+import { type Provenance, provenanceOf } from '../extension-host/approval.ts'
+import {
+  type ExtensionL10n,
+  type ResolvedTexts,
+  resolveExtensionTexts,
+} from '../extension-host/texts.ts'
 import { type ErrorBody, errorBody } from '../ipc/protocol.ts'
 import { fail, ok, type Result } from '../result.ts'
 import type { ContributionPoint } from './contribution-points.ts'
@@ -13,6 +19,10 @@ export interface ExtensionCandidate {
   readonly location: string
   // Whatever the source read, validated here and never trusted
   readonly manifest: unknown
+  // The extension's l10n files, for the `%key%` texts of what it contributes
+  readonly l10n?: ExtensionL10n
+  // The install record beside an installed extension (`.dck-source.json`), unchecked
+  readonly record?: unknown
 }
 
 export interface LoadedExtension {
@@ -21,6 +31,8 @@ export interface LoadedExtension {
   readonly location: string
   // What the extension declared for each contribution point it uses, already validated
   readonly declarations: ReadonlyMap<string, unknown>
+  // Where an installed extension came from, which its approval to run code is bound to
+  readonly provenance?: Provenance
 }
 
 export interface ShadowedExtension {
@@ -38,6 +50,8 @@ export interface LoadReport {
   // From the lowest to the highest precedence, so a consumer can fold them in order
   readonly active: readonly LoadedExtension[]
   readonly disabled: readonly LoadedExtension[]
+  // Code the user has not approved as it is: held out of everything, conflicts included
+  readonly pending: readonly LoadedExtension[]
   readonly shadowed: readonly ShadowedExtension[]
   readonly rejected: readonly RejectedExtension[]
 }
@@ -46,6 +60,8 @@ export interface LoadOptions {
   readonly candidates: readonly ExtensionCandidate[]
   readonly points: readonly ContributionPoint<unknown>[]
   readonly disabled: ReadonlySet<string>
+  // Whether an extension waits for the user's approval (`needsApproval`); none does when absent
+  readonly pending?: (extension: LoadedExtension) => boolean
   // The manifest API version this build understands and the running app version
   readonly apiVersion: number
   readonly appVersion: string
@@ -65,6 +81,11 @@ function validate(
   const manifest = parsed.value
   if (candidate.source === 'installed' && manifest.id.startsWith(RESERVED_OWNER)) {
     return fail(errorBody('DCK-EXT-001', `${manifest.id}: the dck owner is reserved`))
+  }
+  // Code runs only from what the user installed: cloning a repository or filling a shared folder never runs it
+  if (manifest.main !== undefined && candidate.source !== 'installed') {
+    const detail = `${manifest.id}: only an installed extension can run code`
+    return fail(errorBody('DCK-EXT-002', detail))
   }
   if (manifest.apiVersion !== options.apiVersion) {
     const detail = `${manifest.id} needs API ${manifest.apiVersion}, this version supports ${options.apiVersion}`
@@ -87,14 +108,28 @@ function validate(
       const detail = `${manifest.id} contributes ${pointId}, which only ${allowed} extensions can do in this version`
       return fail(errorBody('DCK-EXT-002', detail))
     }
-    const checked = point.schema.safeParse(declaration)
+    if (point.needsCode && candidate.source !== 'built-in' && manifest.main === undefined) {
+      const detail = `${manifest.id} contributes ${pointId}, which needs code of its own (main)`
+      return fail(errorBody('DCK-EXT-002', detail))
+    }
+    const resolved: ResolvedTexts = point.texts
+      ? resolveExtensionTexts(declaration, candidate.l10n)
+      : { kind: 'resolved', value: declaration }
+    if (resolved.kind === 'refused') {
+      const detail = `${manifest.id} contributes.${pointId}: ${resolved.reason}`
+      return fail(errorBody('DCK-EXT-001', detail))
+    }
+    const checked = point.schema.safeParse(resolved.value)
     if (!checked.success) {
       const reason = checked.error.issues[0]?.message ?? 'invalid'
       return fail(errorBody('DCK-EXT-001', `${manifest.id} contributes.${pointId}: ${reason}`))
     }
     declarations.set(pointId, checked.data)
   }
-  return ok({ manifest, source: candidate.source, location: candidate.location, declarations })
+  const { source, location } = candidate
+  const provenance =
+    source === 'installed' ? { provenance: provenanceOf(candidate.record, location) } : {}
+  return ok({ manifest, source, location, declarations, ...provenance })
 }
 
 const byPrecedence = (a: LoadedExtension, b: LoadedExtension) =>
@@ -131,14 +166,32 @@ export function loadExtensions(options: LoadOptions): LoadReport {
   }
 
   const ordered = winners.sort(byPrecedence)
-  const active = withoutConflicts(
-    ordered.filter((extension) => !options.disabled.has(extension.manifest.id)),
-    options.points,
-    rejected,
+  const isPending = (extension: LoadedExtension) => options.pending?.(extension) ?? false
+  const isDisabled = (extension: LoadedExtension) => options.disabled.has(extension.manifest.id)
+  // What ships with the app and code keep their ids while disabled, so every reader names the same owner
+  // for a connector whatever the user disabled (the daemon reads no settings) and a token typed for one
+  // extension never reaches another's code. What waits for approval takes no id, so installing one never
+  // knocks out an approved one
+  const keepsIds = (extension: LoadedExtension) =>
+    extension.source === 'built-in' || extension.manifest.main !== undefined
+  const kept = new Set(
+    withoutConflicts(
+      ordered.filter(
+        (extension) => !isPending(extension) && (!isDisabled(extension) || keepsIds(extension)),
+      ),
+      options.points,
+      rejected,
+    ),
+  )
+  const loaded = ordered.filter(
+    (extension) =>
+      !isPending(extension) &&
+      (kept.has(extension) || (isDisabled(extension) && !keepsIds(extension))),
   )
   return {
-    active,
-    disabled: ordered.filter((extension) => options.disabled.has(extension.manifest.id)),
+    active: loaded.filter((extension) => !isDisabled(extension)),
+    disabled: loaded.filter(isDisabled),
+    pending: ordered.filter(isPending),
     shadowed,
     rejected,
   }

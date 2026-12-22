@@ -1,3 +1,4 @@
+import { type ExtensionL10n, parseExtensionL10n } from '../../extension-host/texts.ts'
 import { type ErrorBody, errorBody } from '../../ipc/protocol.ts'
 import { fail, ok, type Result } from '../../result.ts'
 
@@ -107,6 +108,18 @@ export function checkPackage(
 }
 
 const utf8 = new TextDecoder('utf-8', { fatal: true })
+
+// The extension's texts in the package, parsed but not validated: the loader does that
+export const l10nOf = (files: readonly PackageFile[]): ExtensionL10n =>
+  parseExtensionL10n((path) => {
+    const file = files.find((candidate) => candidate.path === path)
+    if (file === undefined) return undefined
+    try {
+      return utf8.decode(file.bytes)
+    } catch {
+      return ''
+    }
+  })
 
 // The manifest at the root of the package, parsed but not validated: the loader does that
 export function manifestOf(files: readonly PackageFile[]): Result<unknown, ErrorBody> {

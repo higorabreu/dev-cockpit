@@ -236,7 +236,7 @@ export const en: Record<MessageKey, string> = {
   'cli.startDaemon': 'Start the daemon with: dck daemon',
   'cli.noWindow': 'No window is connected to the daemon.',
   'cli.ext.usage':
-    'Usage: dck ext list | install <folder|git address|npm package> [--yes] | remove <id> | enable <id> | disable <id>',
+    'Usage: dck ext list | install <folder|git address|npm package> [--yes] [--approve] | approve <id> [--yes] | remove <id> | enable <id> | disable <id>',
   'cli.ext.enabled': '{id} enabled',
   'cli.ext.disabled': '{id} disabled',
   'cli.ext.unknown': 'No extension has the id {id}. See dck ext list.',
@@ -274,6 +274,26 @@ export const en: Record<MessageKey, string> = {
   'cli.ext.remove.builtIn':
     '{id} comes with the app and cannot be removed. Turn it off with dck ext disable {id}.',
   'cli.ext.remove.notInstalled': 'No installed extension has the id {id}. See dck ext list.',
+  'cli.ext.state.needsApproval': 'needs approval',
+  'cli.ext.install.label.permissions': 'Permissions',
+  'cli.ext.permission.code': "Runs code on this computer with your user's rights",
+  'cli.ext.permission.connection': 'Connects to the address you enter for its account',
+  'cli.ext.permission.host': 'Connects to {host}',
+  'cli.ext.install.ask.newCode': 'Install {id} {version} and allow it to run code? [y/N] ',
+  'cli.ext.install.ask.reinstallCode': 'Reinstall {id} {version} and allow it to run code? [y/N] ',
+  'cli.ext.install.ask.replaceCode':
+    'Replace {id} {from} with {version} and allow it to run code? [y/N] ',
+  'cli.ext.install.needsApproval':
+    '{id} does not run until it is approved. Approve it with dck ext approve {id}.',
+  'cli.ext.approve.ask': 'Allow {id} to run code? [y/N] ',
+  'cli.ext.approve.growth': 'New since the last approval:',
+  'cli.ext.approve.growth.source': 'Comes from another source than the approved one',
+  'cli.ext.approve.done': '{id} approved',
+  'cli.ext.approve.already': '{id} is already approved.',
+  'cli.ext.approve.noCode': '{id} runs no code, so it needs no approval.',
+  'cli.ext.approve.declined': 'Nothing was approved.',
+  'cli.ext.approve.needsYes':
+    'There is no terminal to confirm the approval. Add --yes to approve without asking.',
   'cli.ext.install.stillDisabled': '{id} stays disabled. Turn it on with dck ext enable {id}.',
 
   'menu.system.settings': 'Settings',

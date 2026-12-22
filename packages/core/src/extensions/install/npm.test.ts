@@ -98,6 +98,9 @@ describe('pickRelease', () => {
     const result = pickRelease(packument({ '1.2.0': release(extra) }), '@acme/dck-nord', undefined)
 
     expect(codeOf(result)).toBe('DCK-EXT-002')
+    expect(result.ok ? '' : result.error.message).toContain(
+      'which an extension cannot install: bundle them into its main file',
+    )
   })
 
   it('should accept the package when its dependency lists are empty or only for development', () => {

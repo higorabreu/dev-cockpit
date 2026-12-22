@@ -130,6 +130,75 @@ describe('planInstall', () => {
     expect(result.ok && result.value.change).toEqual({ kind: 'new' })
   })
 
+  it('should refuse the package with DCK-EXT-001 when main names a file it does not hold', () => {
+    const result = plan(manifest({ main: 'dist/extension.mjs' }))
+
+    expect(codeOf(result)).toBe('DCK-EXT-001')
+    expect(result.ok ? '' : result.error.message).toContain(
+      'main names dist/extension.mjs, which is not in the package',
+    )
+  })
+
+  it('should read the texts of the package when its connector names them by %key%', () => {
+    const connector = {
+      id: 'tracker',
+      name: 'Acme Tracker',
+      connection: {
+        address: { placeholder: 'https://tracker.example.com' },
+        token: { label: '%token%', hint: '%token.hint%' },
+      },
+      views: [
+        {
+          id: 'acmeTasks',
+          kind: 'issue',
+          title: '%tasks%',
+          description: '%tasks%',
+          empty: '%tasks%',
+        },
+      ],
+    }
+    const content = manifest({ main: 'extension.mjs', contributes: { connectors: [connector] } })
+    const texts = { token: 'Token', 'token.hint': 'A personal token', tasks: 'Tasks' }
+    const files = [
+      { path: MANIFEST_FILE, bytes: encode(content) },
+      { path: 'extension.mjs', bytes: encode('') },
+      { path: 'l10n/en.json', bytes: encode(texts) },
+    ]
+
+    const result = plan(content, { files })
+
+    expect(result.ok ? result.value.contributions : result.error.message).toEqual([
+      { point: 'connectors', count: 1 },
+    ])
+  })
+
+  it('should refuse the package with DCK-EXT-001 when a %key% has no English text', () => {
+    const connector = {
+      id: 'tracker',
+      name: 'Acme Tracker',
+      connection: { token: { label: '%token%', hint: '%token%' } },
+      views: [
+        {
+          id: 'acmeTasks',
+          kind: 'issue',
+          title: '%tasks%',
+          description: '%tasks%',
+          empty: '%tasks%',
+        },
+      ],
+    }
+    const content = manifest({ main: 'extension.mjs', contributes: { connectors: [connector] } })
+    const files = [
+      { path: MANIFEST_FILE, bytes: encode(content) },
+      { path: 'extension.mjs', bytes: encode('') },
+    ]
+
+    const result = plan(content, { files })
+
+    expect(codeOf(result)).toBe('DCK-EXT-001')
+    expect(result.ok ? '' : result.error.message).toContain('l10n/en.json is missing')
+  })
+
   it('should say the extension stays off when its id is in the disabled list', () => {
     const result = plan(manifest(), { disabled: new Set(['acme.nord']) })
 
@@ -141,10 +210,10 @@ describe('planInstall', () => {
     ['a missing field', manifest({ name: undefined }), 'DCK-EXT-001'],
     ['an unknown field', manifest({ homepage: 'https://acme.example.com' }), 'DCK-EXT-001'],
     ['the reserved dck owner', manifest({ id: 'dck.nord' }), 'DCK-EXT-001'],
-    ['a code field', manifest({ main: 'index.js' }), 'DCK-EXT-002'],
+    ['a field that runs a command', manifest({ run: 'make' }), 'DCK-EXT-002'],
     ['an unknown contribution point', manifest({ contributes: { sections: [] } }), 'DCK-EXT-002'],
     [
-      'a connector, which only built-in extensions may declare',
+      'a connector with no code to run it',
       manifest({ contributes: { connectors: [] } }),
       'DCK-EXT-002',
     ],

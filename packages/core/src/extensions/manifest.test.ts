@@ -62,7 +62,7 @@ describe('parseManifest', () => {
     expect(error?.message).toContain('id')
   })
 
-  it.each(['run', 'main', 'permissions', 'activationEvents'])(
+  it.each(['run', 'activationEvents'])(
     'should fail with DCK-EXT-002 when the manifest declares %s',
     (field) => {
       const error = failureOf({ ...valid, [field]: 'anything' })
@@ -71,4 +71,39 @@ describe('parseManifest', () => {
       expect(error?.message).toContain(field)
     },
   )
+
+  it('should keep the code and its permissions when the manifest declares both', () => {
+    const coded = { ...valid, main: 'dist/extension.mjs', permissions: { network: ['connection'] } }
+
+    expect(parseManifest(coded)).toEqual({ ok: true, value: coded })
+  })
+
+  it.each([
+    ['a parent folder', '../outside.js'],
+    ['a folder inside that climbs out', 'dist/../../outside.js'],
+    ['an absolute path', '/home/ana/outside.js'],
+    ['a Windows drive', 'C:/outside.js'],
+    ['a backslash', 'dist\\index.js'],
+    ['TypeScript', 'src/index.ts'],
+    ['no file name', 'dist/'],
+    ['an empty segment', 'dist//index.js'],
+  ])('should fail with DCK-EXT-001 when main names %s', (_label, main) => {
+    expect(failureOf({ ...valid, main })?.data?.code).toBe('DCK-EXT-001')
+  })
+
+  it.each([
+    ['a wildcard host', { network: ['*.example.com'] }],
+    ['a full address', { network: ['https://tracker.example.com'] }],
+    ['a permission this version does not know', { files: ['~/'] }],
+  ])('should fail with DCK-EXT-001 when the permissions hold %s', (_label, permissions) => {
+    const error = failureOf({ ...valid, main: 'index.js', permissions })
+
+    expect(error?.data?.code).toBe('DCK-EXT-001')
+  })
+
+  it('should fail with DCK-EXT-001 when the manifest asks for permissions without code', () => {
+    const error = failureOf({ ...valid, permissions: { network: ['connection'] } })
+
+    expect(error?.message).toContain('only an extension with main asks for them')
+  })
 })

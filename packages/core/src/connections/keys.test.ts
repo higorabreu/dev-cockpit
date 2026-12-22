@@ -19,4 +19,19 @@ describe('connectorTokenKey', () => {
     expect(connectorTokenKey('jira', 'dev')).toBe('dev:jira.token')
     expect(connectorTokenKey('jira', 'dev')).not.toBe(connectorTokenKey('gitlab', 'dev'))
   })
+
+  it('should carry the extension id when the connector is installed', () => {
+    expect(connectorTokenKey('tracker', 'dev', 'acme.tracker')).toBe(
+      'dev:ext.acme.tracker.tracker.token',
+    )
+    expect(connectorTokenKey('tracker', undefined, 'acme.tracker')).toBe(
+      'ext.acme.tracker.tracker.token',
+    )
+  })
+
+  it('should give two installed extensions different keys when they declare the same connector id', () => {
+    expect(connectorTokenKey('tracker', 'dev', 'acme.tracker')).not.toBe(
+      connectorTokenKey('tracker', 'dev', 'other.tracker'),
+    )
+  })
 })

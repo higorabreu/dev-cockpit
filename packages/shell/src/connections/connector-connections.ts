@@ -1,5 +1,4 @@
 import {
-  type BuiltInConnector,
   type Connection,
   type ConnectionFields,
   connectorTokenKey,
@@ -26,22 +25,27 @@ export interface ConnectorConnectionsDeps {
   // The daemon checks every account, with the connector's code that only it runs
   readonly checks: ConnectorsGateway
   readonly logger: Logger
-  // The connectors' declarations (`@dck/connectors/declarations`)
-  readonly connectors: readonly BuiltInConnector[]
+  // The connectors by id; an installed one names its extension, whose id is part of its keyring key
+  readonly connectors: readonly ConnectorEntry[]
 }
 
-// One connection service per connector of the registry, by id
+export interface ConnectorEntry {
+  readonly id: string
+  readonly installedBy?: string
+}
+
+// One connection service per connector given, by id
 export function createConnectorConnections(
   deps: ConnectorConnectionsDeps,
 ): ReadonlyMap<string, ConnectionService> {
-  const connectionOf = ({ id }: BuiltInConnector['connector']): ConnectionService =>
+  const connectionOf = ({ id, installedBy }: ConnectorEntry): ConnectionService =>
     createAccountConnection({
       connector: id,
       secrets: deps.secrets,
-      tokenKey: connectorTokenKey(id, deps.profile),
+      tokenKey: connectorTokenKey(id, deps.profile, installedBy),
       checks: deps.checks,
       account: deps.account(id),
       logger: deps.logger,
     })
-  return new Map(deps.connectors.map(({ connector }) => [connector.id, connectionOf(connector)]))
+  return new Map(deps.connectors.map((entry) => [entry.id, connectionOf(entry)]))
 }
