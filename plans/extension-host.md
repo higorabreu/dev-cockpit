@@ -381,13 +381,15 @@ New codes are named here by meaning and numbered when built, after the last code
 
 | Meaning | Domain | Where it shows |
 | --- | --- | --- |
-| Extension needs approval | `EXT` | `dck ext list`, `dck ext install` |
 | Extension could not start (activation failed or threw, or the host script is missing) | `EXT` | The connector's Connections section and its Work tabs |
 | Extension host stopped after repeated failures | `EXT` | Same |
 | Extension call timed out | `EXT` | Same |
 | Invalid data from an extension | `EXT` | Same |
 | Request outside the extension's declared permissions | `EXT` | Same, and the log |
 | The service rejected the token; denied access; address not found; rate limit reached; not responding; unexpected response; invalid address | `CON`, one code each | An installed connector's section and tabs, mapped from its `Failure` kind |
+
+An extension waiting for approval is a state, not a code: `dck ext list` and `dck ext install` show it
+as a line, and no request can fail for it, since its connectors are never listed or configured (XH-T13).
 
 The `CON` texts name no service ("The service rejected the token") because catalog error messages take no
 parameter; they show under the connector's own name. Built-in connectors keep their `GLB`, `GHB` and `JRA`
@@ -560,8 +562,11 @@ per task.
   bring nothing. The window reads the extensions, waits for the daemon's `extensions.reload`, then reads
   the catalog and configures the views, and tells the interface through `connections:changed` only when
   the list changed. The approvals file is watched in the data folder by its name.
-- [ ] XH-T16. The `EXT` and `CON` codes above, both catalogs; those of the host and the proxy arrived in
+- [x] XH-T16. The `EXT` and `CON` codes above, both catalogs; those of the host and the proxy arrived in
   step 4. (H24)
+  Refined while building: every code of the table arrived in step 4 (`DCK-EXT-009` to `013`, `DCK-CON-001`
+  to `008`), each in both catalogs as the conventions test requires; "needs approval" became a state of
+  `dck ext list`, so this task adds no code.
 - [ ] XH-T17. `examples/extensions/acme-tracker` (one bundled file, an `issue` view against a fake
   service); e2e under Xvfb with screenshots; budgets rerun. (H13, H18)
 
