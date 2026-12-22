@@ -146,12 +146,19 @@ export function createPeek(deps: PeekDependencies) {
     return shown.kind ?? deps.face(tabId)
   }
 
+  function stateText({ tabId, kind }: NonNullable<typeof shown>): string {
+    if (!kind) return ''
+    // A command the shell ran, with no agent in the tab
+    if (kind === 'finished' && !deps.agent(tabId)) return deps.t('peek.commandFinished')
+    return deps.t(STATE_TEXT[kind])
+  }
+
   function draw() {
     if (!shown) return
     const { open, close } = deps.keys()
     card.show({
       label: deps.label(shown.tabId),
-      text: shown.kind ? deps.t(STATE_TEXT[shown.kind]) : '',
+      text: stateText(shown),
       heads: [shown.tabId, ...waiting()].map((tabId) => ({
         tabId,
         label: deps.label(tabId),

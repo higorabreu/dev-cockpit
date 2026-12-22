@@ -181,6 +181,7 @@ export const ptBR = {
   'updates.menu.page': 'Novidades da {version}',
 
   'peek.finished': 'O agente respondeu',
+  'peek.commandFinished': 'O comando terminou',
   'peek.sent': 'Resposta enviada',
   'peek.open': 'Abrir',
   'peek.hint': '{key} abre a prévia',
@@ -673,11 +674,10 @@ export const ptBR = {
   'ago.h': 'há {value} h',
   'ago.d': 'há {value} d',
 
-  'notify.title': 'Dev Cockpit',
-  'notify.finished': '{tab}: {process} terminou em {duration}',
-  'notify.finishedUnknown': '{tab}: o comando terminou em {duration}',
-  'notify.needsYou': '{tab}: o agente precisa de você',
-  'notify.agentAnswered': '{tab}: o agente respondeu em {duration}',
+  'notify.finished': '{process} terminou em {duration}',
+  'notify.finishedUnknown': 'O comando terminou em {duration}',
+  'notify.needsYou': 'O agente precisa de você',
+  'notify.agentAnswered': 'O agente respondeu em {duration}',
 
   'review.title': 'Revisão',
   'review.toggle': 'Revisar alterações',

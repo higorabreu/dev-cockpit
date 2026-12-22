@@ -2620,6 +2620,9 @@ marked, found by the pointer lists draw beside it (`markedRow` in `ui/src/peek/s
 agent's while it asks or works, since there it cancels or interrupts, and once after something is typed;
 with the agent at rest it closes the card. A key that only moves no longer counts as an answer, so a
 question looked at and left keeps its mark.
+**The notification's text:** the tab's name is the title, since the system already shows the app's, and the
+body says what happened, with the preview's key under it. GNOME Shell turns every line feed in a body into a
+space, so the two lines are parted by U+2028, which it keeps (checked on GNOME 46).
 **Native Wayland:** a client cannot place its window, and mutter put an 800 wide one in the corner. There
 the card's window takes the whole width, clear around the card, and a click on the clear part closes it.
 **Accepted cost:** the agent draws again when the card opens and closes, because its width changes; opening

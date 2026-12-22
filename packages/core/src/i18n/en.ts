@@ -182,6 +182,7 @@ export const en: Record<MessageKey, string> = {
   'updates.menu.page': "What's new in {version}",
 
   'peek.finished': 'The agent answered',
+  'peek.commandFinished': 'The command finished',
   'peek.sent': 'Answer sent',
   'peek.open': 'Open',
   'peek.hint': '{key} opens the preview',
@@ -673,11 +674,10 @@ export const en: Record<MessageKey, string> = {
   'ago.h': '{value} h ago',
   'ago.d': '{value} d ago',
 
-  'notify.title': 'Dev Cockpit',
-  'notify.finished': '{tab}: {process} finished in {duration}',
-  'notify.finishedUnknown': '{tab}: the command finished in {duration}',
-  'notify.needsYou': '{tab}: the agent needs you',
-  'notify.agentAnswered': '{tab}: the agent answered in {duration}',
+  'notify.finished': '{process} finished in {duration}',
+  'notify.finishedUnknown': 'The command finished in {duration}',
+  'notify.needsYou': 'The agent needs you',
+  'notify.agentAnswered': 'The agent answered in {duration}',
 
   'review.title': 'Review',
   'review.toggle': 'Review changes',
