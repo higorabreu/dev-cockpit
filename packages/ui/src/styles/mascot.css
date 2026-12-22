@@ -1,12 +1,10 @@
-/* The session mascot (D98). Its art draws its own fixed colors; the light theme rims the helmet with the
-   control border so a pale helmet still meets the panel */
+/* The session mascot (D98, D114). Its art draws its own fixed colors, and its motion is drawn by one clock for
+   all of them (mascot/mascot-stage.ts), so nothing here moves it */
 .mascot {
   width: 38px;
   height: 31px;
   flex: none;
   overflow: visible;
-  /* The whole figure moves, so the compositor can run it off the main thread */
-  transform-origin: 50% 100%;
 }
 
 /* A narrow panel gives the text the room: the prototype's smaller size */
@@ -15,118 +13,16 @@
     width: 28px;
     height: 23px;
   }
+
+  /* Under a pixel here: they only blur the housing and the glass */
+  .mascot :is(.mknob, .mvents, .mshine-thin) {
+    display: none;
+  }
 }
 
-.mascot .mhelmet {
+/* The light theme draws the control border around the whole figure, so a pale helmet still meets the panel */
+.mascot .medge {
   stroke: light-dark(var(--control-line), transparent);
-  stroke-width: 1.6;
-}
-
-.mascot .meyes {
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .mascot .mshield {
-    transition: transform var(--motion-mascot-visor) var(--motion-easing);
-  }
-
-  /* While it works: a slow bob, and a glance toward the terminal with a blink */
-  .mascot.working {
-    animation: mascot-bob var(--motion-mascot-bob) ease-in-out infinite;
-  }
-
-  .mascot.working .meyes {
-    animation:
-      mascot-glance var(--motion-mascot-look) ease-in-out infinite,
-      mascot-blink var(--motion-mascot-look) linear infinite;
-    animation-composition: replace, add;
-  }
-
-  /* A gesture once, when the state changes; it wins over the bob while it plays */
-  .mascot.mascot-nod {
-    animation: mascot-nod var(--motion-mascot-gesture) var(--motion-easing);
-  }
-
-  .mascot.mascot-hop {
-    animation: mascot-hop var(--motion-mascot-gesture) var(--motion-easing);
-  }
-
-  .mascot.mascot-shake {
-    animation: mascot-shake var(--motion-mascot-gesture) ease-in-out;
-  }
-}
-
-/* Nothing moves while the panel is closed */
-#dock[data-open="false"] .mascot,
-#dock[data-open="false"] .mascot * {
-  animation: none;
-}
-
-@keyframes mascot-nod {
-  35% {
-    transform: rotate(-7deg) translateY(1px);
-  }
-
-  70% {
-    transform: rotate(2deg);
-  }
-}
-
-@keyframes mascot-hop {
-  35% {
-    transform: translateY(-9%);
-  }
-
-  65% {
-    transform: translateY(1%);
-  }
-}
-
-@keyframes mascot-shake {
-  20% {
-    transform: rotate(-5deg);
-  }
-
-  45% {
-    transform: rotate(4deg);
-  }
-
-  70% {
-    transform: rotate(-2deg);
-  }
-}
-
-@keyframes mascot-bob {
-  50% {
-    transform: translateY(-2.5%);
-  }
-}
-
-@keyframes mascot-glance {
-  0%,
-  40%,
-  90%,
-  100% {
-    transform: translateX(0);
-  }
-
-  50%,
-  80% {
-    transform: translateX(14%);
-  }
-}
-
-@keyframes mascot-blink {
-  0%,
-  62%,
-  66%,
-  100% {
-    transform: scaleY(1);
-  }
-
-  64% {
-    transform: scaleY(0.1);
-  }
+  stroke-width: 2.4;
+  stroke-linejoin: round;
 }

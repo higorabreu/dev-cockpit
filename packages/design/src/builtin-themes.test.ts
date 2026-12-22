@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { builtinThemes, mergedThemes } from './builtin-themes.ts'
-import { contrastChecks } from './contrast.ts'
+import { contrastChecks, mascotContrastChecks } from './contrast.ts'
 import { resolveTheme, withTheme } from './theme.ts'
 import { tokens } from './tokens.ts'
 
@@ -16,6 +16,19 @@ describe('builtinThemes', () => {
       expect(failures).toEqual([])
     })
   }
+
+  it.each(builtinThemes.map((theme) => ({ theme, name: `${theme.name} (${theme.type})` })))(
+    'should keep the mascot readable on the panel when checking $name',
+    ({ theme }) => {
+      const resolved = resolveTheme(tokens, theme.type, [theme])
+
+      const failures = mascotContrastChecks(withTheme(tokens, theme.type, resolved))
+        .filter((check) => !check.passes)
+        .map((check) => `${check.name}: ${check.ratio.toFixed(2)}:1`)
+
+      expect(failures).toEqual([])
+    },
+  )
 
   it('should name each theme once per type when listing the built-in themes', () => {
     const keys = builtinThemes.map((theme) => `${theme.type}:${theme.name}`)

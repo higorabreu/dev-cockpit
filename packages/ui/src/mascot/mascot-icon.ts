@@ -14,7 +14,7 @@ export function createMascotIcons(draw: DrawPng) {
       const key = `${state}:${helmet}`
       const cached = drawn.get(key)
       if (cached) return cached
-      // The notification's surface may be light or dark: the light theme's control border rims the helmet
+      // The notification's surface may be light or dark: the light theme's control border goes around the figure
       const markup = mascotDocument(state, helmet, ICON_SIZE, tokens.themes.light.color.controlLine)
       const next = draw(markup, ICON_SIZE).then((png) => {
         // A failed drawing is tried again next time instead of being kept

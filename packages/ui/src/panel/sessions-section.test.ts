@@ -151,7 +151,7 @@ describe('sessions section, mascot', () => {
     expect(section.body().innerHTML).toBe(section.body().innerHTML)
   })
 
-  it('should move the same figure and play its gesture when the state changes', () => {
+  it('should keep the same figure, so its head can turn from where it is, when the state changes', () => {
     // Arrange
     const agents: Record<string, AgentState> = { 'tab-1': 'working' }
     const drawn = draw('en', 0, agents)
@@ -164,7 +164,6 @@ describe('sessions section, mascot', () => {
     // Assert
     expect(next).toBe(first)
     expect(next?.getAttribute('data-state')).toBe('your-turn')
-    expect(next?.classList.contains('mascot-nod')).toBe(true)
   })
 })
 

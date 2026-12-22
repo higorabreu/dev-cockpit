@@ -275,7 +275,8 @@ describe('mascotContrastChecks', () => {
     const names = mascotContrastChecks(tokens).map((check) => check.name)
 
     expect(names.filter((name) => name.endsWith('on the visor'))).toHaveLength(6)
-    expect(names.filter((name) => name.endsWith('on the dark panel'))).toHaveLength(8)
+    expect(names.filter((name) => /helmet\..* on the dark panel$/.test(name))).toHaveLength(8)
+    expect(names).toContain('mascot.microphone on the light panel')
     expect(names).toContain('working face behind the glass')
   })
 

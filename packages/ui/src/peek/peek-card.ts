@@ -58,7 +58,8 @@ export function createPeekCard(t: Translate, actions: PeekCardActions) {
   function headOf({ tabId, helmet, state }: PeekHead) {
     const known = drawn.get(tabId)
     if (known) return known
-    const mascot = createMascot(state, helmet)
+    // They stand at the card's left end, so its terminal is at their right
+    const mascot = createMascot(state, helmet, { terminal: 'right', arrives: true })
     const button = h('button', { type: 'button', class: 'peek-head' })
     button.append(mascot)
     button.addEventListener('click', () => actions.show(tabId))
