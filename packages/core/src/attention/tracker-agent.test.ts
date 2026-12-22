@@ -325,6 +325,59 @@ describe('createAttentionTracker with agent signals', () => {
   })
 })
 
+describe('createAttentionTracker with an agent that reports in its own terminal', () => {
+  it('should not heed a late hook when the terminal already said what the agent is doing', () => {
+    const { tracker } = setup()
+    tracker.report('a', 'working')
+    tracker.report('a', 'needs-you')
+
+    expect(tracker.heedsHook('a', 'working')).toBe(false)
+    expect(tracker.heedsHook('a', 'needs-you')).toBe(false)
+    expect(tracker.heedsHook('a', 'your-turn')).toBe(false)
+  })
+
+  it('should heed a hook for the turn when the terminal only said the agent rests', () => {
+    const { tracker } = setup()
+    tracker.report('a', 'idle')
+
+    expect(tracker.heedsHook('a', 'your-turn')).toBe(true)
+    expect(tracker.heedsHook('a', 'working')).toBe(false)
+  })
+
+  it('should heed every hook when the agent writes nothing to its terminal', () => {
+    const { tracker } = setup()
+    tracker.report('a', 'working')
+
+    expect(tracker.heedsHook('b', 'working')).toBe(true)
+    expect(tracker.heedsHook('b', 'needs-you')).toBe(true)
+  })
+
+  it.each([
+    { how: 'says it ended', end: (tracker: Tracker) => tracker.report('a', 'ended') },
+    {
+      how: 'leaves the foreground',
+      end: (tracker: Tracker) => {
+        tracker.update('a', agent, false)
+        tracker.update('a', shell, false)
+      },
+    },
+  ])('should heed the hooks of the next agent when the one that reported $how', ({ end }) => {
+    const { tracker } = setup()
+    tracker.report('a', 'working')
+
+    end(tracker)
+
+    expect(tracker.heedsHook('a', 'working')).toBe(true)
+  })
+
+  it('should always heed the end of the conversation when a hook tells it', () => {
+    const { tracker } = setup()
+    tracker.report('a', 'working')
+
+    expect(tracker.heedsHook('a', 'ended')).toBe(true)
+  })
+})
+
 describe('agentSignalSchema', () => {
   it('should accept a known state for a terminal when parsing a signal', () => {
     expect(agentSignalSchema.safeParse({ ptyId: 3, state: 'needs-you' }).success).toBe(true)

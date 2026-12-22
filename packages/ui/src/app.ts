@@ -765,7 +765,7 @@ export async function startApp(
     const tabId = tabOfPty(signal.ptyId)
     if (!tabId) return
     keepConversation(tabId, conversationAfter(conversations.get(tabId), signal))
-    applyAgentStatus(tabId, signal.state)
+    if (attention.heedsHook(tabId, signal.state)) applyAgentStatus(tabId, signal.state)
   })
 
   function markActiveSeen() {
@@ -1168,7 +1168,10 @@ export async function startApp(
         if (attention.input(id)) showAttention()
         watchQuiet()
       },
-      onProgramStatus: (status) => applyAgentStatus(id, status),
+      onProgramStatus: (status) => {
+        attention.report(id, status)
+        applyAgentStatus(id, status)
+      },
       onProgramResume: (resume) => applyProgramResume(id, resume),
       onProgramChild: (child) => subagents.apply(id, { kind: 'report', child, at: Date.now() }),
     })

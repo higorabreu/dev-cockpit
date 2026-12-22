@@ -1,6 +1,7 @@
 import type { Clock } from '../ports/clock.ts'
 import type { SessionActivity } from '../ports/session.ts'
 import type { AgentState } from './agent-signal.ts'
+import type { ProgramStatus } from './program-status.ts'
 
 export interface FinishedCommand {
   readonly process: string
@@ -38,6 +39,8 @@ interface TabState {
   agent?: Exclude<AgentState, 'ended'>
   turnStartedAt?: number
   workingAt?: number
+  // What the agent last wrote to its own terminal, for the ones that do
+  reported?: ProgramStatus
 }
 
 type Unseen =
@@ -128,11 +131,24 @@ export function createAttentionTracker(options: AttentionOptions) {
         state.process = undefined
         // The agent left the foreground: whatever it last signalled no longer holds
         clearAgent(state)
+        state.reported = undefined
         clearNeedsYou(tabId)
       }
       state.activity = current.activity
       state.foreground = current.process
       return event
+    },
+    // The agent's word in its own terminal, which arrives with what it draws
+    report(tabId: string, status: ProgramStatus) {
+      stateOf(tabId).reported = status === 'ended' ? undefined : status
+    },
+    // Whether a hook's signal still says something. A hook runs a command, so its word lands a few hundred
+    // milliseconds after the terminal's: an old "working" would take the mark off a new question, and the
+    // question's own hook would announce it again. At rest, only a hook says the turn is the user's
+    heedsHook(tabId: string, agentState: AgentState): boolean {
+      const reported = tabs.get(tabId)?.reported
+      if (reported === undefined || agentState === 'ended') return true
+      return reported === 'idle' && agentState === 'your-turn'
     },
     signal(tabId: string, agentState: AgentState, seen: boolean): AgentEvent | undefined {
       const state = stateOf(tabId)
