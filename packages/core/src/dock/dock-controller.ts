@@ -23,8 +23,8 @@ export interface DockOptions {
   // Native Wayland ignores a requested position and puts a new window where it likes, a full-width one at the
   // left edge: the card's window takes the whole width there, clear around the card
   readonly systemPlaces?: boolean
-  // The system may refuse a visible window the focus and leave it behind the others; mapping it again brings
-  // it forward. Off on macOS, where hiding the window hides the app
+  // Native Wayland may refuse a visible window the focus and leave it behind the others; mapping it again
+  // brings it forward. Off elsewhere: X11 raises it anyway, and on macOS hiding the window hides the app
   readonly remapsWhenRefused?: boolean
 }
 

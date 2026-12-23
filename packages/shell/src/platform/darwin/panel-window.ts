@@ -10,7 +10,6 @@ export interface PanelApp {
 export function createPanelWindow(app: PanelApp): PlatformWindow {
   return {
     options: { type: 'panel' },
-    remapsWhenRefused: false,
     // Electron documents skipTransformProcessType for an app already a UI element: the Dock goes first
     place(window) {
       app.dock?.hide()

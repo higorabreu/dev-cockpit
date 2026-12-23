@@ -316,6 +316,7 @@ app.whenReady().then(async () => {
     : systemScreen
   const dockWindow = createElectronDockWindow(window, {
     onShown: () => send(hostChannels.windowShown),
+    raise: () => platform.window.raise?.(window, settingsStore.get().settings.window.alwaysOnTop),
   })
   const focusedDockWindow = platform.window.dock(dockWindow, window.webContents)
   const traceDock = process.env.DCK_LOG_DOCK === '1'
@@ -332,7 +333,7 @@ app.whenReady().then(async () => {
     heightRatio: () => settingsStore.get().settings.window.heightRatio,
     clock: { now: () => Date.now() },
     systemPlaces: waylandArea !== undefined,
-    remapsWhenRefused: platform.window.remapsWhenRefused,
+    remapsWhenRefused: waylandArea !== undefined,
     onPeek: (change) => {
       if (change.kind === 'opened') notifier.clear()
       send(hostChannels.windowPeek, change)

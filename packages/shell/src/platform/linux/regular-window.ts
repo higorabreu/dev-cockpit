@@ -4,8 +4,13 @@ import type { PlatformWindow } from '../platform-window.ts'
 export function createRegularWindow(): PlatformWindow {
   return {
     options: {},
-    remapsWhenRefused: true,
     place: (window) => window.setVisibleOnAllWorkspaces(true),
     dock: (window) => window,
+    // GNOME on X11 raises a window whenever this state changes, focused or not; Wayland has no such state
+    raise(window, keptInFront) {
+      if (keptInFront) return
+      window.setAlwaysOnTop(true)
+      window.setAlwaysOnTop(false)
+    },
   }
 }
