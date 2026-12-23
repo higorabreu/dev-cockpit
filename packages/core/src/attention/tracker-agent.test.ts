@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { agentSignalSchema } from './agent-signal.ts'
-import { createAttentionTracker } from './tracker.ts'
+import { createAttentionTracker, type AttentionTracker as Tracker } from './tracker.ts'
 
 function setup() {
   let now = 0
@@ -93,7 +93,11 @@ describe('createAttentionTracker with agent signals', () => {
       notify: false,
     })
     expect(tracker.attention('a')).toBe('finished')
-    expect(tracker.finished('a')).toEqual({ process: 'claude', durationMs: 5000 })
+    expect(tracker.finished('a')).toEqual({
+      process: 'claude',
+      durationMs: 5000,
+      source: 'agent',
+    })
   })
 
   it('should notify a finished turn when it lasted past the notify threshold', () => {
@@ -318,6 +322,59 @@ describe('createAttentionTracker with agent signals', () => {
     tracker.signal('a', 'needs-you', false)
 
     expect(tracker.finished('a')).toBeUndefined()
+  })
+})
+
+describe('createAttentionTracker with an agent that reports in its own terminal', () => {
+  it('should not heed a late hook when the terminal already said what the agent is doing', () => {
+    const { tracker } = setup()
+    tracker.report('a', 'working')
+    tracker.report('a', 'needs-you')
+
+    expect(tracker.heedsHook('a', 'working')).toBe(false)
+    expect(tracker.heedsHook('a', 'needs-you')).toBe(false)
+    expect(tracker.heedsHook('a', 'your-turn')).toBe(false)
+  })
+
+  it('should heed a hook for the turn when the terminal only said the agent rests', () => {
+    const { tracker } = setup()
+    tracker.report('a', 'idle')
+
+    expect(tracker.heedsHook('a', 'your-turn')).toBe(true)
+    expect(tracker.heedsHook('a', 'working')).toBe(false)
+  })
+
+  it('should heed every hook when the agent writes nothing to its terminal', () => {
+    const { tracker } = setup()
+    tracker.report('a', 'working')
+
+    expect(tracker.heedsHook('b', 'working')).toBe(true)
+    expect(tracker.heedsHook('b', 'needs-you')).toBe(true)
+  })
+
+  it.each([
+    { how: 'says it ended', end: (tracker: Tracker) => tracker.report('a', 'ended') },
+    {
+      how: 'leaves the foreground',
+      end: (tracker: Tracker) => {
+        tracker.update('a', agent, false)
+        tracker.update('a', shell, false)
+      },
+    },
+  ])('should heed the hooks of the next agent when the one that reported $how', ({ end }) => {
+    const { tracker } = setup()
+    tracker.report('a', 'working')
+
+    end(tracker)
+
+    expect(tracker.heedsHook('a', 'working')).toBe(true)
+  })
+
+  it('should always heed the end of the conversation when a hook tells it', () => {
+    const { tracker } = setup()
+    tracker.report('a', 'working')
+
+    expect(tracker.heedsHook('a', 'ended')).toBe(true)
   })
 })
 

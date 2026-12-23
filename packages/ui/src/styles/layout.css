@@ -16,6 +16,13 @@ body {
   background: rgba(var(--bg-rgb), var(--surface-alpha, 1));
 }
 
+/* The page is up before its settings: unseen until the theme in use is on it, or the bare markup flashes in
+   the desktop's own light or dark. The window paints the page's background whatever its opacity */
+html:not([data-theme]) body {
+  opacity: 0;
+  background: transparent;
+}
+
 #app {
   position: absolute;
   inset: 0;

@@ -23,6 +23,12 @@ export interface DockOptions {
   // Native Wayland ignores a requested position and puts a new window where it likes, a full-width one at the
   // left edge: the card's window takes the whole width there, clear around the card
   readonly systemPlaces?: boolean
+  // Native Wayland may refuse a visible window the focus and leave it behind the others; mapping it again
+  // brings it forward. Off elsewhere: X11 can keep it in front, and on macOS hiding the window hides the app
+  readonly remapsWhenRefused?: boolean
+  // Told once the window was asked for by something other than its own key, such as a notification's click:
+  // the desktop may still hand the focus to another window
+  readonly onBroughtForward?: () => void
 }
 
 // The card shows a slice of the page, whose terminal takes the card's width and keeps the docked height
@@ -47,8 +53,8 @@ export const PEEK_SIZE = { width: 800, height: 352 } as const
 export interface DockController {
   toggle(): void
   show(point?: Point): void
-  // Brings a visible window forward where it is, or shows a hidden one. Unlike show it never maps a visible
-  // window again: mapped again without the focus, it opens behind the focused app (no always on top on Wayland)
+  // Brings a visible window forward where it is, or shows a hidden one. Unlike show it asks for the focus
+  // first, and maps a visible window again only when that is refused
   present(): void
   hide(): void
   // Shows a small card in the window's place, or puts it away
@@ -75,6 +81,8 @@ const REAPPLY_DELAY_MS = 250
 // A window shows its last frame until the page draws another: told by onPeek, the page empties itself first,
 // so no frame of the whole window shows in the card's place, nor the other way around
 const PEEK_CLEAR_MS = 40
+// A granted focus arrives within 25 ms (GNOME 46, Wayland and X11)
+const FOCUS_WAIT_MS = 150
 // A held key or a shortcut delivered twice would hide the window and show it again at once
 const TOGGLE_REPEAT_MS = 300
 
@@ -148,6 +156,7 @@ export function createDockController(options: DockOptions): DockController {
   }
   let fullHeight = false
   let cancelReapply: Cancel | undefined
+  let cancelRemap: Cancel | undefined
   // Monitor where the window was shown; reading the window position is unreliable on X11 with several monitors
   let anchor: Point | undefined
   let lastToggleAt: number | undefined
@@ -189,6 +198,7 @@ export function createDockController(options: DockOptions): DockController {
 
   function place(point: Point) {
     cancelReapply?.()
+    cancelRemap?.()
     if (window.isVisible()) window.hide()
     anchor = point
     const bounds = boundsAt(point)
@@ -213,8 +223,21 @@ export function createDockController(options: DockOptions): DockController {
     cancelReapply = scheduler.after(REAPPLY_DELAY_MS, () => window.setBounds(bounds))
   }
 
+  // Without the token of the click or key that asked for it, Wayland refuses the focus (GNOME sends none to an
+  // app it does not know)
+  function bringForward() {
+    window.focus()
+    options.onBroughtForward?.()
+    if (!options.remapsWhenRefused) return
+    cancelRemap?.()
+    cancelRemap = scheduler.after(FOCUS_WAIT_MS, () => {
+      if (window.isVisible() && !window.isFocused()) place(here())
+    })
+  }
+
   function hide() {
     cancelReapply?.()
+    cancelRemap?.()
     window.hide()
     if (!peeking) return
     peeking = false
@@ -224,8 +247,9 @@ export function createDockController(options: DockOptions): DockController {
   return {
     show,
     present() {
-      if (window.isVisible() && !peeking) window.focus()
-      else show()
+      if (window.isVisible() && !peeking) return bringForward()
+      show()
+      options.onBroughtForward?.()
     },
     hide,
     peek() {
@@ -233,11 +257,11 @@ export function createDockController(options: DockOptions): DockController {
       const visible = window.isVisible()
       if (visible && !peeking) {
         options.onPeek?.({ kind: 'whole' })
-        window.focus()
+        bringForward()
         return
       }
       if (visible && window.isFocused()) return hide()
-      if (visible) return window.focus()
+      if (visible) return bringForward()
       const point = screen.cursorPoint()
       peeking = true
       const { width, height } = dockedAt(point)

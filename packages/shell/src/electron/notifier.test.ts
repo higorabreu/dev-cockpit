@@ -7,7 +7,7 @@ function setup(supported = true) {
   let shown = 0
   let closed = 0
   const clicked: string[] = []
-  const handle: NotificationHandle = {
+  const createHandle = (): NotificationHandle => ({
     on: (event, listener) => void handlers.set(event, listener),
     show: () => {
       shown += 1
@@ -15,13 +15,13 @@ function setup(supported = true) {
     close: () => {
       closed += 1
     },
-  }
+  })
   const notifier = createElectronNotifier(
     {
       isSupported: () => supported,
       create: (options) => {
         created.push(options)
-        return handle
+        return createHandle()
       },
     },
     (tabId) => clicked.push(tabId),
@@ -63,6 +63,29 @@ describe('createElectronNotifier', () => {
     handlers.get('click')?.()
 
     expect(clicked).toEqual(['tab-3'])
+  })
+
+  it('should take the older notification of a tab away when the tab has a new one', () => {
+    const { notifier, shown, closed } = setup()
+    notifier.notify({ title: 't', body: 'asks', tabId: 'tab-3' })
+    notifier.notify({ title: 't', body: 'finished', tabId: 'tab-4' })
+
+    notifier.notify({ title: 't', body: 'asks again', tabId: 'tab-3' })
+
+    expect(shown()).toBe(3)
+    expect(closed()).toBe(1)
+  })
+
+  it('should still clear the newer notification when the older one says it closed late', () => {
+    const { notifier, handlers, closed } = setup()
+    notifier.notify({ title: 't', body: 'asks', tabId: 'tab-3' })
+    const closedLate = handlers.get('close')
+    notifier.notify({ title: 't', body: 'asks again', tabId: 'tab-3' })
+
+    closedLate?.()
+    notifier.clear()
+
+    expect(closed()).toBe(2)
   })
 
   it('should close what is still on screen once when cleared', () => {

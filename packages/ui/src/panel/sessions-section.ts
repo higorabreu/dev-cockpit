@@ -83,7 +83,8 @@ function describeAsk(i18n: Translator, info: SessionActivityInfo | undefined) {
 
 function describeFinished(i18n: Translator, done: FinishedCommand) {
   const duration = formatDuration(done.durationMs)
-  return done.process === UNKNOWN_FOREGROUND
+  // The mascot and the row already say it was the agent
+  return done.source === 'agent' || done.process === UNKNOWN_FOREGROUND
     ? i18n.t('sessions.finishedUnknown', { duration })
     : i18n.t('sessions.finished', { process: done.process, duration })
 }

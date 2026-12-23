@@ -122,6 +122,9 @@ export class FakeDockWindow implements DockWindow {
   private focused = false
   private current: Rectangle = { x: 0, y: 0, width: 0, height: 0 }
   private pending: Rectangle = { x: 0, y: 0, width: 0, height: 0 }
+  // Only the first focus after a show is granted, as Wayland does with an app it does not trust
+  refusesFocus = false
+  private justShown = false
   readonly calls: string[] = []
 
   constructor(private readonly ignoresOriginBeforeShow = false) {}
@@ -143,6 +146,7 @@ export class FakeDockWindow implements DockWindow {
   show() {
     this.calls.push('show')
     this.visible = true
+    this.justShown = true
     const lost = this.ignoresOriginBeforeShow && this.pending.x === 0 && this.pending.y === 0
     this.current = lost ? { ...this.pending, x: 3744, y: 32, height: 1080 } : this.pending
   }
@@ -153,7 +157,8 @@ export class FakeDockWindow implements DockWindow {
   }
   focus() {
     this.calls.push('focus')
-    if (this.visible) this.focused = true
+    if (this.visible && (this.justShown || !this.refusesFocus)) this.focused = true
+    this.justShown = false
   }
   blur() {
     this.focused = false

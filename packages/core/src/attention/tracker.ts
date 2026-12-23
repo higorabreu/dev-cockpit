@@ -1,16 +1,17 @@
 import type { Clock } from '../ports/clock.ts'
 import type { SessionActivity } from '../ports/session.ts'
 import type { AgentState } from './agent-signal.ts'
+import type { ProgramStatus } from './program-status.ts'
 
 export interface FinishedCommand {
   readonly process: string
   readonly durationMs: number
+  // An agent's turn, or a command the shell ran
+  readonly source: 'agent' | 'command'
 }
 
 export interface FinishedEvent extends FinishedCommand {
   readonly tabId: string
-  // An agent's turn, or a command the shell ran
-  readonly source: 'agent' | 'command'
   // Long enough to deserve a system notification
   readonly notify: boolean
 }
@@ -38,6 +39,8 @@ interface TabState {
   agent?: Exclude<AgentState, 'ended'>
   turnStartedAt?: number
   workingAt?: number
+  // What the agent last wrote to its own terminal, for the ones that do
+  reported?: ProgramStatus
 }
 
 type Unseen =
@@ -96,7 +99,7 @@ export function createAttentionTracker(options: AttentionOptions) {
     const durationMs = endedAt - startedAt
     if (durationMs < markAfter) return undefined
     const process = state.process ?? state.foreground ?? ''
-    mark(tabId, { kind: 'finished', command: { process, durationMs } })
+    mark(tabId, { kind: 'finished', command: { process, durationMs, source: 'agent' } })
     const notify = durationMs >= notifyAfter()
     return { kind: 'finished', tabId, source: 'agent', process, durationMs, notify }
   }
@@ -120,7 +123,7 @@ export function createAttentionTracker(options: AttentionOptions) {
         const durationMs = options.clock.now() - state.startedAt
         const process = state.process ?? current.process
         if (!seen && durationMs >= markAfter) {
-          mark(tabId, { kind: 'finished', command: { process, durationMs } })
+          mark(tabId, { kind: 'finished', command: { process, durationMs, source: 'command' } })
           const notify = durationMs >= notifyAfter()
           event = { tabId, source: 'command', process, durationMs, notify }
         }
@@ -128,11 +131,24 @@ export function createAttentionTracker(options: AttentionOptions) {
         state.process = undefined
         // The agent left the foreground: whatever it last signalled no longer holds
         clearAgent(state)
+        state.reported = undefined
         clearNeedsYou(tabId)
       }
       state.activity = current.activity
       state.foreground = current.process
       return event
+    },
+    // The agent's word in its own terminal, which arrives with what it draws
+    report(tabId: string, status: ProgramStatus) {
+      stateOf(tabId).reported = status === 'ended' ? undefined : status
+    },
+    // Whether a hook's signal still says something. A hook runs a command, so its word lands a few hundred
+    // milliseconds after the terminal's: an old "working" would take the mark off a new question, and the
+    // question's own hook would announce it again. At rest, only a hook says the turn is the user's
+    heedsHook(tabId: string, agentState: AgentState): boolean {
+      const reported = tabs.get(tabId)?.reported
+      if (reported === undefined || agentState === 'ended') return true
+      return reported === 'idle' && agentState === 'your-turn'
     },
     signal(tabId: string, agentState: AgentState, seen: boolean): AgentEvent | undefined {
       const state = stateOf(tabId)

@@ -55,6 +55,13 @@ terminal's `DCK_NODE` and `DCK_CLI`, or `dck` on PATH when they are missing, and
 | `SubagentStart`, `SubagentStop` | none: they list the tab's subagents (below) |
 | `SessionEnd` | ended |
 
+**The terminal's word comes first.** Claude Code also writes its state to its own terminal, as Codex does
+below (seen in 2.1.356), and a hook's signal lands 0.3 to 0.5 s after it. A late
+`working` from the tool before would take the mark off a question just asked, and the question's own hook
+would announce it a second time. So once an agent reports in its terminal, the tab takes its state from there
+until it ends; the hooks still tell the conversation to resume, the subagents and the end, and say the turn is
+the user's when the terminal only says the agent rests.
+
 **Esc fires no hook.** An interrupted turn would stay "working", so a working tab whose terminal has been
 quiet for 5 s goes back to "your turn": while Claude Code works it redraws its spinner several times a
 second, and when it waits it writes nothing. This is silent, with no mark and no notification, because the

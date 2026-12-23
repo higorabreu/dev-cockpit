@@ -20,13 +20,21 @@ const left = display('left', 0, 0, 1920, 1080)
 const center = display('center', 1920, 0, 1920, 1080, 32)
 const right = display('right', 3840, 0, 1920, 1200)
 
-function setup(cursor = { x: 300, y: 300 }, ignoresOrigin = false) {
+function setup(cursor = { x: 300, y: 300 }, ignoresOrigin = false, remapsWhenRefused = true) {
   const screen = new FakeScreen([left, center, right], cursor)
   const window = new FakeDockWindow(ignoresOrigin)
   const scheduler = new FakeScheduler()
   const clock = new FakeClock(10_000)
-  const dock = createDockController({ screen, window, scheduler, clock })
-  return { screen, window, scheduler, clock, dock }
+  const broughtForward: string[][] = []
+  const dock = createDockController({
+    screen,
+    window,
+    scheduler,
+    clock,
+    remapsWhenRefused,
+    onBroughtForward: () => broughtForward.push([...window.calls]),
+  })
+  return { screen, window, scheduler, clock, dock, broughtForward }
 }
 
 // One 1920x1080 display and an anchored height the test can change, as the settings would
@@ -213,6 +221,88 @@ describe('present', () => {
     expect(window.isVisible()).toBe(true)
     expect(window.isFocused()).toBe(true)
     expect(window.bounds()).toEqual({ x: 1920, y: 32, width: 1920, height: 524 })
+  })
+
+  it('should leave the window mapped when the system grants the focus', () => {
+    const { dock, window, scheduler } = setup()
+    dock.show()
+    window.blur()
+    const callsBefore = window.calls.length
+
+    dock.present()
+    scheduler.advance(1000)
+
+    expect(window.calls.slice(callsBefore)).not.toContain('hide')
+  })
+
+  it('should map the window again on its own display when the system refuses the focus', () => {
+    const { dock, window, screen, scheduler } = setup({ x: 300, y: 300 })
+    dock.show()
+    window.blur()
+    window.refusesFocus = true
+    screen.cursor = { x: 4140, y: 300 }
+
+    dock.present()
+    scheduler.advance(150)
+
+    expect(window.calls).toContain('hide')
+    expect(window.isVisible()).toBe(true)
+    expect(window.isFocused()).toBe(true)
+    expect(window.bounds()).toEqual({ x: 0, y: 0, width: 1920, height: 540 })
+  })
+
+  it('should stay hidden when it is hidden while it waits for the focus', () => {
+    const { dock, window, scheduler } = setup()
+    dock.show()
+    window.blur()
+    window.refusesFocus = true
+
+    dock.present()
+    dock.hide()
+    scheduler.advance(1000)
+
+    expect(window.isVisible()).toBe(false)
+  })
+
+  it('should never hide the window when the system does not map a refused one again', () => {
+    const { dock, window, scheduler } = setup(undefined, false, false)
+    dock.show()
+    window.blur()
+    window.refusesFocus = true
+
+    dock.present()
+    scheduler.advance(1000)
+
+    expect(window.calls).not.toContain('hide')
+  })
+
+  it.each(['hidden', 'behind'])(
+    'should tell it was brought forward after the focus when it was %s',
+    (state) => {
+      // Arrange
+      const { dock, window, broughtForward } = setup()
+      dock.show()
+      if (state === 'hidden') dock.hide()
+      else window.blur()
+
+      // Act
+      dock.present()
+
+      // Assert
+      expect(broughtForward).toHaveLength(1)
+      expect(broughtForward[0]?.at(-1)).toBe('focus')
+    },
+  )
+
+  it('should not tell it was brought forward when its own key shows it', () => {
+    // Arrange
+    const { dock, broughtForward } = setup()
+
+    // Act
+    dock.toggle()
+
+    // Assert
+    expect(broughtForward).toEqual([])
   })
 })
 

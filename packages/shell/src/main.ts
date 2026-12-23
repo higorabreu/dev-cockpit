@@ -47,6 +47,7 @@ import {
   hostChannels,
   localeFor,
   pastedText,
+  type Scheduler,
   type Settings,
   storedAccount,
   type Translate,
@@ -314,6 +315,12 @@ app.whenReady().then(async () => {
   const electronScreen = waylandArea
     ? boundedScreen(systemScreen, () => waylandArea.current())
     : systemScreen
+  const dockScheduler: Scheduler = {
+    after(milliseconds, task) {
+      const timer = setTimeout(task, milliseconds)
+      return () => clearTimeout(timer)
+    },
+  }
   const dockWindow = createElectronDockWindow(window, {
     onShown: () => send(hostChannels.windowShown),
   })
@@ -323,15 +330,19 @@ app.whenReady().then(async () => {
   const dock = createDockController({
     screen: traceDock ? logScreen(electronScreen, logger) : electronScreen,
     window: traceDock ? logDockWindow(focusedDockWindow, logger) : focusedDockWindow,
-    scheduler: {
-      after(milliseconds, task) {
-        const timer = setTimeout(task, milliseconds)
-        return () => clearTimeout(timer)
-      },
-    },
+    scheduler: dockScheduler,
     heightRatio: () => settingsStore.get().settings.window.heightRatio,
     clock: { now: () => Date.now() },
     systemPlaces: waylandArea !== undefined,
+    remapsWhenRefused: waylandArea !== undefined,
+    onBroughtForward() {
+      // Native Wayland lets no window stay in front
+      if (waylandArea) return
+      platform.window.hold?.(window, {
+        keptInFront: () => settingsStore.get().settings.window.alwaysOnTop,
+        scheduler: dockScheduler,
+      })
+    },
     onPeek: (change) => {
       if (change.kind === 'opened') notifier.clear()
       send(hostChannels.windowPeek, change)

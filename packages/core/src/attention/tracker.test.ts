@@ -32,7 +32,7 @@ describe('createAttentionTracker', () => {
       notify: false,
     })
     expect(tracker.unseenIds()).toEqual(['a'])
-    expect(tracker.finished('a')).toEqual({ process: 'pnpm', durationMs: 5000 })
+    expect(tracker.finished('a')).toEqual({ process: 'pnpm', durationMs: 5000, source: 'command' })
   })
 
   it('should ask for a system notification when the command ran past the notify threshold', () => {
