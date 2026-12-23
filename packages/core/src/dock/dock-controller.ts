@@ -24,8 +24,11 @@ export interface DockOptions {
   // left edge: the card's window takes the whole width there, clear around the card
   readonly systemPlaces?: boolean
   // Native Wayland may refuse a visible window the focus and leave it behind the others; mapping it again
-  // brings it forward. Off elsewhere: X11 raises it anyway, and on macOS hiding the window hides the app
+  // brings it forward. Off elsewhere: X11 can keep it in front, and on macOS hiding the window hides the app
   readonly remapsWhenRefused?: boolean
+  // Told once the window was asked for by something other than its own key, such as a notification's click:
+  // the desktop may still hand the focus to another window
+  readonly onBroughtForward?: () => void
 }
 
 // The card shows a slice of the page, whose terminal takes the card's width and keeps the docked height
@@ -224,6 +227,7 @@ export function createDockController(options: DockOptions): DockController {
   // app it does not know)
   function bringForward() {
     window.focus()
+    options.onBroughtForward?.()
     if (!options.remapsWhenRefused) return
     cancelRemap?.()
     cancelRemap = scheduler.after(FOCUS_WAIT_MS, () => {
@@ -243,8 +247,9 @@ export function createDockController(options: DockOptions): DockController {
   return {
     show,
     present() {
-      if (window.isVisible() && !peeking) bringForward()
-      else show()
+      if (window.isVisible() && !peeking) return bringForward()
+      show()
+      options.onBroughtForward?.()
     },
     hide,
     peek() {

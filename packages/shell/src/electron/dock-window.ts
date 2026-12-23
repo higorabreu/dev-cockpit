@@ -13,8 +13,6 @@ export interface WindowApi {
 
 export interface DockWindowHooks {
   readonly onShown?: () => void
-  // Told before each focus, which some systems refuse and leave the window behind the others
-  readonly raise?: () => void
   readonly now?: () => number
 }
 
@@ -40,9 +38,6 @@ export function createElectronDockWindow(
       hooks.onShown?.()
     },
     hide: () => window.hide(),
-    focus() {
-      hooks.raise?.()
-      window.focus()
-    },
+    focus: () => window.focus(),
   }
 }

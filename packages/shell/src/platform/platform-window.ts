@@ -8,11 +8,13 @@ export interface PlacedWindow {
   ): void
 }
 
-export interface RaisedWindow extends Pick<PlacedWindow, 'setAlwaysOnTop'> {
+export interface HeldWindow extends Pick<PlacedWindow, 'setAlwaysOnTop'> {
+  isVisible(): boolean
   isFocused(): boolean
+  focus(): void
 }
 
-export interface RaiseOptions {
+export interface HoldOptions {
   // The setting, read again on release: it can change meanwhile
   keptInFront(): boolean
   readonly scheduler: Scheduler
@@ -44,7 +46,7 @@ export interface PlatformWindow {
   readonly options: { readonly type?: 'panel' }
   place(window: PlacedWindow): void
   dock(window: DockWindow, contents: FocusTarget): DockWindow
-  // Puts the window over the others even when the system refuses it the focus
-  raise?(window: RaisedWindow, options: RaiseOptions): void
+  // Keeps a window just brought forward there while the desktop settles the focus
+  hold?(window: HeldWindow, options: HoldOptions): void
   menu?(deps: AppMenuDeps): AppMenuItem[]
 }

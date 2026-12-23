@@ -25,8 +25,16 @@ function setup(cursor = { x: 300, y: 300 }, ignoresOrigin = false, remapsWhenRef
   const window = new FakeDockWindow(ignoresOrigin)
   const scheduler = new FakeScheduler()
   const clock = new FakeClock(10_000)
-  const dock = createDockController({ screen, window, scheduler, clock, remapsWhenRefused })
-  return { screen, window, scheduler, clock, dock }
+  const broughtForward: string[][] = []
+  const dock = createDockController({
+    screen,
+    window,
+    scheduler,
+    clock,
+    remapsWhenRefused,
+    onBroughtForward: () => broughtForward.push([...window.calls]),
+  })
+  return { screen, window, scheduler, clock, dock, broughtForward }
 }
 
 // One 1920x1080 display and an anchored height the test can change, as the settings would
@@ -266,6 +274,35 @@ describe('present', () => {
     scheduler.advance(1000)
 
     expect(window.calls).not.toContain('hide')
+  })
+
+  it.each(['hidden', 'behind'])(
+    'should tell it was brought forward after the focus when it was %s',
+    (state) => {
+      // Arrange
+      const { dock, window, broughtForward } = setup()
+      dock.show()
+      if (state === 'hidden') dock.hide()
+      else window.blur()
+
+      // Act
+      dock.present()
+
+      // Assert
+      expect(broughtForward).toHaveLength(1)
+      expect(broughtForward[0]?.at(-1)).toBe('focus')
+    },
+  )
+
+  it('should not tell it was brought forward when its own key shows it', () => {
+    // Arrange
+    const { dock, broughtForward } = setup()
+
+    // Act
+    dock.toggle()
+
+    // Assert
+    expect(broughtForward).toEqual([])
   })
 })
 

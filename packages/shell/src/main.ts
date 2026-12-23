@@ -323,11 +323,6 @@ app.whenReady().then(async () => {
   }
   const dockWindow = createElectronDockWindow(window, {
     onShown: () => send(hostChannels.windowShown),
-    raise: () =>
-      platform.window.raise?.(window, {
-        keptInFront: () => settingsStore.get().settings.window.alwaysOnTop,
-        scheduler: dockScheduler,
-      }),
   })
   const focusedDockWindow = platform.window.dock(dockWindow, window.webContents)
   const traceDock = process.env.DCK_LOG_DOCK === '1'
@@ -340,6 +335,14 @@ app.whenReady().then(async () => {
     clock: { now: () => Date.now() },
     systemPlaces: waylandArea !== undefined,
     remapsWhenRefused: waylandArea !== undefined,
+    onBroughtForward() {
+      // Native Wayland lets no window stay in front
+      if (waylandArea) return
+      platform.window.hold?.(window, {
+        keptInFront: () => settingsStore.get().settings.window.alwaysOnTop,
+        scheduler: dockScheduler,
+      })
+    },
     onPeek: (change) => {
       if (change.kind === 'opened') notifier.clear()
       send(hostChannels.windowPeek, change)
