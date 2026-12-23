@@ -14,6 +14,7 @@ function setup(systemPlaces = false) {
     scheduler,
     clock,
     systemPlaces,
+    remapsWhenRefused: true,
     onPeek: (change) => changes.push(change),
   })
   const press = (action: () => void) => {
@@ -22,7 +23,7 @@ function setup(systemPlaces = false) {
     // The page empties itself before the window shows
     scheduler.advance(40)
   }
-  return { window, dock, changes, press }
+  return { window, dock, changes, press, scheduler }
 }
 
 describe('the preview card', () => {
@@ -84,6 +85,20 @@ describe('the preview card', () => {
 
     expect(window.bounds().height).toBe(540)
     expect(changes).toEqual([{ kind: 'whole' }])
+  })
+
+  it('should bring the whole window forward when it is open behind another and the focus is refused', () => {
+    const { window, dock, press, scheduler } = setup()
+    dock.show()
+    window.blur()
+    window.refusesFocus = true
+
+    press(() => dock.peek())
+    scheduler.advance(150)
+
+    expect(window.isFocused()).toBe(true)
+    expect(dock.isPeeking()).toBe(false)
+    expect(window.bounds().width).toBe(1920)
   })
 
   it('should open whole again when the window key comes after a card that left', () => {

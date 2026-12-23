@@ -32,6 +32,8 @@ export interface AppMenuDeps {
 export interface PlatformWindow {
   // Spread into the BrowserWindow options, so a key that is absent here stays absent there
   readonly options: { readonly type?: 'panel' }
+  // Passed to the dock controller (DockOptions)
+  readonly remapsWhenRefused: boolean
   place(window: PlacedWindow): void
   dock(window: DockWindow, contents: FocusTarget): DockWindow
   menu?(deps: AppMenuDeps): AppMenuItem[]

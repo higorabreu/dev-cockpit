@@ -4,6 +4,7 @@ import type { PlatformWindow } from '../platform-window.ts'
 export function createRegularWindow(): PlatformWindow {
   return {
     options: {},
+    remapsWhenRefused: true,
     place: (window) => window.setVisibleOnAllWorkspaces(true),
     dock: (window) => window,
   }

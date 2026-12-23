@@ -2226,6 +2226,11 @@ no restart. Turned off, a window the user clicks comes in front and the cockpit 
 shows and focuses it again, because the toggle only hides a window that is visible and focused. The
 window keeps no taskbar entry, so F12 and the tray are the way back. Hiding when the window loses focus
 was left out: it answers another need and changes more behavior.
+**Behind another window:** a notification's click, the quit question, Settings and the preview's key ask for
+the focus. Native Wayland refuses it without the token of that click or key, and GNOME sends one only for an
+app whose `.desktop` file it knows, so a repository run stayed behind. A focus that has not come after 150 ms
+(a granted one takes at most 25) hides the window and shows it again, which brings it forward (checked on
+GNOME 46, 2026-12-23). macOS keeps the plain focus, since hiding there hides the app.
 **Reason:** asked by the maintainer on 2026-12-14: with the window always on top, the only way to see the
 window under it was to close the cockpit.
 **How to revert:** drop the field from `core/src/settings/settings.ts`, its row and catalog entries, and

@@ -332,6 +332,7 @@ app.whenReady().then(async () => {
     heightRatio: () => settingsStore.get().settings.window.heightRatio,
     clock: { now: () => Date.now() },
     systemPlaces: waylandArea !== undefined,
+    remapsWhenRefused: platform.window.remapsWhenRefused,
     onPeek: (change) => {
       if (change.kind === 'opened') notifier.clear()
       send(hostChannels.windowPeek, change)
