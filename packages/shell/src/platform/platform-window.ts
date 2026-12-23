@@ -1,4 +1,4 @@
-import type { DockWindow, Translate } from '@dck/core'
+import type { DockWindow, Scheduler, Translate } from '@dck/core'
 
 export interface PlacedWindow {
   setAlwaysOnTop(flag: boolean, level?: 'screen-saver'): void
@@ -6,6 +6,16 @@ export interface PlacedWindow {
     visible: boolean,
     options?: { visibleOnFullScreen: boolean; skipTransformProcessType: boolean },
   ): void
+}
+
+export interface RaisedWindow extends Pick<PlacedWindow, 'setAlwaysOnTop'> {
+  isFocused(): boolean
+}
+
+export interface RaiseOptions {
+  // The setting, read again on release: it can change meanwhile
+  keptInFront(): boolean
+  readonly scheduler: Scheduler
 }
 
 export interface FocusTarget {
@@ -35,6 +45,6 @@ export interface PlatformWindow {
   place(window: PlacedWindow): void
   dock(window: DockWindow, contents: FocusTarget): DockWindow
   // Puts the window over the others even when the system refuses it the focus
-  raise?(window: Pick<PlacedWindow, 'setAlwaysOnTop'>, keptInFront: boolean): void
+  raise?(window: RaisedWindow, options: RaiseOptions): void
   menu?(deps: AppMenuDeps): AppMenuItem[]
 }

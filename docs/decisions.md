@@ -2227,12 +2227,14 @@ shows and focuses it again, because the toggle only hides a window that is visib
 window keeps no taskbar entry, so F12 and the tray are the way back. Hiding when the window loses focus
 was left out: it answers another need and changes more behavior.
 **Behind another window:** a notification's click, the quit question, Settings and the preview's key ask for
-the focus, which the system can refuse, leaving the cockpit behind. On X11 the window is therefore set to stay
-in front and released at once before each focus: GNOME raises a window when that state changes, focused or not
-(checked on GNOME 46, 2026-12-23, after the maintainer's click opened the cockpit behind on X11 only with
-this setting off). Native Wayland has no such state and refuses a focus that comes without the token of the
-click, which GNOME sends only for an app whose `.desktop` file it knows: there, a focus that has not come after
-150 ms (a granted one takes at most 25) hides the window and shows it again. macOS keeps the plain focus.
+the focus, which the system can refuse, leaving the cockpit behind. GNOME on X11 puts a window it refuses
+the focus right behind the focused one, some time after it is shown, so a raise at that moment is undone. The
+window is therefore kept in front from each focus request until the focus comes, checked every 100 ms, or for a
+second without it; released, it stays the first of the others (checked on GNOME 46, 2026-12-23, after the
+maintainer's click opened the cockpit behind on X11 only with this setting off). Native Wayland has no such
+state and refuses a focus that comes without the token of the click, which GNOME sends only for an app whose
+`.desktop` file it knows: there, a focus that has not come after 150 ms (a granted one takes at most 25) hides
+the window and shows it again. macOS keeps the plain focus.
 **Reason:** asked by the maintainer on 2026-12-14: with the window always on top, the only way to see the
 window under it was to close the cockpit.
 **How to revert:** drop the field from `core/src/settings/settings.ts`, its row and catalog entries, and

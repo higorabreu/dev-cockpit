@@ -47,6 +47,7 @@ import {
   hostChannels,
   localeFor,
   pastedText,
+  type Scheduler,
   type Settings,
   storedAccount,
   type Translate,
@@ -314,9 +315,19 @@ app.whenReady().then(async () => {
   const electronScreen = waylandArea
     ? boundedScreen(systemScreen, () => waylandArea.current())
     : systemScreen
+  const dockScheduler: Scheduler = {
+    after(milliseconds, task) {
+      const timer = setTimeout(task, milliseconds)
+      return () => clearTimeout(timer)
+    },
+  }
   const dockWindow = createElectronDockWindow(window, {
     onShown: () => send(hostChannels.windowShown),
-    raise: () => platform.window.raise?.(window, settingsStore.get().settings.window.alwaysOnTop),
+    raise: () =>
+      platform.window.raise?.(window, {
+        keptInFront: () => settingsStore.get().settings.window.alwaysOnTop,
+        scheduler: dockScheduler,
+      }),
   })
   const focusedDockWindow = platform.window.dock(dockWindow, window.webContents)
   const traceDock = process.env.DCK_LOG_DOCK === '1'
@@ -324,12 +335,7 @@ app.whenReady().then(async () => {
   const dock = createDockController({
     screen: traceDock ? logScreen(electronScreen, logger) : electronScreen,
     window: traceDock ? logDockWindow(focusedDockWindow, logger) : focusedDockWindow,
-    scheduler: {
-      after(milliseconds, task) {
-        const timer = setTimeout(task, milliseconds)
-        return () => clearTimeout(timer)
-      },
-    },
+    scheduler: dockScheduler,
     heightRatio: () => settingsStore.get().settings.window.heightRatio,
     clock: { now: () => Date.now() },
     systemPlaces: waylandArea !== undefined,

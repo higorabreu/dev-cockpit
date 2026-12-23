@@ -1,40 +1,90 @@
+import { FakeScheduler } from '@dck/core/testing'
 import { describe, expect, it } from 'vitest'
-import { createElectronDockWindow, type WindowApi } from '../../electron/dock-window.ts'
 import { createRegularWindow } from './regular-window.ts'
 
-function setup(keptInFront: boolean) {
+function setup(settings = { keptInFront: false }) {
   const calls: string[] = []
-  const api: WindowApi = {
-    on: () => {},
-    isVisible: () => true,
-    isFocused: () => false,
-    getBounds: () => ({ x: 0, y: 0, width: 800, height: 400 }),
-    setBounds: () => {},
-    show: () => calls.push('show'),
-    hide: () => calls.push('hide'),
-    focus: () => calls.push('focus'),
+  const scheduler = new FakeScheduler()
+  const focus = { granted: false }
+  const window = {
+    setAlwaysOnTop: (flag: boolean) => calls.push(flag ? 'front' : 'release'),
+    isFocused: () => focus.granted,
   }
-  const front = { setAlwaysOnTop: (flag: boolean) => calls.push(flag ? 'front' : 'release') }
-  const window = createElectronDockWindow(api, {
-    raise: () => createRegularWindow().raise?.(front, keptInFront),
-  })
-  return { window, calls }
+  const platform = createRegularWindow()
+  const raise = () =>
+    platform.raise?.(window, { keptInFront: () => settings.keptInFront, scheduler })
+  return { raise, calls, scheduler, focus, settings }
+}
+
+const waitMs = (scheduler: FakeScheduler, milliseconds: number) => {
+  for (let passed = 0; passed < milliseconds; passed += 100) scheduler.advance(100)
 }
 
 describe('createRegularWindow', () => {
-  it('should put the window in front and release it before the focus when it is not kept in front', () => {
-    const { window, calls } = setup(false)
+  it('should release the window at the next check when the system gives it the focus', () => {
+    // Arrange
+    const { raise, calls, scheduler, focus } = setup()
 
-    window.focus()
+    // Act
+    raise()
+    focus.granted = true
+    waitMs(scheduler, 100)
 
-    expect(calls).toEqual(['front', 'release', 'focus'])
+    // Assert
+    expect(calls).toEqual(['front', 'release'])
   })
 
-  it('should only focus when the setting already keeps the window in front', () => {
-    const { window, calls } = setup(true)
+  it('should keep the window in front for a second when the system refuses it the focus', () => {
+    // Arrange
+    const { raise, calls, scheduler } = setup()
 
-    window.focus()
+    // Act
+    raise()
+    waitMs(scheduler, 900)
+    const held = [...calls]
+    waitMs(scheduler, 1000)
 
-    expect(calls).toEqual(['focus'])
+    // Assert
+    expect(held).toEqual(['front'])
+    expect(calls).toEqual(['front', 'release'])
+  })
+
+  it('should start the second again when the window is raised twice', () => {
+    // Arrange
+    const { raise, calls, scheduler } = setup()
+
+    // Act
+    raise()
+    waitMs(scheduler, 900)
+    raise()
+    waitMs(scheduler, 900)
+
+    // Assert
+    expect(calls).toEqual(['front', 'front'])
+  })
+
+  it('should not touch the window when the setting already keeps it in front', () => {
+    // Arrange
+    const { raise, calls, scheduler } = setup({ keptInFront: true })
+
+    // Act
+    raise()
+    waitMs(scheduler, 1000)
+
+    // Assert
+    expect(calls).toEqual([])
+  })
+
+  it('should leave the window in front when the setting is turned on before the release', () => {
+    // Arrange
+    const { raise, calls, scheduler, settings } = setup()
+
+    // Act
+    raise()
+    settings.keptInFront = true
+    waitMs(scheduler, 1000)
+
+    // Assert
+    expect(calls).toEqual(['front'])
   })
 })
